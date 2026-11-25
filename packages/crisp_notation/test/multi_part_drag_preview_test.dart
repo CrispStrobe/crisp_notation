@@ -7,9 +7,9 @@
 import 'dart:ui' as ui;
 
 import 'package:crisp_notation/crisp_notation.dart';
-import 'package:flutter/material.dart' hide Step, PageMetrics;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' hide Step, PageMetrics;
 
 import 'test_setup.dart';
 

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:crisp_notation/crisp_notation.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Interactive demo: tap the staff to place a note (a ghost note previews
 /// while dragging), tap a note to select/deselect it. Doubles as manual QA

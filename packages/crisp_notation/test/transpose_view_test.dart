@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:crisp_notation/crisp_notation.dart';
-import 'package:flutter/material.dart' hide Interval;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' hide Interval;
 
 import 'test_setup.dart';
 

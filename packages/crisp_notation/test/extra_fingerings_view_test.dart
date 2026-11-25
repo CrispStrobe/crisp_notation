@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:crisp_notation/crisp_notation.dart';
-// Material's Stepper also exports a `Step`; crisp_notation's wins here.
-import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+// Material's Stepper also exports a `Step`; crisp_notation's wins here.
+import 'package:material_ui/material_ui.dart' hide Step;
 
 import 'test_setup.dart';
 

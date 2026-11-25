@@ -5,8 +5,8 @@
 
 import 'package:crisp_notation/crisp_notation.dart';
 import 'package:crisp_notation/src/rendering/layout_painter.dart';
-import 'package:flutter/material.dart' hide Step;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' hide Step;
 
 import 'test_setup.dart';
 

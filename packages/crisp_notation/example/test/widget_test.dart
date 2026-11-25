@@ -1,14 +1,14 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:crisp_notation/crisp_notation.dart';
 import 'package:crisp_notation_example/gallery.dart';
 import 'package:crisp_notation_example/interactive.dart';
 import 'package:crisp_notation_example/main.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Widget-level smoke tests of the example app (the deeper end-to-end run
 /// lives in integration_test/ and drives a real device).
