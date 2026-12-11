@@ -92,11 +92,15 @@ render options:
   --mensural                           Engrave a .mei voice in white
                                        mensural notation
   --paper <a4|letter>                  PDF paper size (default a4)
+  --landscape                          PDF in Querformat (swaps paper width
+                                       and height)
   --staff-pt <n>                       PDF points per staff space (default 5)
   --font <path>                        Music font to embed in a PDF
                                        (default: Bravura beside the metadata)
   --width <spaces>                     Max system width in staff spaces for
                                        multi-part scores (default 120)
+  --justify-last                       Stretch the final system to the right
+                                       margin too, so all lines are equal
   --no-system-context                  Omit multi-staff instrument labels and
                                        line-start bar numbers
   --no-title                           Omit imported title/composer page text
@@ -157,6 +161,8 @@ const _booleanFlags = {
   'page',
   'no-system-context',
   'no-title',
+  'justify-last',
+  'landscape',
 };
 
 int _info(List<String> args) {
@@ -463,6 +469,7 @@ int _render(List<String> args) {
       final maxWidth = double.tryParse(options['width'] ?? '') ?? 120.0;
       final wrapped = layoutStaffSystemSystems(system, settings,
           maxWidth: maxWidth,
+          justifyLast: options.containsKey('justify-last'),
           hideEmptyStaves: options.containsKey('hide-empty'));
       final systemContext = !options.containsKey('no-system-context');
       final showTitle = !options.containsKey('no-title');
@@ -631,10 +638,12 @@ PageMetrics _pageMetrics(Map<String, String> options, double k,
     'letter' => (612.0, 792.0),
     final other => throw _CliError('unknown paper "$other" (a4 or letter)'),
   };
+  final landscape = options.containsKey('landscape');
+  final (w, h) = landscape ? (paperH, paperW) : (paperW, paperH);
   final margin = 42.5 / k;
   return PageMetrics(
-      width: paperW / k,
-      height: paperH / k,
+      width: w / k,
+      height: h / k,
       marginTop: margin,
       marginBottom: margin,
       marginLeft: margin + extraLeft,
@@ -688,6 +697,7 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
             partialParts: system.partialStaves),
         settings,
         metrics: metrics,
+        justifyLast: options.containsKey('justify-last'),
         hideEmptyStaves: options.containsKey('hide-empty'),
         firstPageTop: showTitle ? titleBlockHeight(meta) : 0,
         firstSystemIndent: names);
@@ -709,6 +719,7 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
       final metrics = _pageMetrics(options, k);
       final paged = layoutPages(score, settings,
           metrics: metrics,
+          justifyLast: options.containsKey('justify-last'),
           firstPageTop: showTitle ? titleBlockHeight(score.metadata) : 0);
       pdf = pagedLayoutToPdf(paged,
           musicFont: font,

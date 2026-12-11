@@ -64,6 +64,8 @@ eighths).
 | `--metadata <path>` | SMuFL font metadata JSON (auto-located in the repo otherwise) |
 | `--no-embed-font` | Do not embed the engraving font in the SVG |
 | `--width <spaces>` | Max system width in staff spaces for multi-part scores (default 120) |
+| `--justify-last` | Stretch the final system to the right margin too, so all lines are equal length |
+| `--landscape` | PDF in Querformat (swaps paper width and height) |
 | `--no-system-context` | Omit multi-staff instrument labels and line-start bar numbers |
 | `--no-title` | Omit imported title/composer page text |
 | `--hide-empty` | Drop empty staves per system (multi-part) |

@@ -121,6 +121,7 @@ PagedLayout layoutPages(
   double minSystemGap = 2,
   bool justifyVertically = true,
   bool justify = true,
+  bool justifyLast = false,
   Set<int> systemBreaks = const {},
   Set<int> pageBreaks = const {},
   Map<String, List<int>> extraFingerings = const {},
@@ -130,6 +131,7 @@ PagedLayout layoutPages(
   final multi = layoutSystems(score, settings,
       maxWidth: metrics.contentWidth,
       justify: justify,
+      justifyLast: justifyLast,
       systemBreaks: {...systemBreaks, ...pageBreaks},
       extraFingerings: extraFingerings);
   final contentHeight = metrics.contentHeight;

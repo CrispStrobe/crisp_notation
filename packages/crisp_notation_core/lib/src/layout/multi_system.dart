@@ -237,7 +237,8 @@ class MultiSystemLayout {
 
 /// Breaks [score] into systems no wider than [maxWidth] staff spaces and
 /// justifies every system except the last to exactly that width
-/// (via uniform spacing stretch; disable with [justify]).
+/// (via uniform spacing stretch; disable with [justify]). Set [justifyLast] to
+/// stretch the final system too, so every line ends on the same right margin.
 ///
 /// [spacingStretch] widens the note spacing of every system, the last
 /// included, before any justification; justification only stretches further.
@@ -259,6 +260,7 @@ MultiSystemLayout layoutSystems(
   LayoutSettings settings, {
   required double maxWidth,
   bool justify = true,
+  bool justifyLast = false,
   double spacingStretch = 1.0,
   bool drawTimeSignature = true,
   Set<int> systemBreaks = const {},
@@ -363,7 +365,9 @@ MultiSystemLayout layoutSystems(
           extraFingerings: extraFingerings);
     }
     final isLastSystem = end == measureCount - 1;
-    if (justify && !isLastSystem && layout.width < maxWidth) {
+    if (justify &&
+        (justifyLast || !isLastSystem) &&
+        layout.width < maxWidth) {
       // Stretch the uniform spacing to hit maxWidth. Every option of the
       // unstretched render carries over (note names were lost here, on every
       // justified line).
@@ -693,6 +697,7 @@ StaffSystemSystems layoutStaffSystemSystems(
   required double maxWidth,
   double staffGap = 4.0,
   bool justify = true,
+  bool justifyLast = false,
   bool gridAlign = true,
   bool hideEmptyStaves = false,
   Set<int> systemBreaks = const {},
@@ -866,7 +871,10 @@ StaffSystemSystems layoutStaffSystemSystems(
           squeezed = true;
         }
       }
-      if (justify && !isLast && !squeezed && layout.width < lineWidth) {
+      if (justify &&
+          (justifyLast || !isLast) &&
+          !squeezed &&
+          layout.width < lineWidth) {
         layout = _stretchToFit<StaffSystemLayout>(
           render: render,
           widthOf: (l) => l.width,
