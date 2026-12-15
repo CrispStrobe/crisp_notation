@@ -80,6 +80,9 @@ Export sustains a tied pitch through its following notes.
 Humdrum import reads `*MM` against the shared rhythm across staves.
 `scoreToKern` and `multiPartToKern` add a `**recip` timing spine when
 a tempo change needs its own row during a sustained note.
+GPIF tempo automation is shared across tracks. `scoreFromGpif` makes it
+available on the selected track, and `multiPartToGpif` writes it to the
+master track. Use `writeGpFromGpif` to package the result as a `.gp` file.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.

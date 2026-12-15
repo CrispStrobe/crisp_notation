@@ -44,6 +44,8 @@ crisp_notation convert quartet.mei quartet.mscz
 crisp_notation convert quartet.mxl quartet.krn
 crisp_notation timeline quartet.krn --score-tempo
 crisp_notation convert guitar.gp5 guitar.musicxml --track 1
+crisp_notation timeline guitar.gp --score-tempo --track 1
+crisp_notation convert guitar.gp guitar.mid
 crisp_notation convert tune.musicxml tune.brl
 crisp_notation convert input.dat output.dat --from mei --to musicxml
 ```
@@ -90,7 +92,10 @@ ties across barlines. MusicXML, MEI, LilyPond, ABC, MuseScore, and Humdrum
 files also carry tempos inside a bar. ABC export uses tied fragments to place
 a `Q:` change during a held note and puts the shared tempo changes in the first
 voice. Humdrum writes `*MM` in quarter notes per minute and adds a `**recip`
-timing spine when a change falls between existing rhythmic rows.
+timing spine when a change falls between existing rhythmic rows. Guitar Pro
+`.gp`, `.gpx`, and `.gpif` import shared tempo automation points, including
+hidden marks and changes during held notes. Export to `.gp` or `.gpif`
+writes those points as discrete tempo changes.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 

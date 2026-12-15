@@ -21,6 +21,80 @@ void main() {
     expect(gpif, contains('<Property name="Fret">'));
   });
 
+  test('reads tempo references and visibility from master automations', () {
+    final gpif = scoreToGpif(Score.simple(
+      notes: 'e4:h e4:h | e4:w',
+      timeSignature: TimeSignature.fourFour,
+    )).replaceFirst('<Tracks>', '''
+<MasterTrack><Tracks>0</Tracks><Anacrusis/><Automations>
+  <Automation><Type>Tempo</Type><Bar>0</Bar><Position>0</Position>
+    <Value>80 3</Value></Automation>
+  <Automation><Type>Tempo</Type><Bar>0</Bar><Position>0.125</Position>
+    <Value>150.5 1</Value><Visible>false</Visible></Automation>
+  <Automation><Type>Tempo</Type><Bar>1</Bar><Value>60 4</Value></Automation>
+  <Automation><Type>Tempo</Type><Bar>1</Bar><Position>NaN</Position>
+    <Value>90 2</Value></Automation>
+  <Automation><Type>Volume</Type><Bar>1</Bar><Value>100 2</Value></Automation>
+</Automations></MasterTrack>
+<Tracks>''');
+
+    final score = scoreFromGpif(gpif);
+    expect(score.tempo, const Tempo(80, dots: 1));
+    expect(score.measures.first.pickup, isTrue);
+    expect(score.measures.first.inlineTempos, [
+      InlineTempoChange(Fraction(1, 8),
+          const Tempo(150.5, beatUnit: DurationBase.eighth, printed: false)),
+    ]);
+    expect(score.measures.last.tempoChange,
+        const Tempo(60, beatUnit: DurationBase.half));
+    expect(score.measures.last.inlineTempos, isEmpty);
+  });
+
+  test('round-trips shared tempo automations in a pickup and changing meter',
+      () {
+    final top = Score.simple(
+      notes: 'e4:q | e4:h.',
+      timeSignature: TimeSignature.fourFour,
+      tempo: const Tempo(120),
+    );
+    final bottom = Score.simple(notes: 'e3:q | e3:h.');
+    final pickupTempo =
+        InlineTempoChange(Fraction(1, 32), const Tempo(60, printed: false));
+    final tupletTempo = InlineTempoChange(
+        Fraction(1, 12), const Tempo(50, beatUnit: DurationBase.half, dots: 1));
+    final gpif = multiPartToGpif(MultiPartScore([
+      top.copyWith(measures: [
+        top.measures.first.copyWith(pickup: true),
+        top.measures.last.copyWith(timeChange: const TimeSignature(6, 8)),
+      ]),
+      bottom.copyWith(measures: [
+        bottom.measures.first.copyWith(inlineTempos: [pickupTempo]),
+        bottom.measures.last.copyWith(
+          tempoChange: const Tempo(80, beatUnit: DurationBase.whole),
+          inlineTempos: [tupletTempo],
+        ),
+      ]),
+    ]));
+    expect(gpif, contains('<MasterTrack><Tracks>0 1</Tracks><Anacrusis/>'));
+    expect(gpif, contains('<Position>0.03125</Position>'));
+    final parts = multiPartScoreFromGpif(gpif).parts;
+    expect(parts, hasLength(2));
+    for (final part in parts) {
+      expect(part.tempo, const Tempo(120));
+      expect(part.measures.first.pickup, isTrue);
+      expect(part.measures.first.inlineTempos, [pickupTempo]);
+      expect(part.measures.last.timeChange, const TimeSignature(6, 8));
+      expect(part.measures.last.tempoChange, const Tempo(320));
+      expect(part.measures.last.inlineTempos, [tupletTempo]);
+      expect(playbackSchedule(part).tempoMap.spans.map((span) => span.at), [
+        Fraction.zero,
+        Fraction(1, 32),
+        Fraction(1, 4),
+        Fraction(1, 3),
+      ]);
+    }
+  });
+
   test('round-trips pitches and durations', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

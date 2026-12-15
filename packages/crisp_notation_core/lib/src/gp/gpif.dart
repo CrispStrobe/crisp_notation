@@ -30,6 +30,7 @@
 /// `score.gpif` XML string directly.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
@@ -37,8 +38,10 @@ import '../model/score.dart';
 import '../musicxml/xml_reader.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
+import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 import '../theory/tuning.dart';
 
@@ -75,6 +78,74 @@ const _gpDynamics = <DynamicLevel, String>{
 };
 final _dynamicFromGp = {for (final e in _gpDynamics.entries) e.value: e.key};
 
+const _gpTempoBeats = {
+  1: (DurationBase.eighth, 0),
+  2: (DurationBase.quarter, 0),
+  3: (DurationBase.quarter, 1),
+  4: (DurationBase.half, 0),
+  5: (DurationBase.half, 1),
+};
+
+/// Reads shared tempo automations in units of the nominal bar length.
+Map<int, Map<double, Tempo>> _gpTempos(XmlNode? masterTrack) {
+  final tempos = <int, Map<double, Tempo>>{};
+  final automations = masterTrack?.child('Automations');
+  for (final node
+      in automations?.childrenNamed('Automation') ?? const <XmlNode>[]) {
+    if (node.childText('Type')?.trim() != 'Tempo') continue;
+    final bar = int.tryParse(node.childText('Bar') ?? '');
+    final position = double.tryParse(node.childText('Position') ?? '0');
+    final value = (node.childText('Value') ?? '').trim().split(RegExp(r'\s+'));
+    final bpm = double.tryParse(value.first);
+    if (bar == null ||
+        bar < 0 ||
+        position == null ||
+        !position.isFinite ||
+        position < 0 ||
+        position > 1 ||
+        bpm == null ||
+        !bpm.isFinite ||
+        bpm <= 0) {
+      continue;
+    }
+    // Some GPX documents use a single value with the eighth-note reference.
+    final reference = value.length == 1 ? 1 : int.tryParse(value[1]);
+    final (unit, dots) = _gpTempoBeats[reference] ?? _gpTempoBeats[2]!;
+    (tempos[bar] ??= {})[position] = Tempo(
+      bpm,
+      beatUnit: unit,
+      dots: dots,
+      printed: node.childText('Visible')?.trim().toLowerCase() != 'false',
+    );
+  }
+  return tempos;
+}
+
+Fraction _gpTempoOnset(double position, TimeSignature meter) {
+  final wholeNotes = position * meter.toFraction().toDouble();
+  // GP tempo positions use decimal ratios. Recover exact offsets on the
+  // 960 PPQ playback grid when the decimal differs only by rounding.
+  const ticksPerWhole = 3840;
+  final ticks = wholeNotes * ticksPerWhole;
+  final rounded = ticks.round();
+  if ((ticks - rounded).abs() < 0.01) return Fraction(rounded, ticksPerWhole);
+  const precision = 1000000000;
+  return Fraction((wholeNotes * precision).round(), precision);
+}
+
+String _gpTempoXml(int bar, double position, Tempo tempo) {
+  final reference = _gpTempoBeats.entries
+      .where((entry) => entry.value == (tempo.beatUnit, tempo.dots))
+      .firstOrNull
+      ?.key;
+  final bpm = reference == null ? tempo.quarterBpm : tempo.bpm;
+  final value = bpm == bpm.roundToDouble() ? bpm.round().toString() : '$bpm';
+  return '<Automation><Type>Tempo</Type><Linear>false</Linear>'
+      '<Bar>$bar</Bar><Position>$position</Position>'
+      '<Visible>${tempo.printed}</Visible>'
+      '<Value>$value ${reference ?? 2}</Value></Automation>';
+}
+
 /// An explicit fretboard placement for one part: `element id → {string index:
 /// fret}` (string 0 = the top tab line, matching a [Tuning]'s string order; an
 /// empty inner map is a silent element). Pass it to [scoreToGpif] /
@@ -89,7 +160,8 @@ typedef GpFretPlan = Map<String, Map<int, int>>;
 /// into `Measure.voice2`), so a two-voice staff round-trips. **Tuplets**
 /// (`<PrimaryTuplet>`), the **key signature** (incl. mid-score changes),
 /// **dynamics** (PPP…FFF), **grace notes** (as `BeforeBeat` grace beats),
-/// **staccato/accent** and **lyrics** (per verse) round-trip too. Tab techniques
+/// **staccato/accent**, **lyrics** (per verse), and **tempo changes** round-trip
+/// too. Tab techniques
 /// (bends and bend
 /// contours, hammer-on/pull-off, slides, normal/wide vibrato, dead/ghost/harmonic
 /// marks) are written as GPIF note properties, so a `.gp` round-trip keeps them.
@@ -174,7 +246,6 @@ String _writeGpif(
       '</Pitches></Property></Properties></Staff></Staves></Track>',
     );
   }
-  b.writeln('  <Tracks>$tracks</Tracks>');
 
   final masterBars = StringBuffer();
   final bars = StringBuffer();
@@ -596,6 +667,12 @@ String _writeGpif(
   // The meter lives on the master bars, which the tracks share; take it from
   // the first part.
   final lead = parts.first;
+  final tempoChanges = mergeStaffTempoChanges(parts);
+  final openingTempo = parts.map((p) => p.tempo).nonNulls.firstOrNull;
+  if (openingTempo != null) {
+    (tempoChanges[0] ??= {}).putIfAbsent(Fraction.zero, () => openingTempo);
+  }
+  final automations = StringBuffer();
   // Track the meter in force so an unchanged bar re-states the RUNNING meter,
   // not the document's initial one. Re-stamping `lead.timeSignature` on a bar
   // after a mid-score change (e.g. bar 3 of 4/4 → 3/4 → 3/4) made the reader
@@ -612,6 +689,15 @@ String _writeGpif(
     final measure = m < lead.measures.length ? lead.measures[m] : null;
     final ts = measure?.timeChange ?? running ?? lead.timeSignature;
     if (ts != null) running = ts;
+    if (tempoChanges[m] case final changes?) {
+      final meter = (ts ?? TimeSignature.fourFour).toFraction().toDouble();
+      for (final offset in changes.keys.toList()..sort()) {
+        final position = offset.toDouble() / meter;
+        if (position >= 0 && position <= 1) {
+          automations.write(_gpTempoXml(m, position, changes[offset]!));
+        }
+      }
+    }
     final key = measure?.keyChange ?? runKey ?? lead.keySignature;
     runKey = key;
     final keyXml = key.fifths != prevFifths
@@ -625,6 +711,20 @@ String _writeGpif(
     );
   }
 
+  // An empty document can still carry an opening metronome setting.
+  if (measureCount == 0 && openingTempo != null) {
+    automations.write(_gpTempoXml(0, 0, openingTempo));
+  }
+  final pickup = lead.measures.firstOrNull?.pickup ?? false;
+  if (automations.isNotEmpty || pickup) {
+    b.writeln(
+      '  <MasterTrack><Tracks>'
+      '${List.generate(parts.length, (index) => index).join(' ')}'
+      '</Tracks>${pickup ? '<Anacrusis/>' : ''}'
+      '<Automations>$automations</Automations></MasterTrack>',
+    );
+  }
+  b.writeln('  <Tracks>$tracks</Tracks>');
   b.writeln('  <MasterBars>');
   b.write(masterBars);
   b.writeln('  </MasterBars>');
@@ -739,10 +839,12 @@ List<String> gpifTrackNames(String gpif) {
 /// Parses a `.gpif` document into a [MultiPartScore] — every `<Track>` as its
 /// own part (the single-track `scoreFromGpif` read one [trackIndex]).
 MultiPartScore multiPartScoreFromGpif(String gpif) {
-  final n = gpifTrackNames(gpif).length;
+  final root = _gpifRoot(gpif);
+  final tracks = root.child('Tracks')?.childrenNamed('Track').length ?? 0;
+  final tempos = _gpTempos(root.child('MasterTrack'));
   return MultiPartScore([
-    for (var t = 0; t < (n == 0 ? 1 : n); t++)
-      scoreFromGpif(gpif, trackIndex: t),
+    for (var t = 0; t < (tracks == 0 ? 1 : tracks); t++)
+      _readGpifScore(root, t, tempos),
   ]);
 }
 
@@ -751,11 +853,23 @@ MultiPartScore multiPartScoreFromGpif(String gpif) {
 ///
 /// Throws [FormatException] on malformed or unsupported GPIF.
 Score scoreFromGpif(String gpif, {int trackIndex = 0}) {
+  final root = _gpifRoot(gpif);
+  return _readGpifScore(root, trackIndex, _gpTempos(root.child('MasterTrack')));
+}
+
+XmlNode _gpifRoot(String gpif) {
   final root = parseXml(gpif);
   if (root.name != 'GPIF') {
     throw const FormatException('not a GPIF document');
   }
+  return root;
+}
 
+Score _readGpifScore(
+  XmlNode root,
+  int trackIndex,
+  Map<int, Map<double, Tempo>> tempos,
+) {
   // The chosen track's tuning → MIDI numbers (in the file's string order). The
   // tuning property lives on the staff.
   final tracks =
@@ -797,9 +911,10 @@ Score scoreFromGpif(String gpif, {int trackIndex = 0}) {
   int? firstFifths;
   var runningFifths = 0; // the key in force (signed fifths), for changes
 
-  for (final masterBar
-      in root.child('MasterBars')?.children ?? const <XmlNode>[]) {
-    if (masterBar.name != 'MasterBar') continue;
+  final masterBars =
+      root.child('MasterBars')?.childrenNamed('MasterBar') ?? const <XmlNode>[];
+  final pickup = root.child('MasterTrack')?.child('Anacrusis') != null;
+  for (final (barIndex, masterBar) in masterBars.indexed) {
     final time = masterBar.childText('Time');
     final barTime = time == null ? null : _parseTime(time);
     firstTime ??= barTime;
@@ -1057,16 +1172,24 @@ Score scoreFromGpif(String gpif, {int trackIndex = 0}) {
       laneElements.add(elements);
       measureTuplets.addAll(_groupTuplets(tupRatios, lane));
     }
-    measures.add(
-      Measure(
-        laneElements.isNotEmpty ? laneElements[0] : const <MusicElement>[],
-        voice2:
-            laneElements.length > 1 ? laneElements[1] : const <MusicElement>[],
-        tuplets: measureTuplets,
-        timeChange: timeChange,
-        keyChange: keyChange,
-      ),
+    final measure = Measure(
+      laneElements.isNotEmpty ? laneElements[0] : const <MusicElement>[],
+      voice2:
+          laneElements.length > 1 ? laneElements[1] : const <MusicElement>[],
+      tuplets: measureTuplets,
+      timeChange: timeChange,
+      keyChange: keyChange,
+      pickup: barIndex == 0 && pickup,
     );
+    final meter = runningTime ?? TimeSignature.fourFour;
+    final barTempos = tempos[barIndex];
+    measures.add(barTempos == null
+        ? measure
+        : withMeasureTempoChanges(measure, {
+            for (final event in barTempos.entries)
+              if (barIndex != 0 || event.key != 0)
+                _gpTempoOnset(event.key, meter): event.value,
+          }));
   }
 
   // Lyrics are track-level: each <Line> is a verse whose syllables map, in note
@@ -1116,6 +1239,7 @@ Score scoreFromGpif(String gpif, {int trackIndex = 0}) {
   return Score(
     clef: Clef.treble,
     timeSignature: firstTime,
+    tempo: tempos[0]?[0],
     keySignature: KeySignature(firstFifths ?? 0),
     measures: measures,
     slurs: slurs,
