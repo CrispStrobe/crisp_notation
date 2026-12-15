@@ -19,12 +19,14 @@ import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
+import '../smufl/glyph_names.dart';
 import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 
 const _meiNs = 'http://www.music-encoding.org/ns/mei';
@@ -107,11 +109,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
   final meterAttrs = score.timeSignature == null
       ? ''
       : ' ${_meterAttrs(score.timeSignature!, dotted: true)}';
-  final t = score.tempo;
-  final mm = t == null
-      ? ''
-      : ' mm="${_bpm(t.bpm)}" mm.unit="${_durValues[t.beatUnit]}"'
-          '${t.dots == 0 ? '' : ' mm.dots="${t.dots}"'}';
+  final mm = _tempoAttributes(score.tempo);
   out.writeln('    <scoreDef keysig="${meiKeySig(score.keySignature)}"'
       '$meterAttrs$mm>');
   final label = score.metadata.instrument == null
@@ -134,12 +132,14 @@ String scoreToMei(Score score, {String title = 'Music'}) {
     list.sort((a, b) => a.verse.compareTo(b.verse));
   }
 
+  var meter = score.timeSignature;
   for (var m = 0; m < score.measures.length; m++) {
     // A volta (1st/2nd ending) is an <ending n="…"> wrapping its measure(s).
     if (voltaStartsAt(score.measures, m)) {
       out.writeln(_endingTag(score.measures, m));
     }
-    _writeMeasure(out, score, m, lyricsById);
+    meter = score.measures[m].timeChange ?? meter;
+    _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4);
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
   }
 
@@ -218,11 +218,7 @@ String multiPartToMei(MultiPartScore multiPart,
   final meterAttrs = lead.timeSignature == null
       ? ''
       : ' ${_meterAttrs(lead.timeSignature!, dotted: true)}';
-  final t = lead.tempo;
-  final mm = t == null
-      ? ''
-      : ' mm="${_bpm(t.bpm)}" mm.unit="${_durValues[t.beatUnit]}"'
-          '${t.dots == 0 ? '' : ' mm.dots="${t.dots}"'}';
+  final mm = _tempoAttributes(lead.tempo);
   out.writeln('    <scoreDef keysig="${meiKeySig(lead.keySignature)}"'
       '$meterAttrs$mm>');
   out.writeln('      <staffGrp>');
@@ -245,8 +241,10 @@ String multiPartToMei(MultiPartScore multiPart,
   final measureCount =
       parts.map((p) => p.measures.length).reduce((a, b) => a > b ? a : b);
 
+  var meter = lead.timeSignature;
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
+    meter = master?.timeChange ?? meter;
     final endingOpens = master != null && voltaStartsAt(lead.measures, m);
     final endingCloses = master != null && voltaEndsAt(lead.measures, m);
     if (endingOpens) out.writeln(_endingTag(lead.measures, m));
@@ -311,6 +309,16 @@ String multiPartToMei(MultiPartScore multiPart,
     if (master?.navigation != null) {
       controls.write('<repeatMark func="${master!.navigation!.name}"/>');
     }
+    _writeTempos(
+      controls,
+      [
+        for (final (p, part) in parts.indexed)
+          if (m < part.measures.length) (part.measures[m], 'p${p}_'),
+      ],
+      meter?.beatUnit ?? 4,
+      staff: 1,
+      suppressed: crossSuppress,
+    );
     if (controls.isNotEmpty) out.writeln('        $controls');
     out.writeln('      </measure>');
     if (endingCloses) out.writeln('      </ending>');
@@ -534,15 +542,6 @@ String _measureControls(
     controls.write(
         '<trill startid="#$prefix${t.startId}" endid="#$prefix${t.endId}"/>');
   }
-  // A mid-score tempo change is a `<tempo>` control event carrying the same
-  // `@mm` attributes `<scoreDef>` uses for the initial one — which was the only
-  // tempo ever written.
-  final tc = measure.tempoChange;
-  if (tc != null) {
-    controls.write('<tempo tstamp="1" mm="${_bpm(tc.bpm)}" '
-        'mm.unit="${_durValues[tc.beatUnit]}"'
-        '${tc.dots == 0 ? '' : ' mm.dots="${tc.dots}"'}/>');
-  }
   return controls.toString();
 }
 
@@ -558,7 +557,7 @@ String _meterAttrs(TimeSignature time, {required bool dotted}) {
 }
 
 void _writeMeasure(StringBuffer out, Score score, int index,
-    Map<String, List<Lyric>> lyricsById) {
+    Map<String, List<Lyric>> lyricsById, int beatUnit) {
   final measure = score.measures[index];
   final metcon = measure.pickup ? ' metcon="false"' : '';
   final number = score.barNumberAt(index) ?? 0;
@@ -791,15 +790,7 @@ void _writeMeasure(StringBuffer out, Score score, int index,
     if (_startsWithTrillOrnament(score, t.startId)) continue;
     controls.write('<trill startid="#${t.startId}" endid="#${t.endId}"/>');
   }
-  // A mid-score tempo change is a `<tempo>` control event carrying the same
-  // `@mm` attributes `<scoreDef>` uses for the initial one — which was the only
-  // tempo ever written.
-  final tc = measure.tempoChange;
-  if (tc != null) {
-    controls.write('<tempo tstamp="1" mm="${_bpm(tc.bpm)}" '
-        'mm.unit="${_durValues[tc.beatUnit]}"'
-        '${tc.dots == 0 ? '' : ' mm.dots="${tc.dots}"'}/>');
-  }
+  _writeTempos(controls, [(measure, '')], beatUnit);
   // A navigation mark (D.C., D.S., segno, coda, fine, …) is a measure-level
   // <repeatMark>; @func carries the model's own name so every variant (incl.
   // the compound al-fine/al-coda forms) round-trips exactly.
@@ -808,6 +799,69 @@ void _writeMeasure(StringBuffer out, Score score, int index,
   }
   if (controls.isNotEmpty) out.writeln('        $controls');
   out.writeln('      </measure>');
+}
+
+String _tempoAttributes(Tempo? tempo) {
+  if (tempo == null) return '';
+  final midi = ' midi.bpm="${_bpm(tempo.quarterBpm)}"';
+  if (!tempo.printed) return midi;
+  return ' mm="${_bpm(tempo.bpm)}" mm.unit="${_durValues[tempo.beatUnit]}"'
+      '${tempo.dots == 0 ? '' : ' mm.dots="${tempo.dots}"'}$midi';
+}
+
+void _writeTempos(
+    StringBuffer out, List<(Measure, String)> staves, int beatUnit,
+    {int? staff, Set<String> suppressed = const {}}) {
+  final tempos = {
+    for (final (measure, _) in staves.reversed) ...{
+      if (measure.tempoChange case final tempo?) Fraction.zero: tempo,
+      for (final change in measure.inlineTempos)
+        if (change.onset >= Fraction.zero) change.onset: change.tempo,
+    },
+  };
+  if (tempos.isEmpty) return;
+  final onsets = tempos.keys.toList()..sort();
+  final anchors = <Fraction, String>{};
+  const timestampPlaces = 8;
+  const timestampScale = 100000000;
+  // Recurring fractions (for example a tuplet subdivision) can use a note
+  // reference to preserve their exact timing through MEI's decimal clock.
+  final stamps = {
+    for (final onset in onsets)
+      onset: Fraction(1, 1) + onset * Fraction(beatUnit, 1),
+  };
+  if (stamps.values.any((stamp) => timestampScale % stamp.denominator != 0)) {
+    for (final (staffMeasure, prefix) in staves) {
+      for (var voice = 0; voice < 4; voice++) {
+        var onset = Fraction.zero;
+        for (final (index, note) in staffMeasure.voiceAt(voice).indexed) {
+          if (note case NoteElement(:final id?) when !suppressed.contains(id)) {
+            anchors.putIfAbsent(onset, () => _escape('$prefix$id'));
+          }
+          onset += staffMeasure.effectiveDurationAt(index, voice: voice);
+        }
+      }
+    }
+  }
+  for (final onset in onsets) {
+    final tempo = tempos[onset]!;
+    final stamp = stamps[onset]!;
+    final anchor =
+        timestampScale % stamp.denominator == 0 ? null : anchors[onset];
+    final position = anchor != null
+        ? 'startid="#$anchor"'
+        : 'tstamp="${stamp.toDouble().toStringAsFixed(timestampPlaces).replaceFirst(RegExp(r'\.?0+$'), '')}"';
+    final target = staff == null ? '' : ' staff="$staff"';
+    out.write('<tempo $position$target${_tempoAttributes(tempo)}');
+    if (!tempo.printed) {
+      out.write('/>');
+      continue;
+    }
+    final glyph = SmuflGlyph.metronomeNote(tempo.beatUnit);
+    out.write('><symbol glyph.auth="smufl" glyph.name="$glyph"/>'
+        '${'<symbol glyph.auth="smufl" glyph.name="metAugmentationDot"/>' * tempo.dots}'
+        ' = ${_bpm(tempo.bpm)}</tempo>');
+  }
 }
 
 /// The xml:id used to anchor a note's control events (its ornament). A note

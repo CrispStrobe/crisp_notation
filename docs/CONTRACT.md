@@ -111,10 +111,12 @@ default. Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
 measure visits. The map applies `Measure.tempoChange` at each barline and
 `Measure.inlineTempos` at their offsets in whole notes from the start of
-the measure. MusicXML and LilyPond interchange and MIDI playback use these
-offsets. LilyPond export uses delayed tempo commands for changes within a
-measure and rounds beat counts to whole numbers, including playback-only
-tempos.
+the measure. MusicXML, MEI, and LilyPond interchange and MIDI playback use
+these offsets. MEI uses decimal beat positions and can reference a note
+to preserve an exact tuplet onset. When an onset has a recurring decimal
+and no note to reference, MEI export writes it to eight decimal places
+in beats. LilyPond export uses delayed tempo commands for changes within a
+measure and rounds beat counts to whole numbers, including playback-only tempos.
 Engraving places printed metronome marks at these offsets, including when a
 change falls between notes. A printed MusicXML mark with a separate
 playback offset uses the playback position. A staff system draws marks

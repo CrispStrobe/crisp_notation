@@ -130,7 +130,23 @@ Score scoreFromMei(String mei) {
   if (score == null) {
     throw FormatException('No <score> in MEI document (root <${root.name}>)');
   }
-  return _MeiReader(score, _headMetadata(root)).read();
+  final meta = _headMetadata(root);
+  final reader = _MeiReader(score, meta);
+  final top = reader.read();
+  final staffDefs = _staffDefs(score.child('scoreDef') ?? score);
+  if (staffDefs.length < 2) return top;
+  final missingAnchor =
+      score.descendants.where((node) => node.name == 'tempo').any((node) {
+    final id = node.attributes['startid']?.replaceFirst('#', '');
+    return id != null && !reader._xmlIdToId.containsKey(id);
+  });
+  if (!missingAnchor) return top;
+  final staves = [top];
+  for (final (index, staff) in staffDefs.indexed) {
+    final n = int.tryParse(staff.attributes['n'] ?? '') ?? (index + 1);
+    if (n != 1) staves.add(_MeiReader(score, meta, staffN: n).read());
+  }
+  return _shareTempos(staves).first;
 }
 
 /// Parses a multi-staff MEI document into a [StaffSystem] — every `<staffDef>`
@@ -176,7 +192,7 @@ StaffSystem staffSystemFromMei(String mei) {
         idOffset: i * 1000,
       ),
   ];
-  final staves = <Score>[for (final r in readers) r.read()];
+  final staves = _shareTempos([for (final r in readers) r.read()]);
   final readerOfStaffN = <int, int>{
     for (var i = 0; i < readers.length; i++) readers[i].staffN: i,
   };
@@ -203,6 +219,45 @@ StaffSystem staffSystemFromMei(String mei) {
 /// `layoutMultiPartPages` / `MultiPartView`).
 MultiPartScore multiPartScoreFromMei(String mei) =>
     MultiPartScore.fromStaffSystem(staffSystemFromMei(mei));
+
+/// A tempo can be anchored to a note on any staff. Give every part the same
+/// clock, preferring the upper staff if events at the same onset disagree.
+List<Score> _shareTempos(List<Score> staves) {
+  if (staves.length < 2) return staves;
+  final events = <int, Map<Fraction, Tempo>>{};
+  for (final staff in staves.reversed) {
+    for (final (index, measure) in staff.measures.indexed) {
+      if (measure.tempoChange case final tempo?) {
+        (events[index] ??= {})[Fraction.zero] = tempo;
+      }
+      for (final change in measure.inlineTempos) {
+        (events[index] ??= {})[change.onset] = change.tempo;
+      }
+    }
+  }
+  if (events.isEmpty) return staves;
+  return [
+    for (final staff in staves)
+      staff.copyWith(measures: [
+        for (final (index, measure) in staff.measures.indexed)
+          if (events[index] case final tempos?)
+            _withTempos(measure, tempos)
+          else
+            measure,
+      ]),
+  ];
+}
+
+Measure _withTempos(Measure measure, Map<Fraction, Tempo> tempos) {
+  final onsets = tempos.keys.where((onset) => onset != Fraction.zero).toList()
+    ..sort();
+  return measure.copyWith(
+    tempoChange: tempos[Fraction.zero],
+    inlineTempos: [
+      for (final onset in onsets) InlineTempoChange(onset, tempos[onset]!),
+    ],
+  );
+}
 
 /// Every `<staffDef>` under [scoreDef], in document order, descending through
 /// nested `<staffGrp>`s.
@@ -747,15 +802,6 @@ class _MeiReader {
     collect(score, null);
 
     final instrument = staffDef?.attributes['label'];
-    Tempo? tempo;
-    final mm = double.tryParse(scoreDef?.attributes['mm'] ?? '');
-    if (mm != null) {
-      tempo = Tempo(mm,
-          beatUnit: _durBases[scoreDef!.attributes['mm.unit'] ?? '4'] ??
-              DurationBase.quarter,
-          dots: (int.tryParse(scoreDef.attributes['mm.dots'] ?? '0') ?? 0)
-              .clamp(0, 2));
-    }
     return Score(
       clef: leadingClef,
       keySignature: leadingKey,
@@ -828,7 +874,7 @@ class _MeiReader {
               above: h.above),
       ],
       lyrics: _lyrics,
-      tempo: tempo,
+      tempo: scoreDef == null ? null : _tempoOf(scoreDef),
       metadata: ScoreMetadata(
         title: headMeta.title,
         composer: headMeta.composer,
@@ -891,8 +937,6 @@ class _MeiReader {
   final _ottavas = <Ottava>[];
   final _trillExtensions = <TrillExtension>[];
 
-  /// A `<tempo>` control event found while walking the measure being read.
-  Tempo? _measureTempo;
   final _pedals = <Pedal>[];
 
   /// Note ids carrying a `<breath>` control event.
@@ -1048,16 +1092,6 @@ class _MeiReader {
         final n = int.tryParse(node.text.trim());
         if (n != null) {
           (_fingerings[startid.replaceFirst('#', '')] ??= []).add(n);
-        }
-      }
-      if (node.name == 'tempo') {
-        final mm = double.tryParse(node.attributes['mm'] ?? '');
-        if (mm != null) {
-          _measureTempo = Tempo(mm,
-              beatUnit: _durBases[node.attributes['mm.unit'] ?? '4'] ??
-                  DurationBase.quarter,
-              dots: (int.tryParse(node.attributes['mm.dots'] ?? '0') ?? 0)
-                  .clamp(0, 2));
         }
       }
       if (node.name == 'octave' && startid != null) {
@@ -1355,7 +1389,7 @@ class _MeiReader {
       }
     }
 
-    return Measure(
+    final measure = Measure(
       byLayer.isEmpty ? const [] : byLayer[0],
       voice2: byLayer.length > 1 ? byLayer[1] : const [],
       voice3: byLayer.length > 2 ? byLayer[2] : const [],
@@ -1369,17 +1403,85 @@ class _MeiReader {
       startRepeat: measureNode.attributes['left'] == 'rptstart',
       endRepeat: measureNode.attributes['right'] == 'rptend',
       barline: _barlineOf(measureNode.attributes['right']),
-      tempoChange: _takeMeasureTempo(),
       navigation: navigation,
     );
+    return _readMeasureTempos(measureNode, measure);
   }
 
-  /// The `<tempo>` seen while walking this measure, cleared as it is taken so
-  /// it cannot leak onto the next one.
-  Tempo? _takeMeasureTempo() {
-    final t = _measureTempo;
-    _measureTempo = null;
-    return t;
+  Measure _readMeasureTempos(XmlNode node, Measure measure) {
+    final controls = node.childrenNamed('tempo').toList();
+    if (controls.isEmpty) return measure;
+    final anchors = <String, Fraction>{};
+    if (controls.any((control) => control.attributes.containsKey('startid'))) {
+      for (var voice = 0; voice < 4; voice++) {
+        var onset = Fraction.zero;
+        for (final (index, element) in measure.voiceAt(voice).indexed) {
+          if (element.id case final id?) anchors[id] = onset;
+          onset += measure.effectiveDurationAt(index, voice: voice);
+        }
+      }
+    }
+    final tempos = <Fraction, Tempo>{};
+    for (final control in controls) {
+      final tempo = _tempoOf(control);
+      if (tempo == null) continue;
+      final start = control.attributes['startid']?.replaceFirst('#', '');
+      final gestural = control.attributes['tstamp.ges'];
+      final written = control.attributes['tstamp'];
+      final stamp = _beatOf(gestural);
+      final beat = _beatOf(written);
+      final onset = (stamp == null ? null : _tempoOffset(stamp)) ??
+          anchors[_xmlIdToId[start]] ??
+          (beat == null ? null : _tempoOffset(beat));
+      if (onset != null) {
+        tempos[onset] = tempo;
+      } else if (start == null &&
+          gestural == null &&
+          written == null &&
+          !control.attributes.containsKey('tstamp.real')) {
+        tempos[Fraction.zero] = tempo;
+      }
+    }
+    return tempos.isEmpty ? measure : _withTempos(measure, tempos);
+  }
+
+  Fraction _tempoOffset(Fraction beat) => beat <= Fraction(1, 1)
+      ? Fraction.zero
+      : (beat - Fraction(1, 1)) * Fraction(1, _time?.beatUnit ?? 4);
+
+  /// MEI timestamps count beats from 1. Parse the decimal as a fraction so
+  /// exact note positions stay exact when they can be expressed in decimal.
+  static Fraction? _beatOf(String? text) {
+    if (text == null) return null;
+    final match = RegExp(r'^\+?(\d*)(?:\.(\d*))?$').firstMatch(text.trim());
+    if (match == null) return null;
+    final integer = match[1]!;
+    final decimal = match[2] ?? '';
+    if (integer.isEmpty && decimal.isEmpty) return null;
+    final digits = decimal.length > 8 ? decimal.substring(0, 8) : decimal;
+    final numerator = int.tryParse('$integer$digits');
+    final denominator = int.parse('1${'0' * digits.length}');
+    return numerator == null ? null : Fraction(numerator, denominator);
+  }
+
+  static Tempo? _tempoOf(XmlNode node) {
+    double? positive(String key) {
+      final value = double.tryParse(node.attributes[key] ?? '');
+      return value != null && value.isFinite && value > 0 ? value : null;
+    }
+
+    if (positive('mm') case final bpm?) {
+      return Tempo(bpm,
+          beatUnit: _durBases[node.attributes['mm.unit'] ?? '4'] ??
+              DurationBase.quarter,
+          dots: (int.tryParse(node.attributes['mm.dots'] ?? '0') ?? 0)
+              .clamp(0, 2));
+    }
+    if (positive('midi.bpm') case final bpm?) return Tempo(bpm, printed: false);
+    if (positive('midi.mspb') case final micros?) {
+      return Tempo(60000000 / micros, printed: false);
+    }
+    return null;
   }
 
   NoteElement _noteFrom(XmlNode note,

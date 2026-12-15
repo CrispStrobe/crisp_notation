@@ -194,19 +194,7 @@ extension _Annotations on _LayoutBuilder {
   void _layoutTempoMark(Tempo tempo, double x, String words) {
     final size = s.annotationSize;
     const glyphScale = 0.55;
-    final note = switch (tempo.beatUnit) {
-      DurationBase.breve ||
-      DurationBase.long ||
-      DurationBase.maxima =>
-        'metNoteDoubleWhole',
-      DurationBase.whole => 'metNoteWhole',
-      DurationBase.half => 'metNoteHalfUp',
-      DurationBase.quarter => 'metNoteQuarterUp',
-      DurationBase.eighth => 'metNote8thUp',
-      DurationBase.sixteenth => 'metNote16thUp',
-      DurationBase.thirtySecond => 'metNote32ndUp',
-      _ => 'metNote64thUp',
-    };
+    final note = SmuflGlyph.metronomeNote(tempo.beatUnit);
     final bpm = tempo.bpm == tempo.bpm.roundToDouble()
         ? tempo.bpm.round().toString()
         : tempo.bpm.toStringAsFixed(1);

@@ -8,9 +8,29 @@ library;
 
 import '../model/element.dart';
 import '../model/measure.dart';
+import '../theory/duration.dart';
 
 /// SMuFL glyph name constants (the subset crisp_notation uses).
 abstract final class SmuflGlyph {
+  /// Beat note in a metronome mark.
+  static String metronomeNote(DurationBase beat) => switch (beat) {
+        DurationBase.breve ||
+        DurationBase.long ||
+        DurationBase.maxima =>
+          'metNoteDoubleWhole',
+        DurationBase.whole => 'metNoteWhole',
+        DurationBase.half => 'metNoteHalfUp',
+        DurationBase.quarter => 'metNoteQuarterUp',
+        DurationBase.eighth => 'metNote8thUp',
+        DurationBase.sixteenth => 'metNote16thUp',
+        DurationBase.thirtySecond => 'metNote32ndUp',
+        DurationBase.sixtyFourth => 'metNote64thUp',
+        DurationBase.oneHundredTwentyEighth => 'metNote128thUp',
+        DurationBase.twoHundredFiftySixth => 'metNote256thUp',
+        DurationBase.fiveHundredTwelfth => 'metNote512thUp',
+        _ => 'metNote1024thUp',
+      };
+
   /// G clef (treble).
   static const String gClef = 'gClef';
 

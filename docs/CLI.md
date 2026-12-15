@@ -84,7 +84,7 @@ and moves any tempo change from the same MIDI tick to that barline. A single MID
 track can use up to four notation voices to keep overlapping note lengths.
 If a track needs more voices, the importer uses a single-voice approximation.
 MIDI export applies meter and tempo changes through repeats and sustains
-ties across barlines. MusicXML and LilyPond also carry tempos inside a bar.
+ties across barlines. MusicXML, MEI, and LilyPond also carry tempos inside a bar.
 LilyPond export can place a change during a held note without splitting it.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
