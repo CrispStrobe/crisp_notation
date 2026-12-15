@@ -171,9 +171,10 @@ same repeat and navigation order. Set `Score.tempo` for the opening tempo
 and `Measure.tempoChange` for a change at a barline. For a change on beat
 three in 4/4, set the measure's `inlineTempos` to
 `[InlineTempoChange(Fraction(1, 2), const Tempo(80))]`. MIDI, MusicXML, MEI,
-and LilyPond carry these changes through conversion. The schedule applies them on
-each visit to the measure. Engraving draws the metronome mark above the change.
-Set `Tempo(80, printed: false)` for a playback-only change.
+LilyPond, and ABC carry these changes through conversion. The schedule
+applies them on each visit to the measure. Engraving draws the metronome
+mark above the change. Set `Tempo(80, printed: false)` for a playback-only
+change. ABC export writes a visible `Q:` field for that change.
 Set `expandRepeats: false` for written order. When displaying an ensemble,
 use `ensemblePlaybackSchedule(document.parts)` for per-staff timelines on
 the first staff's clock. Use

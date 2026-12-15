@@ -492,13 +492,13 @@ w:Mar- y had a lit- tle lamb whose fleece was white as snow.
       expect(score.annotations.map((a) => a.text), contains('B'));
     });
 
-    test('mid-tune Q: change becomes an annotation', () {
+    test('mid-tune Q: sets a barline tempo change', () {
       final score = scoreFromAbc('X:1\nM:4/4\nL:1/4\nQ:1/4=120\nK:C\n'
           'CDEF|\n'
           'Q:1/4=90\n'
           'GABc|\n');
-      expect(score.annotations.map((a) => a.text),
-          containsAll(['♩ = 120', '♩ = 90']));
+      expect(score.measures.last.tempoChange, const Tempo(90));
+      expect(score.annotations.map((a) => a.text), ['♩ = 120']);
     });
 
     test('a trailing backslash continues the line without a stray token', () {

@@ -70,26 +70,14 @@ String _stripComment(String line) {
 /// an ingest splitting a book into rows, say — walks `0 ..< abcTuneCount()`.
 Score scoreFromAbc(String abc, {int tune = 0}) {
   final t = _collectTune(abc, tune: tune);
-  // The first voice that actually HAS music, not simply the first declared.
-  //
-  // A body field before the first `V:` — a `Q:` tempo, say — makes the reader
-  // open an implicit voice to attach it to, and that voice never receives a
-  // note. Taking `order.first` then returned an EMPTY score from a file full of
-  // music: 17 of the 10,000 held-control ABC files read as 0 notes while
-  // `staffSystemFromAbc` showed 90 and 82 notes in the voices behind it.
-  //
-  // A tune whose voices are all empty still returns the first, so a genuinely
-  // empty file behaves exactly as before.
-  // Tested on the BUILT score, not on the body text: the implicit voice is not
-  // textually empty (it holds the field that created it), it simply has no
-  // notes, so a text check still returned the empty one.
-  for (final id in t.order) {
-    final score = t.buildScore(id);
+  // A declared but empty voice can precede the staff with pitched music.
+  final scores = t.buildScores();
+  for (final score in scores) {
     final hasNotes = score.measures
         .any((m) => m.elements.whereType<NoteElement>().isNotEmpty);
     if (hasNotes) return score;
   }
-  return t.buildScore(t.order.first);
+  return scores.first;
 }
 
 /// Parses an ABC tune [abc] into a [StaffSystem] — one notation staff per `V:`
@@ -105,7 +93,7 @@ Score scoreFromAbc(String abc, {int tune = 0}) {
 /// Throws [FormatException] if no tune body / `K:` field is found.
 StaffSystem staffSystemFromAbc(String abc) {
   final tune = _collectTune(abc);
-  final scores = [for (final id in tune.order) tune.buildScore(id)];
+  final scores = tune.buildScores();
   var maxBars = 0;
   for (final score in scores) {
     if (score.measures.length > maxBars) maxBars = score.measures.length;
@@ -145,9 +133,7 @@ class _Tune {
   /// Header `Q:` tempo, rendered above the first note of the top voice.
   final String? tempo;
 
-  /// The same `Q:` as a metronome mark. The rendered text above is what the
-  /// layout draws — nothing in it draws [Tempo] — but only the model value
-  /// reaches playback, so a `Q:` used to be visible and inaudible.
+  /// The same `Q:` as a structured metronome mark for layout and playback.
   final Tempo? tempoMark;
 
   /// Voice ids in declaration order (at least one — an implicit voice when the
@@ -191,6 +177,35 @@ class _Tune {
     this.words = const [],
   });
 
+  List<Score> buildScores() {
+    final scores = [for (final id in order) buildScore(id)];
+    if (scores.length == 1) return scores;
+    final changes = abcVoiceTempos(scores);
+    return [
+      for (final score in scores)
+        score.copyWith(
+          tempo: tempoMark,
+          measures: [
+            for (final (index, measure) in score.measures.indexed)
+              if (changes[index] case final tempos?)
+                measure.copyWith(
+                  tempoChange: tempos[Fraction.zero],
+                  inlineTempos: [
+                    for (final onset
+                        in tempos.keys
+                            .where((onset) => onset != Fraction.zero)
+                            .toList()
+                          ..sort())
+                      InlineTempoChange(onset, tempos[onset]!),
+                  ],
+                )
+              else
+                measure,
+          ],
+        ),
+    ];
+  }
+
   /// Builds the [Score] for one voice [id].
   Score buildScore(String id) {
     final clef = clefs[id] ?? headerClef;
@@ -215,7 +230,9 @@ class _Tune {
 
     // The header tempo sits above the first note of the top staff.
     var annotations = parser.annotations;
-    if (tempo != null && id == order.first) {
+    if (tempo != null &&
+        id == order.first &&
+        measures.first.tempoChange == null) {
       final firstNote = parser.noteOrder.firstWhere(
         (s) => s != '|',
         orElse: () => '',
@@ -295,6 +312,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   final bodies = <String, StringBuffer>{};
   final lyrics = <String, List<String>>{};
   final symbols = <String, List<String>>{};
+  final leadingTempo = StringBuffer();
   String? current; // the voice body lines are currently attributed to
 
   void ensure(String id) {
@@ -303,6 +321,10 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     bodies[id] = StringBuffer();
     lyrics[id] = <String>[];
     symbols[id] = <String>[];
+    if (leadingTempo.isNotEmpty) {
+      bodies[id]!.write(leadingTempo);
+      leadingTempo.clear();
+    }
   }
 
   // Resolve the voice to attribute body content / lyrics to.
@@ -362,8 +384,12 @@ _Tune _collectTune(String abc, {int tune = 0}) {
         case 'C':
           composer ??= value.isEmpty ? null : value;
         case 'Q':
-          tempo = _parseTempo(value);
-          tempoMark = parseAbcTempo(value).tempo;
+          final parsed = parseAbcTempo(value);
+          tempoMark = parsed.tempo;
+          tempo = switch (parsed.tempo) {
+            final mark? => abcTempoDisplay(mark, label: parsed.label),
+            null => parsed.label,
+          };
         case 'K':
           final parsed = _parseKey(value);
           key = parsed.$1;
@@ -411,9 +437,11 @@ _Tune _collectTune(String abc, {int tune = 0}) {
         // A part label ("P:A") → an above-note annotation on the next note.
         bodies[active()]!.write('"^$value" ');
       } else if (line[0] == 'Q') {
-        // A mid-tune tempo change → an above-note annotation.
-        final t = _parseTempo(value);
-        if (t != null) bodies[active()]!.write('"^$t" ');
+        if (order.isEmpty) {
+          leadingTempo.write('[Q:$value]');
+        } else {
+          bodies[active()]!.write('[Q:$value]');
+        }
       }
       continue; // mid-tune field line
     }
@@ -461,43 +489,6 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     composer: composer,
     words: unalignedWords,
   );
-}
-
-/// Parses a `Q:` value into readable tempo text — an optional quoted label and
-/// a `beat=bpm` metronome mark (e.g. `Q:"Allegro" 1/4=120` → `Allegro ♩ = 120`,
-/// `Q:1/4=120` → `♩ = 120`, bare `Q:120` → `♩ = 120`). Returns null if empty.
-String? _parseTempo(String value) {
-  final v = value.trim();
-  if (v.isEmpty) return null;
-  final buf = StringBuffer();
-  final quoted = RegExp(r'"([^"]*)"').firstMatch(v);
-  if (quoted != null) buf.write(quoted[1]!.trim());
-
-  final beat = RegExp(r'(\d+)\s*/\s*(\d+)\s*=\s*(\d+)').firstMatch(v);
-  String? metro;
-  if (beat != null) {
-    final sym = _tempoNote(int.parse(beat[1]!), int.parse(beat[2]!));
-    metro = '$sym = ${beat[3]}';
-  } else {
-    final bpm = RegExp(r'=\s*(\d+)').firstMatch(v)?.group(1) ??
-        RegExp(r'^\s*(\d+)\s*$').firstMatch(v)?.group(1);
-    if (bpm != null) metro = '${_tempoNote(1, 4)} = $bpm';
-  }
-  if (metro != null) {
-    if (buf.isNotEmpty) buf.write(' ');
-    buf.write(metro);
-  }
-  final out = buf.toString().trim();
-  return out.isEmpty ? null : out;
-}
-
-/// A note symbol for a `num/den`-of-a-whole beat unit in a metronome mark,
-/// falling back to the raw fraction for units without a simple glyph.
-String _tempoNote(int num, int den) {
-  if (num == 1 && den == 4) return '♩'; // ♩ quarter
-  if (num == 1 && den == 8) return '♪'; // ♪ eighth
-  if (num == 3 && den == 8) return '♩.'; // dotted quarter
-  return '$num/$den';
 }
 
 /// Parses a `V:` field's id, clef, and display name.
@@ -684,7 +675,10 @@ class _AbcBody {
   int _openVoltaFrom = 0;
   KeySignature? _pendingKeyChange;
   TimeSignature? _pendingTimeChange;
-  Tempo? _pendingTempoChange;
+
+  /// Voice and element boundary where each tempo field occurred. The onset
+  /// is resolved once broken rhythms and tuplets have their final durations.
+  final _pendingTempos = <(int, int, Tempo)>[];
   Clef? _pendingClefChange;
   NavigationMark? _pendingNavigation;
   int? _pendingMultiRest;
@@ -799,14 +793,18 @@ class _AbcBody {
       src[_pos + 2] == ':';
 
   /// Applies a mid-tune inline field: `[K:…]` (key/clef change), `[M:…]`
-  /// (meter), `[L:…]` (unit length), `[Q:…]` (tempo); others are ignored. The
-  /// change takes effect from the current measure.
+  /// (meter), `[L:…]` (unit length), `[Q:…]` (tempo); others are ignored.
   void _readInlineField() {
     _pos++; // '['
     final field = src[_pos];
     _pos += 2; // letter + ':'
     final start = _pos;
-    while (_pos < src.length && src[_pos] != ']' && src[_pos] != '\n') {
+    var quoted = false;
+    while (_pos < src.length && src[_pos] != '\n') {
+      final char = src[_pos];
+      if (char == ']' && !quoted) break;
+      if (char == '"') quoted = !quoted;
+      if (char == r'\' && quoted && _pos + 1 < src.length) _pos++;
       _pos++;
     }
     final value = src.substring(start, _pos).trim();
@@ -826,10 +824,11 @@ class _AbcBody {
         final l = _parseUnitLength(value);
         if (l != null) unit = l;
       case 'Q':
-        // A mid-tune tempo. ABC's `Q:` is a header field, so a CHANGE can only
-        // ride the body as an inline field — which is why every mid-score
-        // tempo was dropped even though the header one round-tripped.
-        _pendingTempoChange = parseAbcTempo(value).tempo;
+        final parsed = parseAbcTempo(value);
+        if (parsed.tempo case final tempo?) {
+          _pendingTempos.add((_overlayRecs.length, _recs.length, tempo));
+        }
+        if (parsed.label case final label?) _pendingTexts.add(label);
     }
   }
 
@@ -1127,11 +1126,11 @@ class _AbcBody {
       final count = _pendingMultiRest!;
       _pendingMultiRest = null;
       measures.add(
-        count >= 2
+        _applyTempos(count >= 2
             ? Measure(const [], multiRest: count, barline: style)
             : Measure([
                 RestElement(NoteDuration.whole, id: '$_idPfx${_id++}'),
-              ], barline: style),
+              ], barline: style)),
       );
       _nextStartRepeat = false;
       _nextVolta = null;
@@ -1177,7 +1176,7 @@ class _AbcBody {
     }
 
     measures.add(
-      Measure(
+      _applyTempos(Measure(
         build(0),
         voice2: voices.length > 1 ? build(1) : const [],
         voice3: voices.length > 2 ? build(2) : const [],
@@ -1186,7 +1185,6 @@ class _AbcBody {
         clefChange: _pendingClefChange,
         keyChange: _pendingKeyChange,
         timeChange: _pendingTimeChange,
-        tempoChange: _pendingTempoChange,
         startRepeat: _nextStartRepeat,
         endRepeat: endRepeat,
         volta: _nextVolta?.passes.first,
@@ -1196,7 +1194,7 @@ class _AbcBody {
         voltaText: _nextVolta?.text,
         navigation: _pendingNavigation,
         barline: style,
-      ),
+      )),
     );
     if (_nextVolta != null) {
       _openVolta = _nextVolta;
@@ -1209,9 +1207,34 @@ class _AbcBody {
     _nextVolta = null;
     _pendingKeyChange = null;
     _pendingTimeChange = null;
-    _pendingTempoChange = null;
     _pendingClefChange = null;
     _pendingNavigation = null;
+  }
+
+  Measure _applyTempos(Measure measure) {
+    if (_pendingTempos.isEmpty) return measure;
+    final voiceOnsets = <List<Fraction>>[];
+    for (var voice = 0; voice < 4; voice++) {
+      final onsets = [Fraction.zero];
+      for (var i = 0; i < measure.voiceAt(voice).length; i++) {
+        onsets.add(onsets.last + measure.effectiveDurationAt(i, voice: voice));
+      }
+      voiceOnsets.add(onsets);
+    }
+    final changes = <Fraction, Tempo>{
+      for (final (voice, index, tempo) in _pendingTempos)
+        if (voice < voiceOnsets.length && index < voiceOnsets[voice].length)
+          voiceOnsets[voice][index]: tempo,
+    };
+    _pendingTempos.clear();
+    final onsets = changes.keys.where((onset) => onset > Fraction.zero).toList()
+      ..sort();
+    return measure.copyWith(
+      tempoChange: changes[Fraction.zero],
+      inlineTempos: [
+        for (final onset in onsets) InlineTempoChange(onset, changes[onset]!),
+      ],
+    );
   }
 
   void _readTuplet() {
@@ -1779,7 +1802,8 @@ Step _stepOf(String letter) => switch (letter) {
 /// cannot draw (see `_hiddenScale` in the writer), and it beats rounding to
 /// the nearest value, which ran the voice out of step with its bar. A run of
 /// such notes in one ratio is one hidden span, cut where it would cross a
-/// visible tuplet's edge. Any other length is still rounded.
+/// visible tuplet's edge. Other positive lengths use the nearest written
+/// value with an exact hidden scale, such as a fragment split at a tempo.
 (List<NoteDuration>, List<TupletSpan>) _hiddenRuns(
     List<_Rec> recs, int voice, List<TupletSpan> tuplets) {
   final durations = <NoteDuration>[];
@@ -1787,8 +1811,19 @@ Step _stepOf(String letter) => switch (letter) {
   for (final r in recs) {
     final exact = _exactDurationOf(r.dur);
     final scaled = exact == null ? _scaledDurationOf(r.dur) : null;
-    durations.add(exact ?? scaled?.$1 ?? _durationOf(r.dur));
-    ratios.add(scaled == null ? null : (scaled.$2, scaled.$3));
+    final duration = exact ?? scaled?.$1 ?? _durationOf(r.dur);
+    durations.add(duration);
+    if (scaled != null) {
+      ratios.add((scaled.$2, scaled.$3));
+    } else if (exact == null && r.dur > Fraction.zero) {
+      final written = duration.toFraction();
+      final scale = r.dur * Fraction(written.denominator, written.numerator);
+      ratios.add(scale.denominator == 1
+          ? (2, 2 * scale.numerator)
+          : (scale.denominator, scale.numerator));
+    } else {
+      ratios.add(null);
+    }
   }
   final spans = <TupletSpan>[];
   var k = 0;

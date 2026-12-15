@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve ABC tempo changes at their rhythmic positions and tie exported note fragments when a change falls during a held note.
 - Preserve MEI tempo changes within a measure, including playback-only tempos and changes anchored to tuplet notes.
 - Preserve tempo changes inside a bar on LilyPond import and export, including changes during a held note.
 - Draw printed metronome marks inside a bar, aligned to the score's rhythmic columns.

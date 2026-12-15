@@ -21,6 +21,7 @@ import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
+import '../theory/time_signature.dart';
 import 'abc_tempo.dart';
 
 /// Whether the ending bar [m] continues reaches the reader without being
@@ -84,6 +85,7 @@ String multiPartScoreToAbc(
             : parts[i].metadata.instrument ?? 'Part ${i + 1}',
       ),
   ]);
+  final tempoBars = abcVoiceTempos(parts);
   for (var i = 0; i < parts.length; i++) {
     final part = parts[i];
     out.writeln('V:${i + 1}');
@@ -93,7 +95,7 @@ String multiPartScoreToAbc(
     if (part.timeSignature != first.timeSignature) {
       out.writeln('M:${part.timeSignature ?? 'none'}');
     }
-    _writeVoice(out, part, unit);
+    _writeVoice(out, part, unit, i == 0 ? tempoBars : const {});
   }
   _writeWords(out, first);
   return out.toString();
@@ -125,14 +127,13 @@ void _writeHeader(
   // TimeSignature.toString() is C / C| / beats/beatUnit — exactly the ABC form.
   if (ts != null) b.writeln('M:$ts');
   b.writeln('L:${unit.numerator}/${unit.denominator}');
-  // ABC never wrote a `Q:` at all, so every export dropped its tempo. The
-  // reader ALSO files the mark as a display annotation, because nothing in the
-  // layout draws `Score.tempo` — so writing both would print the metronome
-  // twice. The annotation is a DERIVED artifact of the tempo, regenerated on
-  // the next read, and is therefore suppressed here (see `_tempoAnnotationId`).
+  // The reader also provides the header's display annotation. Write its
+  // label here so the annotation and the tempo field print only once in ABC.
   final tempo = score.tempo;
   if (tempo != null) {
-    b.writeln('Q:${abcTempoField(tempo, label: _tempoLabel(score, tempo))}');
+    final label = _tempoLabel(score, tempo);
+    b.writeln(
+        'Q:${abcTempoField(tempo, label: label == null ? null : _escapeQuotedText(label))}');
   }
   // The header carries the initial clef (ABC `clef=…`); omit it for treble so a
   // plain treble tune's header is byte-unchanged. A non-treble clef was silently
@@ -148,7 +149,8 @@ void _writeHeader(
   b.writeln('K:${_keyName(score.keySignature)}$headerClef');
 }
 
-void _writeVoice(StringBuffer b, Score score, Fraction unit) {
+void _writeVoice(StringBuffer b, Score score, Fraction unit,
+    [Map<int, Map<Fraction, Tempo>>? sharedTempos]) {
   final chords = {
     for (final c in score.chordSymbols) c.elementId: chordName(c),
   };
@@ -176,13 +178,17 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
   }
 
   final body = StringBuffer();
+  final lyricContinuations = <(int, int), int>{};
   // The key in force, updated by mid-tune `[K:…]` changes. Accidentals are
   // written relative to *this* key, not the initial one — otherwise, after a
   // key change, a note the new key alters (e.g. E under 2 flats) would be
   // written bare and read back a semitone off.
   var currentKey = score.keySignature;
+  var meter = score.timeSignature;
+  final tempoBars = sharedTempos ?? abcVoiceTempos([score]);
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
+    meter = measure.timeChange ?? meter;
     if (measure.startRepeat) body.write('|:');
     // An ending: `[1,2` names its passes, `["text"` carries a label. The
     // reader runs an ending on over plain bars only up to a `:|`, so it is
@@ -222,12 +228,9 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
       body.write('[K:$keyName$clef]');
       if (measure.keyChange != null) currentKey = measure.keyChange!;
     }
-    // A mid-tune tempo. `Q:` is a header field, so a CHANGE can only ride the
-    // body as an inline field — which is why every mid-score tempo was dropped
-    // while the header one round-tripped.
-    if (measure.tempoChange != null) {
-      body.write('[Q:${abcTempoField(measure.tempoChange!)}]');
-    }
+    final tempoChanges = tempoBars[m] ?? const <Fraction, Tempo>{};
+    final barTempo = tempoChanges[Fraction.zero];
+    if (barTempo != null) body.write(_tempoToken(barTempo));
     if (measure.timeChange != null) {
       body.write('[M:${measure.timeChange}]');
     }
@@ -237,7 +240,7 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
     final multiRestIsEmpty =
         measure.voices.every((v) => !v.any((e) => e is NoteElement));
     if (measure.multiRest != null && multiRestIsEmpty) {
-      body.write('Z${measure.multiRest} |');
+      _writeMultiRest(body, measure, meter, unit, tempoChanges);
       continue;
     }
     // Which element index each tuplet starts/ends at.
@@ -248,16 +251,32 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
     // `(3` in the middle of voice 1 — which then re-times three notes that are
     // not in any tuplet, and buries the real group that started there.
     final voice1Tuplets = measure.tupletsForVoice(0);
+    final tempoSlices = _tempoSlices(measure, tempoChanges, meter);
+    final extraNotes = {
+      for (final MapEntry(key: i, value: slices) in tempoSlices.entries)
+        if (i < measure.elements.length && slices.length > 1)
+          i: slices.length - 1,
+    };
 
     final acc = <String, int>{}; // measure accidental state, by letter
     for (var i = 0; i < measure.elements.length; i++) {
       final element = measure.elements[i];
-      body.write(_tupletMarksAt(voice1Tuplets, i));
-      final scale = _hiddenScale(voice1Tuplets, i);
+      final slices = tempoSlices[i] ??
+          [
+            (
+              null,
+              _wholeFraction(element.duration) * _hiddenScale(voice1Tuplets, i)
+            )
+          ];
+      if (slices.first.$1 case final tempo?) body.write(_tempoToken(tempo));
+      body.write(_tupletMarksAt(voice1Tuplets, i, extraNotes: extraNotes));
       if (element is RestElement) {
         // `x` is ABC's invisible rest.
-        body.write('${element.hidden ? 'x' : 'z'}'
-            '${_lengthOf(element.duration, unit, scale)}');
+        for (final (j, (tempo, length)) in slices.indexed) {
+          if (j > 0 && tempo != null) body.write(_tempoToken(tempo));
+          body.write(
+              '${element.hidden ? 'x' : 'z'}${_lengthToken(length, unit)}');
+        }
       } else if (element is NoteElement) {
         final id = element.id;
         if (id != null && chords.containsKey(id)) {
@@ -321,22 +340,31 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
         for (var k = 0; k < (id == null ? 0 : slurStarts[id] ?? 0); k++) {
           body.write('(');
         }
-        final len = _lengthOf(element.duration, unit, scale);
-        if (element.pitches.length == 1) {
-          body.write(
-            '${_noteToken(element.pitches.single, acc, currentKey)}$len',
-          );
-        } else {
-          final inner =
-              element.pitches.map((p) => _noteToken(p, acc, currentKey)).join();
-          body.write('[$inner]$len');
+        for (final (j, (tempo, length)) in slices.indexed) {
+          if (j > 0 && tempo != null) body.write(_tempoToken(tempo));
+          final len = _lengthToken(length, unit);
+          if (element.pitches.length == 1) {
+            body.write(
+                '${_noteToken(element.pitches.single, acc, currentKey)}$len');
+          } else {
+            final inner = element.pitches
+                .map((p) => _noteToken(p, acc, currentKey))
+                .join();
+            body.write('[$inner]$len');
+          }
+          if (j + 1 < slices.length || element.tieToNext) body.write('-');
         }
-        if (element.tieToNext) body.write('-');
+        if (slices.length > 1) lyricContinuations[(m, i)] = slices.length - 1;
         for (var k = 0; k < (id == null ? 0 : slurEnds[id] ?? 0); k++) {
           body.write(')');
         }
       }
       body.write(' ');
+    }
+    for (final (tempo, length) in tempoSlices[measure.elements.length] ??
+        const <(Tempo?, Fraction)>[]) {
+      if (tempo != null) body.write(_tempoToken(tempo));
+      if (length > Fraction.zero) body.write('x${_lengthToken(length, unit)} ');
     }
     // Inner voices (stems-down voice 2, etc.) are written as ABC voice overlays:
     // `voice1 … & voice2 …` within the same bar. Each overlay carries its own
@@ -361,19 +389,7 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
       _emitOverlayVoice(
           body, voice, unit, currentKey, measure.tupletsForVoice(vi));
     }
-    if (measure.endRepeat) {
-      body.write(':|');
-    } else {
-      body.write(switch (measure.barline) {
-        BarlineStyle.doubleBar => '||',
-        // `|]` (thin-thick) is valid at any position — a mid-piece final barline
-        // is a real section marker, and the reader reads `|]` → finalBar
-        // regardless of position, so writing plain `|` here lost the style.
-        BarlineStyle.finalBar => '|]',
-        BarlineStyle.dotted => '.|',
-        _ => '|',
-      });
-    }
+    body.write(_barlineToken(measure));
     // Wrap bodies at a sensible width by breaking every 4 bars.
     if ((m + 1) % 4 == 0) body.write('\n');
   }
@@ -389,8 +405,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
   };
   if (byId.isNotEmpty) {
     final tokens = <String>[];
-    for (final m in score.measures) {
-      for (final e in m.elements) {
+    for (final (m, measure) in score.measures.indexed) {
+      for (final (i, e) in measure.elements.indexed) {
         if (e is! NoteElement) continue; // rests take no syllable
         final l = e.id == null ? null : byId[e.id];
         // A syllable with internal whitespace uses `~` (the reader maps it
@@ -420,6 +436,7 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
             ? '*'
             : text + (l.hyphenToNext ? '-' : '');
         tokens.add(syllable);
+        tokens.addAll(List.filled(lyricContinuations[(m, i)] ?? 0, '*'));
       }
     }
     while (tokens.isNotEmpty && tokens.last == '*') {
@@ -427,6 +444,113 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit) {
     }
     if (tokens.isNotEmpty) b.writeln('w:${tokens.join(' ')}');
   }
+}
+
+String _tempoToken(Tempo tempo) => '[Q:${abcTempoField(tempo)}]';
+
+String _barlineToken(Measure measure) => measure.endRepeat
+    ? ':|'
+    : switch (measure.barline) {
+        BarlineStyle.doubleBar => '||',
+        BarlineStyle.finalBar => '|]',
+        BarlineStyle.dotted => '.|',
+        _ => '|',
+      };
+
+/// Keeps unaffected bars compressed and spells only the bars whose rests
+/// need to advance to a tempo change.
+void _writeMultiRest(StringBuffer body, Measure measure, TimeSignature? meter,
+    Fraction unit, Map<Fraction, Tempo> tempos) {
+  final count = measure.multiRest!;
+  final barLength = meter?.toFraction() ?? Fraction(1, 1);
+  final end = barLength * Fraction(count, 1);
+  final byBar = <int, List<(Fraction, Tempo)>>{};
+  final points = tempos.keys
+      .where((point) => point > Fraction.zero && point <= end)
+      .toList()
+    ..sort();
+  for (final point in points) {
+    final bars = point * Fraction(barLength.denominator, barLength.numerator);
+    final index = (bars.numerator ~/ bars.denominator).clamp(0, count - 1);
+    final within = point - barLength * Fraction(index, 1);
+    (byBar[index] ??= []).add((within, tempos[point]!));
+  }
+  var atBar = 0;
+  for (final MapEntry(key: index, value: events) in byBar.entries) {
+    if (index > atBar) body.write('Z${index - atBar} |');
+    var at = Fraction.zero;
+    for (final (onset, tempo) in events) {
+      if (onset > at) body.write('z${_lengthToken(onset - at, unit)} ');
+      body.write(_tempoToken(tempo));
+      at = onset;
+    }
+    if (at < barLength) body.write('z${_lengthToken(barLength - at, unit)} ');
+    atBar = index + 1;
+    if (atBar < count) body.write('|');
+  }
+  if (atBar < count) body.write('Z${count - atBar} ');
+  body.write(_barlineToken(measure));
+}
+
+/// Splits the first voice at tempo events. Each slice carries the ABC length
+/// before visible tuplet scaling. Events after a short first voice use spacer
+/// rests in that voice up to the change, so MIDI players can use its clock.
+Map<int, List<(Tempo?, Fraction)>> _tempoSlices(
+    Measure measure, Map<Fraction, Tempo> changes, TimeSignature? meter) {
+  final points = changes.keys.where((time) => time > Fraction.zero).toList()
+    ..sort();
+  if (points.isEmpty) return const {};
+  var endOfBar = measure.actualDuration ?? Fraction.zero;
+  for (var voice = 0; voice < 4; voice++) {
+    var end = Fraction.zero;
+    for (var i = 0; i < measure.voiceAt(voice).length; i++) {
+      end += measure.effectiveDurationAt(i, voice: voice);
+    }
+    if (end > endOfBar) endOfBar = end;
+  }
+  if (endOfBar == Fraction.zero) {
+    endOfBar = meter?.toFraction() ?? Fraction(1, 1);
+  }
+  points.removeWhere((time) => time > endOfBar);
+  if (points.isEmpty) return const {};
+  final tuplets = measure.tupletsForVoice(0);
+  final slices = <int, List<(Tempo?, Fraction)>>{};
+  var at = Fraction.zero;
+  var next = 0;
+  for (var i = 0; i < measure.elements.length; i++) {
+    final effective = measure.effectiveDurationAt(i);
+    final end = at + effective;
+    if (next < points.length && points[next] < end) {
+      final written = _wholeFraction(measure.elements[i].duration) *
+          _hiddenScale(tuplets, i);
+      final ratio =
+          written * Fraction(effective.denominator, effective.numerator);
+      final parts = <(Tempo?, Fraction)>[];
+      var boundary = at;
+      Tempo? tempo;
+      while (next < points.length && points[next] < end) {
+        final point = points[next++];
+        if (point > boundary) parts.add((tempo, (point - boundary) * ratio));
+        tempo = changes[point];
+        boundary = point;
+      }
+      parts.add((tempo, (end - boundary) * ratio));
+      slices[i] = parts;
+    }
+    at = end;
+  }
+  if (next < points.length) {
+    final tail = <(Tempo?, Fraction)>[];
+    Tempo? tempo;
+    for (final point in points.skip(next)) {
+      if (point > at) tail.add((tempo, point - at));
+      tempo = changes[point];
+      at = point;
+    }
+    tail.add((tempo, endOfBar - at));
+    slices[measure.elements.length] = tail;
+  }
+  return slices;
 }
 
 void _writeWords(StringBuffer b, Score score) {
@@ -624,9 +748,16 @@ String _quoted(String text, {bool isChord = false}) {
 /// other mark. abcm2ps draws two levels at most; the reader takes any depth.
 ///
 /// A hidden span writes no mark at all: see [_hiddenScale].
-String _tupletMarksAt(List<TupletSpan> tuplets, int index) => [
+String _tupletMarksAt(List<TupletSpan> tuplets, int index,
+        {Map<int, int> extraNotes = const {}}) =>
+    [
       for (final t in TupletSpan.outermostFirst(tuplets))
-        if (t.startIndex == index && !t.hidden) _tupletMark(t),
+        if (t.startIndex == index && !t.hidden)
+          _tupletMark(
+              t,
+              extraNotes.entries
+                  .where((entry) => t.contains(entry.key))
+                  .fold(0, (total, entry) => total + entry.value)),
     ].join();
 
 /// How much the HIDDEN spans covering element [index] scale it (1 when none).
@@ -667,8 +798,8 @@ Fraction _hiddenScale(List<TupletSpan> tuplets, int index) {
 /// the span covers 2 elements while p stays 3. Left bare, the reader swallows
 /// whatever follows to make up the count, which then loses the NEXT tuplet in
 /// the bar — so r is stated whenever it differs from p.
-String _tupletMark(TupletSpan t) {
-  final count = t.endIndex - t.startIndex + 1;
+String _tupletMark(TupletSpan t, int extraNotes) {
+  final count = t.endIndex - t.startIndex + 1 + extraNotes;
   final defaultQ = switch (t.actual) {
     2 || 4 || 8 => 3,
     3 || 6 => 2,
@@ -684,6 +815,10 @@ String _tupletMark(TupletSpan t) {
 /// scaled by [scale] (see [_hiddenScale]).
 String _lengthOf(NoteDuration duration, Fraction unit, [Fraction? scale]) {
   final whole = _wholeFraction(duration) * (scale ?? Fraction(1, 1));
+  return _lengthToken(whole, unit);
+}
+
+String _lengthToken(Fraction whole, Fraction unit) {
   final mult = whole * Fraction(unit.denominator, unit.numerator);
   final n = mult.numerator, d = mult.denominator;
   if (n == 1 && d == 1) return '';

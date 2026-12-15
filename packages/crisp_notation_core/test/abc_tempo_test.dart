@@ -89,6 +89,145 @@ void main() {
 
   _multipleAnnotationsTest();
 
+  test('inline and body-line Q fields follow the musical cursor', () {
+    final score = scoreFromAbc('''
+X:1
+M:4/4
+L:1/4
+Q:120
+K:C
+C>[Q:"Slower [solo]" 1/4=90]D
+Q:1/4=60
+E F|
+''');
+    expect(score.tempo, const Tempo(120));
+    expect(score.annotations.map((annotation) => annotation.text),
+        contains('Slower [solo]'));
+    expect(score.measures.single.inlineTempos, [
+      InlineTempoChange(Fraction(3, 8), const Tempo(90)),
+      InlineTempoChange(Fraction(1, 2), const Tempo(60)),
+    ]);
+  });
+
+  test('a body Q before the first named voice creates no extra staff', () {
+    final layout = staffSystemFromAbc('''
+X:1
+M:4/4
+L:1/4
+K:C
+Q:1/4=90
+V:melody
+C D E F|
+''');
+    expect(layout.staves.single.measures.single.tempoChange, const Tempo(90));
+  });
+
+  test('ABC keeps tempo events during a held note by tying its fragments', () {
+    final base = Score.simple(
+      notes: 'c4:h d4:h',
+      tempo: const Tempo(120),
+      timeSignature: TimeSignature.fourFour,
+    );
+    final tempos = [
+      InlineTempoChange(Fraction(1, 32), const Tempo(60)),
+      InlineTempoChange(Fraction(3, 8), const Tempo(75)),
+    ];
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(inlineTempos: tempos),
+    ]);
+    final back = scoreFromAbc(scoreToAbc(source));
+    final measure = back.measures.single;
+    expect(measure.inlineTempos, tempos);
+    final notes = measure.elements.whereType<NoteElement>();
+    expect(notes.map((note) => note.tieToNext), [true, true, false, false]);
+    final schedule = playbackSchedule(back);
+    expect(schedule.tempoMap.secondsAt(schedule.timeline.last.start),
+        closeTo(1.8375, 1e-9));
+    final midi = scoreFromMidi(scoreToMidi(back));
+    expect(midi.measures.single.elements.first.duration, NoteDuration.half);
+  });
+
+  test('a tempo inside a tuplet preserves ratios and lyric alignment', () {
+    final base = scoreFromAbc('''
+X:1
+M:4/4
+L:1/8
+Q:120
+K:C
+(3CDE F6|
+w:one two three four
+''');
+    final change = InlineTempoChange(Fraction(1, 24), const Tempo(60));
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(inlineTempos: [change]),
+    ]);
+    final abc = scoreToAbc(source);
+    expect(abc, contains('(3:2:4'));
+    expect(abc, contains('w:one * two three four'));
+    final back = scoreFromAbc(abc);
+    expect(back.measures.single.inlineTempos, [change]);
+    final events = playbackTimeline(back);
+    expect(events.map((event) => event.start), [
+      Fraction.zero,
+      Fraction(1, 24),
+      Fraction(1, 12),
+      Fraction(1, 6),
+      Fraction(1, 4)
+    ]);
+    expect(back.lyrics.map((lyric) => lyric.elementId), [
+      events[0].elementId,
+      events[2].elementId,
+      events[3].elementId,
+      events[4].elementId
+    ]);
+  });
+
+  test('a tempo inside a compressed rest keeps the following note on time', () {
+    final source = Score(
+      clef: Clef.treble,
+      timeSignature: TimeSignature.fourFour,
+      tempo: const Tempo(120),
+      measures: [
+        Measure(const [],
+            multiRest: 3,
+            inlineTempos: [
+              InlineTempoChange(Fraction(5, 4), const Tempo(60)),
+            ]),
+        Score.simple(notes: 'c4:w').measures.single,
+      ],
+    );
+    final schedule = playbackSchedule(scoreFromAbc(scoreToAbc(source)));
+    final note = schedule.timeline.singleWhere((event) => !event.isRest);
+    expect(note.start, Fraction(3, 1));
+    expect(schedule.tempoMap.secondsAt(note.start), 9.5);
+  });
+
+  test('multipart ABC exports changes on its first voice and inherits them',
+      () {
+    final source = multiPartScoreFromAbc('''
+X:1
+M:4/4
+L:1/4
+Q:120
+V:melody
+V:bass clef=bass
+K:C
+V:melody
+C4|
+V:bass
+C, [Q:1/4=60] D,3|
+''');
+    final changes = [InlineTempoChange(Fraction(1, 4), const Tempo(60))];
+    expect(source.parts.first.measures.single.inlineTempos, changes);
+    final abc = multiPartScoreToAbc(source);
+    expect(RegExp(r'\[Q:1/4=60\]').allMatches(abc), hasLength(1));
+    expect(abc.indexOf('[Q:1/4=60]'), lessThan(abc.indexOf('\nV:2\n')));
+    final back = multiPartScoreFromAbc(abc);
+    for (final part in back.parts) {
+      expect(part.measures.single.inlineTempos, changes);
+    }
+  });
+
   test('tempo and annotations are both stable over a round trip', () {
     for (final q in [
       'Q:1/4=120',
