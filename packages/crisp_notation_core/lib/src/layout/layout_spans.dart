@@ -142,7 +142,7 @@ extension _Spans on _LayoutBuilder {
     return false;
   }
 
-  /// v0.3.1: for every note with `tieToNext`, draw a tie curve to each
+  /// v0.3.1: draw a tie curve from each tied pitch to its
   /// identically-pitched notehead of the immediately following note
   /// element (also across barlines). Ties into rests or the end of the score
   /// draw nothing. Which side each curve takes:
@@ -158,7 +158,7 @@ extension _Spans on _LayoutBuilder {
     for (var i = 0; i < _tieInfos.length - 1; i++) {
       final start = _tieInfos[i];
       final note = start.note;
-      if (note == null || !note.tieToNext) continue;
+      if (note == null || !note.hasOutgoingTie) continue;
       // The next element of the SAME voice (columns interleave voices).
       _TieInfo? next;
       for (var j = i + 1; j < _tieInfos.length; j++) {
@@ -183,6 +183,7 @@ extension _Spans on _LayoutBuilder {
       }
 
       for (final (pitch, _, xRight, y) in start.heads) {
+        if (!note.tiesPitchToNext(pitch)) continue;
         final matches = next.heads.where((h) => h.$1 == pitch);
         if (matches.isEmpty) continue;
         var dir = dirFor(y);

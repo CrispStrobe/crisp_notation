@@ -666,6 +666,7 @@ class _PartWriter {
   final Score score;
   final int divisions;
   final StringBuffer out;
+  final _pendingTies = <String, NoteElement>{};
 
   /// Marks each pitched note with its element id in a comment, so a
   /// two-staff part can move a cross-staff chord's lower half (see
@@ -1009,7 +1010,10 @@ class _PartWriter {
       (measure.voice3, '3', 2),
       (measure.voice4, '4', 3),
     ]) {
-      if (elements.isEmpty) continue;
+      if (elements.isEmpty) {
+        _pendingTies.remove(label);
+        continue;
+      }
       var total = Fraction(0, 1);
       final lastBarRest = _barRestLength(index, lastVoice);
       if (lastBarRest != null) {
@@ -1154,6 +1158,7 @@ class _PartWriter {
     List<InlineClefChange> inlineClefs = const [],
     Fraction? barRest,
   }) {
+    if (elements.isEmpty) _pendingTies.remove(voice);
     // Onset of the current element as a fraction of a whole note from the bar
     // start, used to place mid-measure clef changes right before their note.
     final pendingClefs = [...inlineClefs]
@@ -1162,6 +1167,10 @@ class _PartWriter {
     var onset = Fraction.zero;
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
+      final previous = _pendingTies.remove(voice);
+      if (element is NoteElement && element.hasOutgoingTie) {
+        _pendingTies[voice] = element;
+      }
       final id = element.id;
       // A mid-bar clef change at this onset opens its own `<attributes>` block
       // before the note (onset 0 is a bar-start clef, handled in the leading
@@ -1337,9 +1346,16 @@ class _PartWriter {
           if (p > 0) out.write('<chord/>');
           out.write(_pitchXml(element.pitches[p]));
           out.write('<duration>$durationDivisions</duration>');
-          final fromGrace = tiedFromGrace.contains(element.pitches[p]);
-          if (fromGrace) out.write('<tie type="stop"/>');
-          if (element.tieToNext) out.write('<tie type="start"/>');
+          final pitch = element.pitches[p];
+          final tiedIn = tiedFromGrace.contains(pitch) ||
+              (previous?.tiesPitchToNext(pitch) ?? false);
+          final tiedOut = element.tiesPitchToNext(pitch);
+          if (tiedIn) out.write('<tie type="stop"/>');
+          if (tiedOut) out.write('<tie type="start"/>');
+          final tieMarks = [
+            if (tiedIn) '<tied type="stop"/>',
+            if (tiedOut) '<tied type="start"/>',
+          ];
           out.write('<voice>$voice</voice>');
           out.write(_typeAndDots(element.duration));
           if (element.showAccidental == true && p == 0) {
@@ -1357,7 +1373,10 @@ class _PartWriter {
             out.write('<beam number="1">$beam</beam>');
           }
           if (p == 0) {
-            out.write(_notationsXml(element, _tupletMarks(spans, i, levels)));
+            out.write(_notationsXml(element, _tupletMarks(spans, i, levels),
+                tieMarks: tieMarks));
+          } else if (tieMarks.isNotEmpty) {
+            out.write('<notations>${tieMarks.join()}</notations>');
           }
           if (p == 0 && id != null) out.write(_lyricXml(id));
           out.writeln('</note>');
@@ -1463,8 +1482,9 @@ class _PartWriter {
     ];
   }
 
-  String _notationsXml(NoteElement element, List<String> tupletMarks) {
-    final parts = <String>[];
+  String _notationsXml(NoteElement element, List<String> tupletMarks,
+      {required List<String> tieMarks}) {
+    final parts = [...tieMarks];
     final id = element.id;
     if (id != null) {
       for (final (type, number, side) in _slurMarksById[id] ?? const []) {

@@ -211,7 +211,7 @@ List<int> _scoreTrack(
         final before = previous[voice];
         if (note?.id case final id?) {
           byId[id] = note!;
-          if (before != null && before.tieToNext && before.id != null) {
+          if (before != null && before.hasOutgoingTie && before.id != null) {
             targets[before.id!] = id;
           }
         }
@@ -301,7 +301,8 @@ List<int> _scoreTrack(
         if (pending != null) add(pending.tick, 1, [0x80 | channel, key, 0x40]);
         add(onTick, 2, [0x90 | channel, key, velocity]);
       }
-      if (targets[note.elementId] case final next?) {
+      if (targets[note.elementId] case final next?
+          when element.tiesPitchToNext(pitch)) {
         releases[identity] = (target: next, onset: note.end, tick: offTick);
       } else {
         add(offTick, 1, [0x80 | channel, key, 0x40]);

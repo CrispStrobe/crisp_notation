@@ -327,13 +327,18 @@ String _writeGpif(
     final whammyBy = {for (final w in score.tremoloBars) w.noteId: w};
     final pickUpBy = {for (final p in score.pickStrokes) p.noteId: p.up};
 
+    final pendingTies = [<int, int>{}, <int, int>{}];
+
     // Emit one GPIF voice from [els] (a bar's voice-1 or voice-2 stream) into
     // the shared beat/note buffers; returns the beat ids to reference.
-    List<int> emitVoice(Iterable<MusicElement> els, List<TupletSpan> tuplets) {
+    List<int> emitVoice(
+        Iterable<MusicElement> els, List<TupletSpan> tuplets, int voice) {
       final beatRefs = <int>[];
       final list = els is List<MusicElement> ? els : els.toList();
       for (var idx = 0; idx < list.length; idx++) {
         final element = list[idx];
+        final incomingTies = pendingTies[voice];
+        pendingTies[voice] = {};
         // Grace notes become GPIF grace beats (one per pitch, in order) right
         // before their main beat, marked <GraceNotes>BeforeBeat</GraceNotes>.
         if (element is NoteElement && element.graceNotes.isNotEmpty) {
@@ -545,16 +550,16 @@ String _writeGpif(
                 props.write('<Property name="Accent"><Enable/></Property>');
               }
             }
-            // `<Tie>` is a NOTE-level sibling of `<Properties>`, not a
-            // property — syntax read off a real `.gp` rather than guessed.
-            // `origin` means a tie STARTS here, `destination` that one ends
-            // here. Neither side of the codec handled ties at all before, so
-            // every tie in every `.gp` we read or wrote was dropped.
-            final tieOrigin = element.tieToNext;
-            // The loop is indexed, so the previous element answers "does a tie
-            // END here" without extra state.
-            final prev = idx > 0 ? list[idx - 1] : null;
-            final tieDest = prev is NoteElement && prev.tieToNext;
+            // GPIF marks both endpoints on the individual string and pitch.
+            final string = place.$1;
+            final midi = string >= 0 && string < tune.stringCount
+                ? tune.strings[string].midiNumber + place.$2
+                : null;
+            final tieOrigin = midi != null &&
+                element.pitches.any((pitch) =>
+                    pitch.midiNumber == midi && element.tiesPitchToNext(pitch));
+            final tieDest = midi != null && incomingTies[string] == midi;
+            if (midi != null && tieOrigin) pendingTies[voice][string] = midi;
             final tie = (tieOrigin || tieDest)
                 ? '<Tie origin="$tieOrigin" destination="$tieDest"/>'
                 : '';
@@ -641,7 +646,9 @@ String _writeGpif(
       final v1Refs = emitVoice(
         measure?.elements ?? const <MusicElement>[],
         measure?.tupletsForVoice(0) ?? const <TupletSpan>[],
+        0,
       );
+      if (v1Refs.isEmpty) pendingTies[0].clear();
       voices.writeln(
         '    <Voice id="$vid1"><Beats>${v1Refs.join(' ')}</Beats></Voice>',
       );
@@ -654,10 +661,13 @@ String _writeGpif(
         final v2Refs = emitVoice(
           v2,
           measure?.tupletsForVoice(1) ?? const <TupletSpan>[],
+          1,
         );
         voices.writeln(
           '    <Voice id="$vid2"><Beats>${v2Refs.join(' ')}</Beats></Voice>',
         );
+      } else {
+        pendingTies[1].clear();
       }
       bars.writeln(
         '    <Bar id="$bid"><Voices>$vid1 $vid2 -1 -1</Voices></Bar>',
@@ -1040,21 +1050,20 @@ Score _readGpifScore(
           if (_propOn(note, 'Staccato')) arts.add(Articulation.staccato);
           if (_propOn(note, 'Accent')) arts.add(Articulation.accent);
         }
-        // `<Tie origin="true">` means a tie STARTS on this note. GP marks it
-        // per NOTE, so a chord where any note is tied ties the element.
-        final tied = nodes.any(
-          (n) => n.child('Tie')?.attributes['origin'] == 'true',
-        );
+        final tied = [
+          for (final (index, node) in nodes.indexed)
+            if (node.child('Tie')?.attributes['origin'] == 'true')
+              pitches[index],
+        ];
         elements.add(
           NoteElement(
             pitches: pitches,
             duration: duration,
             id: noteId,
             articulations: arts,
-            tieToNext: tied,
             fingerings: _leftHandFingers(nodes),
             graceNotes: List.of(pendingGraces),
-          ),
+          ).withTiedPitches(tied),
         );
         pendingGraces.clear();
 

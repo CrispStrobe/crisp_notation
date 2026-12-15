@@ -61,6 +61,29 @@ void main() {
     });
   });
 
+  test('selected chord ties survive transposition and draw one curve', () {
+    final base = Score.simple(notes: 'e4+g4:h | e4+g4:h');
+    final first = base.measures.first;
+    final chord = first.elements.single as NoteElement;
+    final tied = chord.withTiedPitches([Pitch.parse('e4')]);
+    expect(tied, isNot(chord));
+    expect(tied.hasOutgoingTie, isTrue);
+    expect(tied.tiesPitchToNext(Pitch.parse('g4')), isFalse);
+    final score = base.copyWith(measures: [
+      first.copyWith(elements: [tied]),
+      base.measures.last,
+    ]);
+    final transposed = score.transposedBy(Interval.majorSecond);
+    final moved = transposed.measures.first.elements.single as NoteElement;
+    expect(moved.tiedPitches, {Pitch.parse('f#4')});
+    expect(curvesOf(layoutOf(score)), hasLength(1));
+    expect(
+      curvesOf(const TabLayoutEngine()
+          .layout(score, Tuning.standardGuitar, settings)),
+      hasLength(1),
+    );
+  });
+
   group('layout', () {
     test('a tie yields one curve between the two noteheads', () {
       final layout = layoutOf(Score.simple(notes: 'c5:q~ c5:q'));

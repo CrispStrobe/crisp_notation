@@ -224,9 +224,10 @@ class _LayoutBuilder {
             previous = null;
             continue;
           }
-          if (previous != null && previous.tieToNext && e.id != null) {
+          if (previous != null && previous.hasOutgoingTie && e.id != null) {
             final held = {
-              for (final p in previous.pitches) (p.step, p.octave, p.alter),
+              for (final p in previous.pitches)
+                if (previous.tiesPitchToNext(p)) (p.step, p.octave, p.alter),
             };
             final tied = {
               for (final p in e.pitches)

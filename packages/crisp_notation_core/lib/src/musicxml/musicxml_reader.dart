@@ -1985,25 +1985,8 @@ class _PartReader {
                   for (var k = 0; k < list.length && t <= noteStart; k++) {
                     final e = list[k];
                     if (t == noteStart && e is NoteElement) {
-                      list[k] = NoteElement(
-                        pitches: [
-                          ...e.pitches,
-                          if (!e.pitches.contains(pitch)) pitch,
-                        ],
-                        duration: e.duration,
-                        showAccidental: e.showAccidental,
-                        tieToNext: e.tieToNext,
-                        articulations: e.articulations,
-                        graceNotes: e.graceNotes,
-                        graceTiesToMain: e.graceTiesToMain,
-                        ornament: e.ornament,
-                        fingerings: e.fingerings,
-                        arpeggio: e.arpeggio,
-                        tremolo: e.tremolo,
-                        notehead: e.notehead,
-                        stemsDown: e.stemsDown,
-                        id: e.id,
-                      );
+                      list[k] = _addChordPitch(e, pitch,
+                          tied: _startsTie(node), deduplicate: true);
                       chordSlot[voiceLabel] = v;
                       chordOf[v] = k;
                       joined = true;
@@ -2044,22 +2027,8 @@ class _PartReader {
               if (pitch != null &&
                   (node.child('unpitched') == null ||
                       !last.pitches.contains(pitch))) {
-                target[at] = NoteElement(
-                  pitches: [...last.pitches, pitch],
-                  duration: last.duration,
-                  showAccidental: last.showAccidental,
-                  tieToNext: last.tieToNext || _startsTie(node),
-                  articulations: last.articulations,
-                  graceNotes: last.graceNotes,
-                  graceTiesToMain: last.graceTiesToMain,
-                  ornament: last.ornament,
-                  fingerings: last.fingerings,
-                  arpeggio: last.arpeggio,
-                  tremolo: last.tremolo,
-                  notehead: last.notehead,
-                  stemsDown: last.stemsDown,
-                  id: last.id,
-                );
+                target[at] =
+                    _addChordPitch(last, pitch, tied: _startsTie(node));
                 // A chord tone's marks belong to the chord: a slur stop on
                 // the second note of a double stop was dropped.
                 _readSpans(node, last.id!);
@@ -2870,8 +2839,25 @@ class _PartReader {
     return best ?? NoteDuration.quarter;
   }
 
+  static NoteElement _addChordPitch(NoteElement chord, Pitch pitch,
+          {required bool tied, bool deduplicate = false}) =>
+      chord.copyWith(pitches: [
+        ...chord.pitches,
+        if (!deduplicate || !chord.pitches.contains(pitch)) pitch,
+      ]).withTiedPitches([
+        ...chord.pitches.where(chord.tiesPitchToNext),
+        if (tied) pitch,
+      ]);
+
   static bool _startsTie(XmlNode note) =>
-      note.childrenNamed('tie').any((tie) => tie.attributes['type'] == 'start');
+      note
+          .childrenNamed('tie')
+          .any((tie) => tie.attributes['type'] == 'start') ||
+      note.childrenNamed('notations').any((notations) => notations
+          .childrenNamed('tied')
+          .any((tie) =>
+              tie.attributes['type'] == 'start' ||
+              tie.attributes['type'] == 'continue'));
 
   Iterable<XmlNode> _notations(XmlNode note) => note.childrenNamed('notations');
 

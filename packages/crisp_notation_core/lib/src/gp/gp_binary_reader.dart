@@ -576,17 +576,16 @@ class _GpReader {
 
     if (effects.previous case (:final lane, :final index)) {
       final origin = lane[index] as NoteElement;
-      final oldPitches = origin.pitches.toSet();
-      final shared = placed.where((tone) => oldPitches.contains(tone.pitch));
-      // The score tie connects all matching pitches. When a chord attacks
-      // some of those pitches again, keep the attacks rather than tying them.
-      if (shared.isNotEmpty &&
-          shared.every((tone) =>
-              tone.note.type == 2 &&
-              effects.fretByString[tone.note.string]?.elementId == origin.id)) {
+      final tied = [
+        for (final tone in placed)
+          if (tone.note.type == 2 &&
+              effects.fretByString[tone.note.string]?.elementId == origin.id)
+            tone.pitch,
+      ];
+      if (tied.isNotEmpty) {
         // The source may be in an earlier measure. Its lane is still owned
         // by the reader until the score is returned.
-        lane[index] = origin.copyWith(tieToNext: true);
+        lane[index] = origin.withTiedPitches(tied);
       }
     }
 

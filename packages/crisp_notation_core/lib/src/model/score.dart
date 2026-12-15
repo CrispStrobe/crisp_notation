@@ -731,21 +731,10 @@ class Score {
     }
 
     MusicElement moveElement(MusicElement element) => switch (element) {
-          NoteElement() => NoteElement(
+          NoteElement() => element.copyWith(
               pitches: element.pitches.map(move).toList(),
-              duration: element.duration,
-              showAccidental: element.showAccidental,
-              tieToNext: element.tieToNext,
-              articulations: element.articulations,
+              tiedPitches: element.tiedPitches.map(move).toSet(),
               graceNotes: element.graceNotes.map(move).toList(),
-              graceStyle: element.graceStyle,
-              graceTiesToMain: element.graceTiesToMain,
-              ornament: element.ornament,
-              fingerings: element.fingerings,
-              arpeggio: element.arpeggio,
-              tremolo: element.tremolo,
-              notehead: element.notehead,
-              id: element.id,
             ),
           RestElement() => element,
         };

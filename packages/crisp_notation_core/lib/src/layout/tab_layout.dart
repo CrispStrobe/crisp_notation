@@ -243,7 +243,7 @@ class TabLayoutEngine {
             if (incomingTies[pitch] case final tie?) {
               _layoutTie(primitives, tie, noteX - halfW, y, voice);
             }
-            if (element.tieToNext) {
+            if (element.tiesPitchToNext(pitch)) {
               pendingTies[voice][pitch] =
                   (string: string, right: noteX + halfW, y: y);
             }

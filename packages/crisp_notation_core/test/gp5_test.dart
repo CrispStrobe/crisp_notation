@@ -90,16 +90,40 @@ void main() {
     });
   }
 
-  test('a chord preserves a reattack next to a tied Guitar Pro tone', () {
+  test('a chord sustains one shared pitch and reattacks another', () {
     final score = gp5ToScore(
       _gp5WithTempoChanges(10, tieAcrossBarline: true, reattackChordTone: true),
       trackIndex: 1,
     );
+    final held = Pitch.parse('c5');
+    final reattack = Pitch.parse('d4');
     final origin = score.measures.first.voice2.last as NoteElement;
     final destination = score.measures.last.voice2.single as NoteElement;
-    expect(origin.pitches, [Pitch.parse('d4'), Pitch.parse('c5')]);
+    expect(origin.pitches, [reattack, held]);
     expect(destination.pitches, origin.pitches);
-    expect(origin.tieToNext, isFalse);
+    expect(origin.tiedPitches, {held});
+    expect(origin.tiesPitchToNext(reattack), isFalse);
+
+    final xml = scoreToMusicXml(score);
+    expect(RegExp('<tie type="start"/>').allMatches(xml), hasLength(1));
+    expect(RegExp('<tie type="stop"/>').allMatches(xml), hasLength(1));
+    final gpif = scoreToGpif(score);
+    expect(RegExp('origin="true"').allMatches(gpif), hasLength(1));
+    expect(RegExp('destination="true"').allMatches(gpif), hasLength(1));
+    for (final decoded in [scoreFromMusicXml(xml), scoreFromGpif(gpif)]) {
+      final origin = decoded.measures.first.voice2.last as NoteElement;
+      expect(origin.tiedPitches, {held});
+    }
+
+    final midi = scoreFromMidi(scoreToMidi(score));
+    final firstBar = midi.measures.first.voices
+        .expand((lane) => lane)
+        .whereType<NoteElement>();
+    final sustained = firstBar.lastWhere((note) => note.pitches.contains(held));
+    final attacked =
+        firstBar.lastWhere((note) => note.pitches.contains(reattack));
+    expect(sustained.tiesPitchToNext(held), isTrue);
+    expect(attacked.tiesPitchToNext(reattack), isFalse);
   });
 
   test('GP5 keeps second-voice notes and techniques in their own lane', () {

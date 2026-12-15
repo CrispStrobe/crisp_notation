@@ -32,6 +32,8 @@ rhythm separately for each voice, and uses free strings for unassigned notes
 when the tuning allows it. Ties connect sustained pitches and carry
 their string assignments into the next chord when possible. The legacy
 Guitar Pro reader recovers the originating fret for a tie continuation.
+MusicXML and GPIF preserve individual chord ties, and MIDI sustains
+only the selected pitches.
 [GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart) · [Automatic fretting](../packages/crisp_notation_core/lib/src/layout/tab_fretting.dart)
 
 ## Compare rendered scores

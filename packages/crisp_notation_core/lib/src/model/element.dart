@@ -166,10 +166,32 @@ class NoteElement extends MusicElement {
   /// measure imply.
   final bool? showAccidental;
 
-  /// Ties this note/chord to the **next** note element (also across a
-  /// barline). Only pitches present identically in both elements are
-  /// tied; a tie into a rest or nothing draws no curve.
+  /// Ties all matching pitches to the next element in the same voice.
+  ///
+  /// Use [tiedPitches] for a chord that reattacks some of its matching pitches.
   final bool tieToNext;
+
+  /// Pitches that continue when only part of the chord is tied.
+  final Set<Pitch> tiedPitches;
+
+  /// Whether this element starts any tie.
+  bool get hasOutgoingTie => tieToNext || tiedPitches.isNotEmpty;
+
+  /// Whether this pitch may continue into the next element in the voice.
+  bool tiesPitchToNext(Pitch pitch) =>
+      (tieToNext || tiedPitches.contains(pitch)) && pitches.contains(pitch);
+
+  /// Returns this note with ties only on the supplied pitches in the chord.
+  NoteElement withTiedPitches(Iterable<Pitch> pitches) {
+    final selected = pitches.where(this.pitches.contains).toSet();
+    if (selected.isEmpty && !hasOutgoingTie) return this;
+    final wholeChord =
+        selected.isNotEmpty && this.pitches.every(selected.contains);
+    return copyWith(
+      tieToNext: wholeChord,
+      tiedPitches: wholeChord ? const {} : Set.unmodifiable(selected),
+    );
+  }
 
   /// Articulation marks: drawn on the notehead side (opposite the stem),
   /// stacked outward in enum order; a fermata always goes above.
@@ -259,6 +281,7 @@ class NoteElement extends MusicElement {
     required super.duration,
     this.showAccidental,
     this.tieToNext = false,
+    this.tiedPitches = const {},
     this.articulations = const {},
     this.graceNotes = const [],
     this.graceStyle = GraceStyle.acciaccatura,
@@ -279,6 +302,7 @@ class NoteElement extends MusicElement {
     NoteDuration duration, {
     bool? showAccidental,
     bool tieToNext = false,
+    Set<Pitch> tiedPitches = const {},
     Set<Articulation> articulations = const {},
     List<Pitch> graceNotes = const [],
     GraceStyle graceStyle = GraceStyle.acciaccatura,
@@ -296,6 +320,7 @@ class NoteElement extends MusicElement {
           duration: duration,
           showAccidental: showAccidental,
           tieToNext: tieToNext,
+          tiedPitches: tiedPitches,
           articulations: articulations,
           graceNotes: graceNotes,
           graceStyle: graceStyle,
@@ -321,6 +346,7 @@ class NoteElement extends MusicElement {
     NoteDuration? duration,
     bool? showAccidental,
     bool? tieToNext,
+    Set<Pitch>? tiedPitches,
     Set<Articulation>? articulations,
     List<Pitch>? graceNotes,
     GraceStyle? graceStyle,
@@ -339,6 +365,7 @@ class NoteElement extends MusicElement {
         duration: duration ?? this.duration,
         showAccidental: showAccidental ?? this.showAccidental,
         tieToNext: tieToNext ?? this.tieToNext,
+        tiedPitches: tiedPitches ?? this.tiedPitches,
         articulations: articulations ?? this.articulations,
         graceNotes: graceNotes ?? this.graceNotes,
         graceStyle: graceStyle ?? this.graceStyle,
@@ -359,6 +386,7 @@ class NoteElement extends MusicElement {
       other.duration == duration &&
       other.showAccidental == showAccidental &&
       other.tieToNext == tieToNext &&
+      setEquals(other.tiedPitches, tiedPitches) &&
       other.ornament == ornament &&
       other.id == id &&
       other.arpeggio == arpeggio &&
@@ -378,6 +406,7 @@ class NoteElement extends MusicElement {
         duration,
         showAccidental,
         tieToNext,
+        Object.hashAllUnordered(tiedPitches),
         ornament,
         arpeggio,
         tremolo,
@@ -396,6 +425,7 @@ class NoteElement extends MusicElement {
   @override
   String toString() =>
       'NoteElement(${pitches.join('+')}, $duration${tieToNext ? ', tied' : ''}'
+      '${tiedPitches.isEmpty ? '' : ', tied pitches: ${tiedPitches.join('+')}'}'
       '${articulations.isEmpty ? '' : ', ${articulations.map((a) => a.name).join('+')}'}'
       '${graceNotes.isEmpty ? '' : ', grace: ${graceNotes.join('+')}'}'
       '${graceTiesToMain.isEmpty ? '' : ', grace ties: ${(graceTiesToMain.toList()..sort()).join(',')}'}'
