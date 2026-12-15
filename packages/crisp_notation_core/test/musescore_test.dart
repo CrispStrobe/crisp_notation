@@ -94,6 +94,43 @@ void main() {
     );
   });
 
+  test('individual chord ties keep both MuseScore locations across bars', () {
+    final base = Score.simple(
+      timeSignature: const TimeSignature(2, 4),
+      notes: 'r:q c4+e4+g4:q | e4+g4:h',
+    );
+    final bar = base.measures.first;
+    final chord = bar.elements.last as NoteElement;
+    final sustained = Pitch.parse('e4');
+    final source = base.copyWith(measures: [
+      bar.copyWith(elements: [
+        bar.elements.first,
+        chord.withTiedPitches([sustained])
+      ]),
+      base.measures.last,
+    ]);
+    final mscx = scoreToMscx(source);
+    expect(mscx, contains('<Channel/>'));
+    expect(RegExp('type="Tie"').allMatches(mscx), hasLength(2));
+    expect(
+        mscx,
+        contains('<next><location><measures>1</measures>'
+            '<fractions>-1/4</fractions><notes>-1</notes></location></next>'));
+    expect(
+        mscx,
+        contains('<prev><location><measures>-1</measures>'
+            '<fractions>1/4</fractions><notes>1</notes></location></prev>'));
+    expect(scoreFromMscx(mscx), source);
+  });
+
+  test('tie locations use tuplet-adjusted positions', () {
+    final source = Score.simple(notes: '3[c4:e~ c4 e4]');
+    final mscx = scoreToMscx(source);
+    expect(mscx, contains('<next><location><fractions>1/12</fractions>'));
+    expect(mscx, contains('<prev><location><fractions>-1/12</fractions>'));
+    expect(scoreFromMscx(mscx), source);
+  });
+
   test('exact round-trip: mid-score clef / key / time changes', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

@@ -92,6 +92,9 @@ const museScoreOrnament = {
   Ornament.trillNatural: 'ornamentTrill',
 };
 
+// A native export needs a playback channel even for the default instrument.
+const _pianoPlayback = '<instrumentId>keyboard.piano</instrumentId><Channel/>';
+
 /// Serializes [score] as a single-part, single-staff MuseScore `.mscx`
 /// document. [partName] labels the instrument track. Round-trips through
 /// `scoreFromMscx` for the data the subset shares.
@@ -120,7 +123,7 @@ String scoreToMscx(Score score, {String partName = 'Music'}) {
     ..writeln('      <trackName>${_escape(track)}</trackName>')
     ..writeln('      <Instrument id="">'
         '<longName>${_escape(track)}</longName>'
-        '<instrumentId>keyboard.piano</instrumentId></Instrument>')
+        '$_pianoPlayback</Instrument>')
     ..writeln('    </Part>')
     ..writeln('    <Staff id="1">');
   _MscxWriter(score, out).write();
@@ -223,7 +226,7 @@ String multiPartToMscx(MultiPartScore multiPart, {List<String>? partNames}) {
     out
       ..writeln('      <trackName>${_escape(track)}</trackName>')
       ..writeln('      <Instrument id=""><longName>${_escape(track)}</longName>'
-          '<instrumentId>keyboard.piano</instrumentId></Instrument>')
+          '$_pianoPlayback</Instrument>')
       ..writeln('    </Part>');
   }
   // … then one <Staff> music block per part.
@@ -729,7 +732,7 @@ class _MscxWriter {
     // index, so the whole list stamps an inner voice's triplet onto voice 1's
     // notes; and inner voices used to get no spans at all, which silently
     // un-tripleted every tuplet they had.
-    _writeElements(_withCrossSuppressed(measure.elements),
+    _writeElements(_withCrossSuppressed(measure.elements), index, 0,
         tuplets: measure.tupletsForVoice(0),
         inlineClefs: measure.inlineClefs,
         tempos: {
@@ -750,7 +753,7 @@ class _MscxWriter {
     }
     for (var v = 0; v <= last; v++) {
       out.writeln('        <voice>');
-      _writeElements(_withCrossSuppressed(inner[v]),
+      _writeElements(_withCrossSuppressed(inner[v]), index, v + 1,
           tuplets: measure.tupletsForVoice(v + 1));
       out.writeln('        </voice>');
     }
@@ -823,7 +826,7 @@ class _MscxWriter {
     out.writeln('        </voice>');
   }
 
-  void _writeElements(List<MusicElement> elements,
+  void _writeElements(List<MusicElement> elements, int measureIndex, int voice,
       {List<TupletSpan> tuplets = const [],
       List<InlineClefChange> inlineClefs = const [],
       Map<Fraction, Tempo> tempos = const {}}) {
@@ -841,7 +844,7 @@ class _MscxWriter {
         .where((mark) => mark.key >= Fraction.zero)
         .toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    final timed = marks.isEmpty ? null : Measure(elements, tuplets: tuplets);
+    final measure = score.measures[measureIndex];
     var clock = Fraction.zero;
     var tempoIndex = 0;
     void temposBefore(Fraction? end) {
@@ -855,11 +858,10 @@ class _MscxWriter {
     var at = Fraction.zero;
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
-      if (timed != null) {
-        final end = clock + timed.effectiveDurationAt(i);
-        temposBefore(end);
-        clock = end;
-      }
+      final onset = clock;
+      final end = onset + measure.effectiveDurationAt(i, voice: voice);
+      temposBefore(end);
+      clock = end;
       while (pendingClefs.isNotEmpty && !(at < pendingClefs.first.onset)) {
         final ic = pendingClefs.removeAt(0);
         out.writeln('          <Clef>'
@@ -982,6 +984,30 @@ class _MscxWriter {
               '<fractions>$delta</fractions></location></prev>'
               '</Spanner>');
         }
+        final previousMeasure =
+            measureIndex > 0 ? score.measures[measureIndex - 1] : null;
+        final nextMeasure = measureIndex + 1 < score.measures.length
+            ? score.measures[measureIndex + 1]
+            : null;
+        final previous = i > 0
+            ? elements[i - 1]
+            : previousMeasure?.voiceAt(voice).lastOrNull;
+        final next = i + 1 < elements.length
+            ? elements[i + 1]
+            : nextMeasure?.voiceAt(voice).firstOrNull;
+        final before = previous is NoteElement &&
+                previous.hasOutgoingTie &&
+                !crossSuppress.contains(previous.id)
+            ? previous
+            : null;
+        final after = next is NoteElement && !crossSuppress.contains(next.id)
+            ? next
+            : null;
+        final previousOnset = before == null
+            ? Fraction.zero
+            : i > 0
+                ? onset - measure.effectiveDurationAt(i - 1, voice: voice)
+                : _lastOnset(previousMeasure!, voice);
         for (final pitch in element.pitches) {
           out.write('<Note>');
           // The end of a tie from a grace note: the last grace of this pitch
@@ -994,10 +1020,24 @@ class _MscxWriter {
               break;
             }
           }
-          if (element.tieToNext) {
-            out.write('<Spanner type="Tie"><next><location>'
-                '<fractions>${_fraction(element.duration.toFraction())}</fractions>'
-                '</location></next></Spanner>');
+          if (before != null && before.tiesPitchToNext(pitch)) {
+            _writeTie(
+              forward: false,
+              measures: i == 0 ? -1 : 0,
+              fractions: previousOnset - onset,
+              notes: _noteIndex(before, pitch) - _noteIndex(element, pitch),
+            );
+          }
+          if (after != null &&
+              element.tiesPitchToNext(pitch) &&
+              after.pitches.contains(pitch)) {
+            final atBarline = i + 1 == elements.length;
+            _writeTie(
+              forward: true,
+              measures: atBarline ? 1 : 0,
+              fractions: (atBarline ? Fraction.zero : clock) - onset,
+              notes: _noteIndex(after, pitch) - _noteIndex(element, pitch),
+            );
           }
           out.write('<pitch>${pitch.midiNumber}</pitch>'
               '<tpc>${tpcOf(pitch)}</tpc>'
@@ -1172,6 +1212,33 @@ class _MscxWriter {
     return subtype == null
         ? ''
         : '<Articulation><subtype>$subtype</subtype></Articulation>';
+  }
+
+  static Fraction _lastOnset(Measure measure, int voice) {
+    var onset = Fraction.zero;
+    for (var i = 0; i + 1 < measure.voiceAt(voice).length; i++) {
+      onset += measure.effectiveDurationAt(i, voice: voice);
+    }
+    return onset;
+  }
+
+  // MuseScore orders chord notes by pitch when loading the XML.
+  static int _noteIndex(NoteElement chord, Pitch pitch) =>
+      chord.pitches.where((p) => p.midiNumber < pitch.midiNumber).length;
+
+  void _writeTie({
+    required bool forward,
+    required int measures,
+    required Fraction fractions,
+    required int notes,
+  }) {
+    final endpoint = forward ? 'next' : 'prev';
+    out.write('<Spanner type="Tie">${forward ? '<Tie/>' : ''}'
+        '<$endpoint><location>'
+        '${measures == 0 ? '' : '<measures>$measures</measures>'}'
+        '${fractions == Fraction.zero ? '' : '<fractions>${_fraction(fractions)}</fractions>'}'
+        '${notes == 0 ? '' : '<notes>$notes</notes>'}'
+        '</location></$endpoint></Spanner>');
   }
 
   /// A whole-note [fraction] as MuseScore's `n/d` string (already reduced).

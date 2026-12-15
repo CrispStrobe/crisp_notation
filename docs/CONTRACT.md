@@ -87,8 +87,8 @@ optional string assignments. For tablature, set a `Tuning` and preserve
 `TabVoicing` when you need the exact strings from an imported score.
 `NoteElement.tieToNext` ties all matching pitches on consecutive notes in
 the same voice. Use `withTiedPitches` to select which chord tones continue.
-Staff layout, tablature, and MIDI use that selection. MusicXML, MEI, and
-GPIF read and write individual chord ties, and the legacy Guitar Pro
+Staff layout, tablature, and MIDI use that selection. MusicXML, MEI,
+MuseScore, and GPIF read and write individual chord ties, and the legacy Guitar Pro
 reader recovers them from each string's tie destinations. In MEI, the
 individual ties use `tie` attributes on the notes within a chord.
 

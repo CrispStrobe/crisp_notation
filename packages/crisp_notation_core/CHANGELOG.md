@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve individual chord ties and both tie endpoints in MuseScore files.
 - Preserve individual chord ties and their continuation across barlines in MEI.
 - Preserve individual chord ties in Guitar Pro and MusicXML, with matching MIDI sustain, staff notation, and tablature.
 - Recover tied frets and preserve same-voice sustains when importing legacy Guitar Pro files.

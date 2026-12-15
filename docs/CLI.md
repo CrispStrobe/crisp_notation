@@ -104,8 +104,8 @@ GP5 imports both voices of each track. MusicXML and `.gp` conversion
 preserve the voice assignments, and MIDI export plays both voices.
 When importing legacy Guitar Pro, ties recover the earlier fret on the same
 string. A chord can sustain one pitch and reattack another. Use MusicXML,
-MEI, `.gp`, or `.gpif` to preserve those ties in editable notation, or MIDI to
-preserve the sounding durations.
+MEI, MuseScore, `.gp`, or `.gpif` to preserve those ties in editable notation,
+or MIDI to preserve the sounding durations.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 

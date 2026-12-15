@@ -1663,7 +1663,7 @@ class _StaffReader {
       GraceStyle graceStyle = GraceStyle.acciaccatura,
       Set<int> graceTies = const {}}) {
     final duration = _durationOf(chord);
-    var tie = false;
+    final tied = <Pitch>[];
     final pitches = <Pitch>[];
     // On a drum staff, each hit is placed on its drumset line and drawn with
     // the drumset notehead (taken from the first mapped hit of the chord).
@@ -1672,7 +1672,7 @@ class _StaffReader {
       final spanner = note
           .childrenNamed('Spanner')
           .any((s) => s.attributes['type'] == 'Tie' && s.child('next') != null);
-      if (spanner) tie = true;
+
       // An explicit `<head>` on the note. Only the drumset filled this before,
       // so a notehead shape on an ordinary staff was read by nothing — and
       // written by nothing either.
@@ -1689,15 +1689,16 @@ class _StaffReader {
       final midi = int.tryParse(note.childText('pitch') ?? '');
       if (midi == null) continue;
       final drum = drumset?[midi];
-      if (drum != null) {
-        // MuseScore line: top line 0, increasing downward; our staffPosition:
-        // bottom line 0, increasing upward → position = 8 - line.
-        pitches.add(Clef.percussion.pitchAt(8 - drum.line));
-        if (notehead == NoteheadShape.normal) notehead = drum.head;
-      } else {
-        final tpc = int.tryParse(note.childText('tpc') ?? '');
-        pitches.add(_pitchOf(tpc, midi));
+      // MuseScore's percussion lines increase downward, while staffPosition
+      // increases upward.
+      final pitch = drum == null
+          ? _pitchOf(int.tryParse(note.childText('tpc') ?? ''), midi)
+          : Clef.percussion.pitchAt(8 - drum.line);
+      if (drum != null && notehead == NoteheadShape.normal) {
+        notehead = drum.head;
       }
+      pitches.add(pitch);
+      if (spanner) tied.add(pitch);
     }
     if (pitches.isEmpty) {
       // A chord with no readable pitch degrades to a rest of its duration.
@@ -1706,7 +1707,6 @@ class _StaffReader {
     return NoteElement(
       pitches: pitches,
       duration: duration,
-      tieToNext: tie,
       articulations: _articOf(chord),
       ornament: _ornamentOf(chord),
       fingerings: _fingeringsOf(chord),
@@ -1722,7 +1722,7 @@ class _StaffReader {
         _ => null,
       },
       id: _cueOrId(chord),
-    );
+    ).withTiedPitches(tied);
   }
 
   /// The chord's new id, remembering it when `<small>` marks it a CUE note —
