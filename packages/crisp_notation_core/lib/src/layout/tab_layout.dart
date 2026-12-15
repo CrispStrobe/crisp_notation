@@ -28,6 +28,7 @@ import 'barline_pen.dart';
 import 'layout_settings.dart';
 import 'score_layout.dart';
 
+part 'tab_fretting.dart';
 part 'tab_techniques.dart';
 
 /// One voice’s rhythmic event, with its x, duration and measure onset.
@@ -151,7 +152,7 @@ class TabLayoutEngine {
       if (measure.startRepeat) x = pen.startRepeat(x);
       final startX = x;
       final cols = List.generate(4, (_) => <_Col>[]);
-      final events = <Fraction, List<(int, MusicElement)>>{};
+      final events = <Fraction, List<_TabEvent>>{};
       var voiceCount = 0;
       var barEnd = Fraction.zero;
       for (var voice = 0; voice < cols.length; voice++) {
@@ -160,26 +161,28 @@ class TabLayoutEngine {
         voiceCount++;
         var onset = Fraction.zero;
         for (final (index, element) in lane.indexed) {
-          (events[onset] ??= []).add((voice, element));
-          onset += measure.effectiveDurationAt(index, voice: voice);
+          final end = onset + measure.effectiveDurationAt(index, voice: voice);
+          (events[onset] ??= [])
+              .add((voice: voice, element: element, end: end));
+          onset = end;
         }
         if (onset > barEnd) barEnd = onset;
       }
       final severalVoices = voiceCount > 1;
       final onsets = events.keys.toList()..sort();
+      final fretting = _TabFretting(effTuning, voicing);
       for (final (index, onset) in onsets.indexed) {
         final column = events[onset]!;
+        final placements = fretting.place(column, onset);
         final stringRightEdges = <int, double>{};
         var columnRight = x;
-        for (final (voice, element) in column) {
+        for (final (:voice, :element, end: _) in column) {
           if (element is! NoteElement) {
             cols[voice].add(_Col(x, element.duration, onset, true));
             continue;
           }
-          final placement =
-              _placeChord(element.pitches, effTuning, voicing[element.id]);
           final digits = [
-            for (final (string, fret) in placement.nonNulls)
+            for (final (string, fret) in placements[voice]!.nonNulls)
               (
                 string: string,
                 text: switch (noteStyle[element.id]) {
@@ -266,7 +269,8 @@ class TabLayoutEngine {
           final end = index + 1 < onsets.length ? onsets[index + 1] : barEnd;
           x = max(x + _advance((end - onset).toDouble(), s), columnRight + 1);
         } else {
-          x += _advance(column.single.$2.duration.toFraction().toDouble(), s);
+          x += _advance(
+              column.single.element.duration.toFraction().toDouble(), s);
         }
       }
       measureCols.add((meter, cols));
@@ -882,55 +886,6 @@ class TabLayoutEngine {
         2.0 => '2',
         _ => steps == steps.roundToDouble() ? '${steps.toInt()}' : '$steps',
       };
-
-  /// Per-pitch (string, fret) for a note/chord. A pinned voicing ([pins]) is
-  /// honored where playable; otherwise every tone is assigned a **distinct**
-  /// string via [_assignChord] so two notes never land on the same line.
-  static List<(int, int)?> _placeChord(
-      List<Pitch> pitches, Tuning tuning, List<int>? pins) {
-    if (pins == null) return _assignChord(pitches, tuning);
-    return [
-      for (var pi = 0; pi < pitches.length; pi++)
-        () {
-          if (pi < pins.length) {
-            final s = pins[pi];
-            if (s >= 0 && s < tuning.stringCount) {
-              final f = pitches[pi].midiNumber - tuning.strings[s].midiNumber;
-              if (f >= 0 && f <= 24) return (s, f);
-            }
-          }
-          return tuning.fretFor(pitches[pi]);
-        }(),
-    ];
-  }
-
-  /// Assigns each pitch to a distinct string, greedily placing higher pitches
-  /// on higher strings (lowest fret first) — the natural chord voicing. A
-  /// pitch that can't be placed on a free string is dropped (null).
-  static List<(int, int)?> _assignChord(List<Pitch> pitches, Tuning tuning) {
-    final n = tuning.stringCount;
-    final used = List<bool>.filled(n, false);
-    final result = List<(int, int)?>.filled(pitches.length, null);
-    // Strings from highest open pitch to lowest.
-    final strings = List.generate(n, (i) => i)
-      ..sort((a, b) =>
-          tuning.strings[b].midiNumber.compareTo(tuning.strings[a].midiNumber));
-    // Pitches high to low, so the top voice claims the top string first.
-    final order = List.generate(pitches.length, (i) => i)
-      ..sort((a, b) => pitches[b].midiNumber.compareTo(pitches[a].midiNumber));
-    for (final pi in order) {
-      final midi = pitches[pi].midiNumber;
-      for (final si in strings) {
-        if (used[si]) continue;
-        final fret = midi - tuning.strings[si].midiNumber;
-        if (fret < 0 || fret > 24) continue;
-        used[si] = true;
-        result[pi] = (si, fret);
-        break;
-      }
-    }
-    return result;
-  }
 
   /// The open string's note letter (with accidental) for a tuning label.
   static String _noteLetter(Pitch pitch) {

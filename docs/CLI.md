@@ -178,7 +178,9 @@ crisp_notation render manuscript.mei manuscript.pdf --mensural --font /path/to/B
 Tab rendering uses standard guitar, Drop D, or bass tuning through
 `--tuning std|dropD|bass`. Tablature shows the voices in the selected staff
 with separate rhythm stems and beams. Fret numbers at the same onset
-share a column, with same-string digits spaced side by side.
+share a column. Automatic fretting keeps valid imported string assignments
+and prefers strings that are free at each onset. If voices must share a
+string, their simultaneous fret digits sit side by side.
 Plain-text tab defaults to eighth-note durations.
 `--infer-rhythm` estimates durations from column spacing. The square and
 white mensural paths render GABC and MEI respectively, and write SVG, PDF, or PNG.

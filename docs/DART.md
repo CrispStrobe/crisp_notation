@@ -165,9 +165,9 @@ Dart and the CLI. For a smaller self-contained SVG, run
 `subsetSvgFonts` on the exported string.
 
 For tab, provide a preset or custom `Tuning` with open strings in top
-tab-line order. The layout can choose playable frets from pitches and
-respects `TabVoicing` for explicitly assigned strings. Preserve imported
-string assignments when the fingering matters.
+tab-line order. Preserve imported string assignments with `TabVoicing`.
+The layout reserves valid assignments and holds strings for the duration
+of earlier notes before placing unassigned pitches at each onset.
 
 Tab voices share rhythmic columns at equal onsets and have separate stems
 and beams. `layoutNotationTab` keeps the barlines aligned and leaves space

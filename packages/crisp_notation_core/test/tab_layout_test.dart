@@ -135,6 +135,76 @@ void main() {
     );
   });
 
+  test('a pinned note reserves its string before automatic placement', () {
+    final base = Score.simple(notes: 'e4:q');
+    final harmony = Score.simple(notes: 'g4:q');
+    final second = (harmony.measures.single.elements.single as NoteElement)
+        .copyWith(id: 'harmony');
+    final source = base.copyWith(
+      measures: [
+        base.measures.single.copyWith(voice2: [second])
+      ],
+      tabVoicings: const [
+        TabVoicing('harmony', [0])
+      ],
+    );
+    final digits = tabOf(source).primitives.whereType<TextPrimitive>().toList();
+    expect(digits.map((digit) => digit.text), ['5', '3']);
+    expect(digits[0].position.x, digits[1].position.x);
+    expect(digits[0].position.y - digits[1].position.y,
+        closeTo(TabLayoutEngine.lineGap, 0.0001));
+  });
+
+  test('automatic fretting releases a string at the end of a held note', () {
+    final base = Score.simple(notes: 'e4:h r:q');
+    final harmony = Score.simple(notes: 'r:q g4 g4');
+    final voice2 = [
+      harmony.measures.single.elements.first,
+      for (final (i, element)
+          in harmony.measures.single.elements.skip(1).indexed)
+        (element as NoteElement).copyWith(id: 'harmony$i'),
+    ];
+    final source = base.copyWith(
+      measures: [base.measures.single.copyWith(voice2: voice2)],
+    );
+    final digits = tabOf(source).primitives.whereType<TextPrimitive>().toList();
+    expect(digits.map((digit) => digit.text), ['0', '8', '3']);
+    expect(digits[1].position.y - digits[0].position.y,
+        closeTo(TabLayoutEngine.lineGap, 0.0001));
+    expect(digits.last.position.y, digits.first.position.y);
+  });
+
+  test('simultaneous voices share a string when the tuning requires it', () {
+    final base = Score.simple(notes: 'e4:q');
+    final harmony = Score.simple(notes: 'g4:q');
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(voice2: [
+        (harmony.measures.single.elements.single as NoteElement)
+            .copyWith(id: 'harmony'),
+      ]),
+    ]);
+    final layout = tabOf(source, Tuning([Pitch.parse('e4')]));
+    final digits = layout.primitives.whereType<TextPrimitive>().toList();
+    expect(digits.map((digit) => digit.text), ['0', '3']);
+    expect(digits.first.position.y, digits.last.position.y);
+    expect(digits.first.position.x, lessThan(digits.last.position.x));
+  });
+
+  test(
+      'an incomplete chord voicing assigns the remaining tones to free strings',
+      () {
+    final base = Score.simple(notes: 'e4+g4:q');
+    final layout = tabOf(
+      base.copyWith(tabVoicings: const [
+        TabVoicing('e0', [0])
+      ]),
+    );
+    final digits = layout.primitives.whereType<TextPrimitive>().toList();
+    expect(digits.map((digit) => digit.text), ['0', '8']);
+    expect(digits.last.position.y - digits.first.position.y,
+        closeTo(TabLayoutEngine.lineGap, 0.0001));
+  });
+
   test('simultaneous notes pinned to one string have separate fret digits', () {
     final base = Score.simple(notes: 'e4:q e4');
     final other = Score.simple(notes: 'g4:q');

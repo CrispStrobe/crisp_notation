@@ -27,9 +27,10 @@ staff or track. SVG, PDF, and PNG share the same score readers and staff
 selection. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart) · [File readers](../packages/crisp_notation_cli/lib/score_files.dart)
 
 GP5 imports both voices per track for staff notation, tablature, MIDI playback,
-and conversion to MusicXML or GPIF. Tablature aligns shared onsets and draws
-rhythm separately for each voice.
-[GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart)
+and conversion to MusicXML or GPIF. Tablature aligns shared onsets, draws
+rhythm separately for each voice, and uses free strings for unassigned notes
+when the tuning allows it.
+[GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart) · [Automatic fretting](../packages/crisp_notation_core/lib/src/layout/tab_fretting.dart)
 
 ## Compare rendered scores
 
