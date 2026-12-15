@@ -172,9 +172,11 @@ and `Measure.tempoChange` for a change at a barline. For a change on beat
 three in 4/4, set the measure's `inlineTempos` to
 `[InlineTempoChange(Fraction(1, 2), const Tempo(80))]`. MIDI and MusicXML
 carry these changes through conversion. The schedule applies them on each
-visit to the measure. Set `expandRepeats: false` for written order. When
-displaying an ensemble, use `ensemblePlaybackSchedule(document.parts)` for per-staff
-timelines on the first staff's clock. Use
+visit to the measure. Engraving draws the metronome mark above the change.
+Set `Tempo(80, printed: false)` for a playback-only change.
+Set `expandRepeats: false` for written order. When displaying an ensemble,
+use `ensemblePlaybackSchedule(document.parts)` for per-staff timelines on
+the first staff's clock. Use
 `TempoMap.constant(bpm)` or `secondsFor(time, quarterBpm: bpm)` for fixed
 tempo. For a live or recorded performance with measured anchors, use
 `SyncPoints` to map from score time to elapsed seconds and back.

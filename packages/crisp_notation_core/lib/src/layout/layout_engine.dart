@@ -189,8 +189,8 @@ class _LayoutBuilder {
   /// percussion line, etc.). Drives every vertical staff reference below.
   final int staffLineCount;
 
-  /// Whether to draw metronome marks (`Score.tempo`, `Measure.tempoChange`)
-  /// above the staff — off for the lower staves of a system.
+  /// Whether to draw printed metronome marks above this staff. A system shows
+  /// these marks on its first full staff.
   final bool drawTempoMarks;
 
   SmuflMetadata get meta => s.metadata;
@@ -402,6 +402,10 @@ class _LayoutBuilder {
   /// key at the measure's total duration positions the closing barline.
   final List<Map<Fraction, double>>? forcedColumns;
 
+  /// Absolute x positions of rhythmic columns in bars with a printed inline
+  /// tempo. The last column is the bar's right edge.
+  final _tempoColumns = <int, Map<Fraction, double>>{};
+
   /// Per measure, the least room between the previous bar's end and this
   /// bar's content: the widest any staff of the system needs for its
   /// barline and start-of-bar changes (clef, key, time, start repeat), so a
@@ -546,7 +550,16 @@ class _LayoutBuilder {
         _x = max(_x, previousEnd + prefixes[i]);
       }
       final startX = _x;
-      _layoutMeasure(measure, i);
+      final hasInlineTempo = drawTempoMarks &&
+          measure.inlineTempos.any((mark) => mark.tempo.printed);
+      final shared =
+          hasInlineTempo && forcedColumns != null && i < forcedColumns!.length
+              ? forcedColumns![i]
+              : null;
+      final local = hasInlineTempo && (shared == null || shared.isEmpty)
+          ? <Fraction, double>{Fraction.zero: startX}
+          : null;
+      _layoutMeasure(measure, i, tempoColumns: local);
       // A bar with nothing in it (a hidden whole-bar rest a reader drops,
       // `print-object="no"`) still reads as a bar: without a width its
       // barlines stacked into one thick smear.
@@ -561,6 +574,19 @@ class _LayoutBuilder {
         _x = startX + widths[i];
       }
       _measureRegions.add(MeasureRegion(i, startX: startX, endX: _x));
+      if (hasInlineTempo) {
+        final columns = local ??
+            {
+              for (final entry in shared!.entries)
+                entry.key: startX + entry.value,
+            };
+        final last = columns.keys.reduce((a, b) => a > b ? a : b);
+        final end = last == Fraction.zero
+            ? measure.capacityGiven(_time) ?? Fraction(1, 1)
+            : last;
+        if (end > Fraction.zero) columns[end] = _x;
+        _tempoColumns[i] = columns;
+      }
       _centerFullBarRest(measure, startX, _x);
       if (measure.voltaLabel case final label?) {
         // An ending that spans several bars is ONE bracket — its number and
@@ -871,7 +897,8 @@ class _LayoutBuilder {
     }
   }
 
-  void _layoutMeasure(Measure measure, int measureIndex) {
+  void _layoutMeasure(Measure measure, int measureIndex,
+      {Map<Fraction, double>? tempoColumns}) {
     _validateTuplets(measure);
     if (measure.multiRest != null) {
       _layoutMultiRest(measure);
@@ -892,7 +919,7 @@ class _LayoutBuilder {
       return;
     }
     if (measure.voices.length > 1) {
-      _layoutMultiVoiceMeasure(measure, measureIndex);
+      _layoutMultiVoiceMeasure(measure, measureIndex, tempoColumns);
       return;
     }
     final groups = _computeBeamGroups(
@@ -935,7 +962,6 @@ class _LayoutBuilder {
       final pendingClefs =
           _applyInlineClefs(measure, onset, defer: columnX != null);
       final columnNoteX = columnX == null ? null : _x;
-      onset += measure.effectiveDurationAt(i);
       switch (element) {
         case NoteElement():
           final crossStaff = _isCrossStaff(element);
@@ -973,10 +999,15 @@ class _LayoutBuilder {
           final result = _layoutRest(element);
           _advance(result.noteX, result.inkRight, element.duration, log2Adjust);
       }
+      if (tempoColumns != null) tempoColumns[onset] = _tieInfos.last.left;
+      onset += measure.effectiveDurationAt(i);
       if (pendingClefs.isNotEmpty) {
         _drawClefChangesBefore(pendingClefs,
             _elementBounds[element.id]?.minX ?? (columnNoteX ?? _x));
       }
+    }
+    if (tempoColumns != null && onset > Fraction.zero) {
+      tempoColumns[onset] = _x;
     }
 
     // Advance to the SHARED measure-end column (the largest onset across ALL
@@ -1016,7 +1047,8 @@ class _LayoutBuilder {
   /// placed in the column is shifted rightward. When every sounding note in a
   /// column clears the others, their accidentals share one column block and the
   /// heads align behind it.
-  void _layoutMultiVoiceMeasure(Measure measure, int measureIndex) {
+  void _layoutMultiVoiceMeasure(
+      Measure measure, int measureIndex, Map<Fraction, double>? tempoColumns) {
     final voices = measure.voices;
     final n = voices.length;
     // §2.9: shared cross-staff column table (onset → x from measure start).
@@ -1242,6 +1274,7 @@ class _LayoutBuilder {
         }
       }
 
+      final firstTieIndex = _tieInfos.length;
       for (var v = 0; v < n; v++) {
         final i = cursor[v];
         if (i >= voices[v].length || onsetsPerVoice[v][i] != onset) {
@@ -1387,6 +1420,10 @@ class _LayoutBuilder {
             inkRight = max(inkRight, result.inkRight);
         }
       }
+      if (tempoColumns != null) {
+        tempoColumns[onset] =
+            _tieInfos.skip(firstTieIndex).map((info) => info.left).reduce(min);
+      }
       double columnLeft() {
         var left = columnX;
         for (final id in placedIds) {
@@ -1414,6 +1451,9 @@ class _LayoutBuilder {
       }
       _x = max(idealEnd, inkRight + s.minNoteGap);
       lastInkEnd = inkRight + s.minNoteGap;
+    }
+    if (tempoColumns != null && measureEnd > Fraction.zero) {
+      tempoColumns[measureEnd] = _x;
     }
 
     // The shared closing column (the table's last) fixes the trailing width

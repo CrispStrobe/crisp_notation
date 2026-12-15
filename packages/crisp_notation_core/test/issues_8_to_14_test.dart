@@ -277,10 +277,110 @@ void main() {
           contains('= 136'));
     });
 
+    test(
+        'inline marks align with the written notes and interpolate between them',
+        () {
+      final source = Score.simple(notes: 'c5:q d5 e5 f5 | g5:w');
+      final s = source.copyWith(measures: [
+        source.measures.first.copyWith(inlineTempos: [
+          InlineTempoChange(Fraction(3, 8), const Tempo(160)),
+          InlineTempoChange(
+            Fraction(1, 4),
+            const Tempo(50, beatUnit: DurationBase.half, dots: 1),
+          ),
+          InlineTempoChange(Fraction(5, 8), const Tempo(72, printed: false)),
+        ]),
+        source.measures.last,
+      ]);
+      final layout = const LayoutEngine().layout(s, settings);
+      final glyphs = layout.primitives.whereType<GlyphPrimitive>();
+      double xOf(String id) => glyphs
+          .firstWhere(
+              (g) => g.elementId == id && g.smuflName == 'noteheadBlack')
+          .position
+          .x;
+      final half = glyphs.singleWhere((g) => g.smuflName == 'metNoteHalfUp');
+      final quarter =
+          glyphs.singleWhere((g) => g.smuflName == 'metNoteQuarterUp');
+      expect(half.position.x, closeTo(xOf('e1'), 1e-9));
+      expect(quarter.position.x, closeTo((xOf('e1') + xOf('e2')) / 2, 1e-9));
+      expect(half.position.y, lessThan(0));
+      expect(glyphs.map((g) => g.smuflName), contains('metAugmentationDot'));
+      final texts =
+          layout.primitives.whereType<TextPrimitive>().map((t) => t.text);
+      expect(texts, containsAll(['= 50', '= 160']));
+      expect(texts, isNot(contains('= 72')));
+    });
+
+    test('an inline tempo uses the shared column played only by a lower staff',
+        () {
+      final top = Score.simple(notes: 'c5:w | d5:w');
+      final change = InlineTempoChange(Fraction(1, 2), const Tempo(100));
+      final upper = top.copyWith(measures: [
+        top.measures.first.copyWith(inlineTempos: [change]),
+        top.measures.last,
+      ]);
+      final bass = Score.simple(notes: 'c3:q d3 e3 f3 | g3:w');
+      final lower = bass.copyWith(measures: [
+        bass.measures.first.copyWith(inlineTempos: [change]),
+        bass.measures.last,
+      ]);
+      final l = layoutStaffSystem(StaffSystem([upper, lower]), settings);
+      final topMark = l.staves.first.primitives
+          .whereType<GlyphPrimitive>()
+          .singleWhere((g) => g.smuflName == 'metNoteQuarterUp');
+      final lowerGlyphs = l.staves.last.primitives.whereType<GlyphPrimitive>();
+      final note = lowerGlyphs.singleWhere(
+          (g) => g.smuflName == 'noteheadBlack' && g.elementId == 'e2');
+      expect(topMark.position.x, closeTo(note.position.x, 1e-9));
+      expect(lowerGlyphs.map((g) => g.smuflName),
+          isNot(contains('metNoteQuarterUp')));
+    });
+
+    test('an imported polyphonic bar keeps its mark after a system break', () {
+      final score = scoreFromMusicXml('''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${note('C', 5, type: 'whole', duration: 16)}
+    </measure>
+    <measure number="2">
+      <direction><direction-type><metronome>
+        <beat-unit>quarter</beat-unit><per-minute>70</per-minute>
+      </metronome></direction-type><offset>8</offset></direction>
+      ${note('D', 5, type: 'whole', duration: 16)}
+      <backup><duration>16</duration></backup>
+      <note><rest/><duration>8</duration><voice>2</voice><type>half</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch>
+        <duration>8</duration><voice>2</voice><type>half</type></note>
+    </measure>
+    <measure number="3">${note('E', 5, type: 'whole', duration: 16)}</measure>
+  </part>
+</score-partwise>
+''');
+      final second =
+          layoutSystems(score, settings, maxWidth: 100, systemBreaks: {1})
+              .systems
+              .singleWhere((s) => s.firstMeasure == 1)
+              .layout;
+      final glyphs = second.primitives.whereType<GlyphPrimitive>();
+      final mark = glyphs.singleWhere((g) => g.smuflName == 'metNoteQuarterUp');
+      final half = glyphs.singleWhere((g) => g.smuflName == 'noteheadHalf');
+      expect(mark.position.x, closeTo(half.position.x, 1e-9));
+    });
+
     test('drawTempoMarks: false leaves them to the app', () {
       final off =
           LayoutSettings(metadata: settings.metadata, drawTempoMarks: false);
-      final l = const LayoutEngine().layout(withChange, off);
+      final marked = withChange.copyWith(measures: [
+        withChange.measures.first.copyWith(
+          inlineTempos: [InlineTempoChange(Fraction(1, 2), const Tempo(70))],
+        ),
+        ...withChange.measures.skip(1),
+      ]);
+      final l = const LayoutEngine().layout(marked, off);
       expect(
           l.primitives
               .whereType<GlyphPrimitive>()

@@ -129,7 +129,7 @@ extension _Annotations on _LayoutBuilder {
     if (!drawTempoMarks) return const [];
     return [
       for (var i = 0; i < score.measures.length; i++)
-        if ((i == 0 ? score.tempo : null) ?? score.measures[i].tempoChange
+        if (score.measures[i].tempoChange ?? (i == 0 ? score.tempo : null)
             case final t? when t.printed)
           (i, t),
     ];
@@ -142,91 +142,116 @@ extension _Annotations on _LayoutBuilder {
           if (score.measures[i].elements.firstOrNull?.id case final id?) id,
       };
 
-  /// Metronome marks above their bar, left-aligned at its first beat:
-  /// optional tempo words, the beat-unit note, `= bpm` (#12).
+  /// Draws metronome marks at the first beat or at their rhythmic column.
   void _layoutTempoMarks() {
-    final bars = _tempoBars();
-    if (bars.isEmpty) return;
-    final size = s.annotationSize;
-    const glyphScale = 0.55;
-    for (final (index, tempo) in bars) {
-      if (index >= _measureRegions.length) continue;
-      final measure = score.measures[index];
-      final firstId = measure.elements.firstOrNull?.id;
-      // The first beat: the bar's first element, else its start.
-      var x = _measureRegions[index].startX;
-      for (final info in _tieInfos) {
-        if (info.id != null && info.id == firstId) {
-          x = info.left;
-          break;
-        }
-      }
+    for (final (index, tempo) in _tempoBars()) {
+      final firstId = score.measures[index].elements.firstOrNull?.id;
+      final x = _tieInfos
+              .where((info) => info.id != null && info.id == firstId)
+              .firstOrNull
+              ?.left ??
+          _measureRegions[index].startX;
       final words = [
         for (final a in score.annotations)
           if (a.placement == AnnotationPlacement.above &&
               a.elementId == firstId)
             a.text.trim(),
       ].where((w) => w.isNotEmpty).join(' ');
-      final note = switch (tempo.beatUnit) {
-        DurationBase.breve ||
-        DurationBase.long ||
-        DurationBase.maxima =>
-          'metNoteDoubleWhole',
-        DurationBase.whole => 'metNoteWhole',
-        DurationBase.half => 'metNoteHalfUp',
-        DurationBase.quarter => 'metNoteQuarterUp',
-        DurationBase.eighth => 'metNote8thUp',
-        DurationBase.sixteenth => 'metNote16thUp',
-        DurationBase.thirtySecond => 'metNote32ndUp',
-        _ => 'metNote64thUp',
-      };
-      final bpm = tempo.bpm == tempo.bpm.roundToDouble()
-          ? tempo.bpm.round().toString()
-          : tempo.bpm.toStringAsFixed(1);
-      final value = '= $bpm';
-      // Horizontal run: words, gap, note (+ dots), gap, "= bpm".
-      final wordsHalf = words.isEmpty ? 0.0 : _textHalf(words, size);
-      final noteW = _glyphWidth(note) * glyphScale;
-      final dotW = _glyphWidth('metAugmentationDot') * glyphScale;
-      final width = (words.isEmpty ? 0.0 : 2 * wordsHalf + 0.5 * size) +
-          noteW +
-          tempo.dots * (0.3 * glyphScale + dotW) +
-          0.35 * size +
-          2 * _textHalf(value, size);
-      // A mark on a bar at the end of the line is moved left to end inside
-      // it, rather than run off the page.
-      final lineEnd = _measureRegions.last.endX;
-      if (x + width > lineEnd) x = max(0.0, lineEnd - width);
-      final noteX = x + (words.isEmpty ? 0.0 : 2 * wordsHalf + 0.5 * size);
-      var dotsEnd = noteX + noteW;
-      for (var d = 0; d < tempo.dots; d++) {
-        dotsEnd += 0.3 * glyphScale + dotW;
-      }
-      final valueHalf = _textHalf(value, size);
-      final valueX = dotsEnd + 0.35 * size + valueHalf;
-      final right = valueX + valueHalf;
-      // Clear whatever ink is already above this stretch (notes, text).
-      // SMuFL boxes grow upward; the note's stem top is neY above its origin.
-      final rise = max(0.72 * size, meta.bBoxOf(note).neY * glyphScale);
-      final baselineY =
-          min(-1.0, (_skylineTop(x, right) ?? 0) - s.annotationGap - rise);
-      if (words.isNotEmpty) {
-        // Tempo words print bold, as engravers set them ("Andante ♩ = 72").
-        _primitives.add(TextPrimitive(words, Point(x + wordsHalf, baselineY),
-            size: size, bold: true));
-      }
-      _addGlyph(note, noteX, baselineY, scale: glyphScale);
-      var dx = noteX + noteW;
-      for (var d = 0; d < tempo.dots; d++) {
-        dx += 0.3 * glyphScale;
-        _addGlyph('metAugmentationDot', dx, baselineY - 0.25 * glyphScale,
-            scale: glyphScale);
-        dx += dotW;
-      }
-      _primitives
-          .add(TextPrimitive(value, Point(valueX, baselineY), size: size));
-      _expand(null, x, baselineY - rise, right, baselineY + 0.25 * size);
+      _layoutTempoMark(tempo, x, words);
     }
+
+    for (final MapEntry(key: index, value: columns) in _tempoColumns.entries) {
+      final changes = score.measures[index].inlineTempos
+          .where((change) => change.tempo.printed)
+          .toList()
+        ..sort((a, b) => a.onset.compareTo(b.onset));
+      for (final change in changes) {
+        final x = _tempoX(columns, change.onset);
+        if (x != null) _layoutTempoMark(change.tempo, x, '');
+      }
+    }
+  }
+
+  /// Finds the column at [onset], or interpolates between the neighboring
+  /// columns when a change falls between printed notes.
+  double? _tempoX(Map<Fraction, double> columns, Fraction onset) {
+    if (columns[onset] case final x?) return x;
+    MapEntry<Fraction, double>? before, after;
+    for (final column in columns.entries) {
+      if (column.key < onset && (before == null || column.key > before.key)) {
+        before = column;
+      }
+      if (column.key > onset && (after == null || column.key < after.key)) {
+        after = column;
+      }
+    }
+    if (before == null || after == null) return null;
+    final proportion =
+        (onset - before.key).toDouble() / (after.key - before.key).toDouble();
+    return before.value + (after.value - before.value) * proportion;
+  }
+
+  void _layoutTempoMark(Tempo tempo, double x, String words) {
+    final size = s.annotationSize;
+    const glyphScale = 0.55;
+    final note = switch (tempo.beatUnit) {
+      DurationBase.breve ||
+      DurationBase.long ||
+      DurationBase.maxima =>
+        'metNoteDoubleWhole',
+      DurationBase.whole => 'metNoteWhole',
+      DurationBase.half => 'metNoteHalfUp',
+      DurationBase.quarter => 'metNoteQuarterUp',
+      DurationBase.eighth => 'metNote8thUp',
+      DurationBase.sixteenth => 'metNote16thUp',
+      DurationBase.thirtySecond => 'metNote32ndUp',
+      _ => 'metNote64thUp',
+    };
+    final bpm = tempo.bpm == tempo.bpm.roundToDouble()
+        ? tempo.bpm.round().toString()
+        : tempo.bpm.toStringAsFixed(1);
+    final value = '= $bpm';
+    // Horizontal run: words, gap, note (+ dots), gap, "= bpm".
+    final wordsHalf = words.isEmpty ? 0.0 : _textHalf(words, size);
+    final noteW = _glyphWidth(note) * glyphScale;
+    final dotW = _glyphWidth('metAugmentationDot') * glyphScale;
+    final width = (words.isEmpty ? 0.0 : 2 * wordsHalf + 0.5 * size) +
+        noteW +
+        tempo.dots * (0.3 * glyphScale + dotW) +
+        0.35 * size +
+        2 * _textHalf(value, size);
+    // A mark on a bar at the end of the line is moved left to end inside
+    // it, rather than run off the page.
+    final lineEnd = _measureRegions.last.endX;
+    if (x + width > lineEnd) x = max(0.0, lineEnd - width);
+    final noteX = x + (words.isEmpty ? 0.0 : 2 * wordsHalf + 0.5 * size);
+    var dotsEnd = noteX + noteW;
+    for (var d = 0; d < tempo.dots; d++) {
+      dotsEnd += 0.3 * glyphScale + dotW;
+    }
+    final valueHalf = _textHalf(value, size);
+    final valueX = dotsEnd + 0.35 * size + valueHalf;
+    final right = valueX + valueHalf;
+    // Clear whatever ink is already above this stretch (notes, text).
+    // SMuFL boxes grow upward; the note's stem top is neY above its origin.
+    final rise = max(0.72 * size, meta.bBoxOf(note).neY * glyphScale);
+    final baselineY =
+        min(-1.0, (_skylineTop(x, right) ?? 0) - s.annotationGap - rise);
+    if (words.isNotEmpty) {
+      // Tempo words print bold, as engravers set them ("Andante ♩ = 72").
+      _primitives.add(TextPrimitive(words, Point(x + wordsHalf, baselineY),
+          size: size, bold: true));
+    }
+    _addGlyph(note, noteX, baselineY, scale: glyphScale);
+    var dx = noteX + noteW;
+    for (var d = 0; d < tempo.dots; d++) {
+      dx += 0.3 * glyphScale;
+      _addGlyph('metAugmentationDot', dx, baselineY - 0.25 * glyphScale,
+          scale: glyphScale);
+      dx += dotW;
+    }
+    _primitives.add(TextPrimitive(value, Point(valueX, baselineY), size: size));
+    _expand(null, x, baselineY - rise, right, baselineY + 0.25 * size);
   }
 
   /// Draws a [label] + dashed bracket above the staff spanning the notes

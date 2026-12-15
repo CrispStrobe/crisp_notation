@@ -111,7 +111,9 @@ scales the SVG output in pixels. `--hide-empty` drops empty staves on
 eligible systems, `--no-system-context` hides instrument labels and
 line-start bar numbers, and `--no-title` hides the imported title block.
 Use `--single` to render one score and `--justify-last` to stretch the
-last system in wrapped multipart SVG output.
+last system in wrapped multipart SVG output. Rendering places printed
+MusicXML metronome marks at their tempo changes, including inside a bar.
+Tempo events imported from MIDI affect playback timing.
 
 ### PDF
 

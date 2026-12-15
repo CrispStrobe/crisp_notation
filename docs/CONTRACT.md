@@ -112,8 +112,12 @@ default. Set `expandRepeats: false` for document order. Use
 measure visits. The map applies `Measure.tempoChange` at each barline and
 `Measure.inlineTempos` at their offsets in whole notes from the start of
 the measure. MusicXML interchange and MIDI playback use these offsets.
-Engraving draws metronome marks at barlines. The app supplies the audio
-engine and selects which events to highlight in the view.
+Engraving places printed metronome marks at these offsets, including when a
+change falls between notes. A printed MusicXML mark with a separate
+playback offset uses the playback position. A staff system draws marks
+above its first full staff. Set `LayoutSettings.drawTempoMarks` to `false`
+to hide the marks in the view. The app supplies the audio engine and
+selects which events to highlight.
 
 Load `Bravura.load()` before painting with the default music font in
 Flutter. See the [widget table and editing workflow](FLUTTER.md)
