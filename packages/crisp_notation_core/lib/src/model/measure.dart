@@ -250,6 +250,10 @@ class Measure {
   /// a `TempoMap` for variable-tempo playback.
   final Tempo? tempoChange;
 
+  /// Tempo changes within this measure, measured from its onset. Treat the
+  /// list as immutable, as with the measure's other annotations.
+  final List<InlineTempoChange> inlineTempos;
+
   /// Whether a start-repeat barline (`|:`) opens this measure.
   final bool startRepeat;
 
@@ -328,6 +332,7 @@ class Measure {
     this.keyChange,
     this.timeChange,
     this.tempoChange,
+    this.inlineTempos = const [],
     this.startRepeat = false,
     this.endRepeat = false,
     this.volta,
@@ -368,6 +373,7 @@ class Measure {
     KeySignature? keyChange,
     TimeSignature? timeChange,
     Tempo? tempoChange,
+    List<InlineTempoChange>? inlineTempos,
     bool? startRepeat,
     bool? endRepeat,
     int? volta,
@@ -393,6 +399,7 @@ class Measure {
         keyChange: keyChange ?? this.keyChange,
         timeChange: timeChange ?? this.timeChange,
         tempoChange: tempoChange ?? this.tempoChange,
+        inlineTempos: inlineTempos ?? this.inlineTempos,
         startRepeat: startRepeat ?? this.startRepeat,
         endRepeat: endRepeat ?? this.endRepeat,
         volta: volta ?? this.volta,
@@ -525,6 +532,7 @@ class Measure {
       other.keyChange == keyChange &&
       other.timeChange == timeChange &&
       other.tempoChange == tempoChange &&
+      listEquals(other.inlineTempos, inlineTempos) &&
       other.startRepeat == startRepeat &&
       other.endRepeat == endRepeat &&
       other.volta == volta &&
@@ -550,7 +558,7 @@ class Measure {
       Object.hashAll(inlineClefs),
       keyChange,
       timeChange,
-      tempoChange,
+      Object.hash(tempoChange, Object.hashAll(inlineTempos)),
       startRepeat,
       endRepeat,
       Object.hash(

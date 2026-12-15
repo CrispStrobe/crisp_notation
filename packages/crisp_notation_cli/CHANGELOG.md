@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve tempo changes inside bars when converting between MIDI and MusicXML and when running `timeline --score-tempo`.
 - Preserve meter changes when converting between MIDI and score formats.
 - Keep overlapping durations when converting a MIDI track to notation.
 - Keep format-1 MIDI tracks in conversion and rendering, and select individual tracks with `--track`.

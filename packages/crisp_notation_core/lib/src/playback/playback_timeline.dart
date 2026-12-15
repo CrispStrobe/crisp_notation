@@ -206,21 +206,31 @@ typedef _MeasureVisit = (int index, Fraction onset);
   double? quarterBpm, {
   void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
 }) {
-  final spans = [
-    TempoSpan(Fraction(0, 1), quarterBpm ?? score.tempo?.quarterBpm ?? 120)
-  ];
+  final changes = {
+    Fraction.zero: quarterBpm ?? score.tempo?.quarterBpm ?? 120.0,
+  };
   final timeline = _playbackTimeline(score, expandRepeats, voiceChordSymbols,
-      onMeasure: (index, start, meter) {
+      onMeasure: (index, start, end, meter) {
     onMeasure?.call(index, start, meter);
-    final tempo = score.measures[index].tempoChange?.quarterBpm ??
+    final measure = score.measures[index];
+    final tempo = measure.tempoChange?.quarterBpm ??
         (index == 0 ? quarterBpm ?? score.tempo?.quarterBpm : null);
-    if (tempo == null) return;
-    if (spans.last.at == start) {
-      spans[spans.length - 1] = TempoSpan(start, tempo);
-    } else if (spans.last.quarterBpm != tempo) {
-      spans.add(TempoSpan(start, tempo));
+    if (tempo != null) changes[start] = tempo;
+    for (final change in measure.inlineTempos) {
+      final time = start + change.onset;
+      if (time >= start && time <= end) {
+        changes[time] = change.tempo.quarterBpm;
+      }
     }
   });
+  final ordered = changes.entries.toList()
+    ..sort((a, b) => a.key.compareTo(b.key));
+  final spans = <TempoSpan>[];
+  for (final MapEntry(key: at, value: tempo) in ordered) {
+    if (spans.isEmpty || spans.last.quarterBpm != tempo) {
+      spans.add(TempoSpan(at, tempo));
+    }
+  }
   return (timeline: timeline, tempoMap: TempoMap(spans));
 }
 
@@ -228,7 +238,8 @@ List<PlaybackNote> _playbackTimeline(
   Score score,
   bool expandRepeats,
   bool voiceChordSymbols, {
-  void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
+  void Function(int index, Fraction onset, Fraction end, TimeSignature? meter)?
+      onMeasure,
   List<_MeasureVisit>? visits,
 }) {
   final measures = score.measures;
@@ -249,7 +260,6 @@ List<PlaybackNote> _playbackTimeline(
   for (final index in order) {
     if (visits != null) measureStart = visits[visitIndex++].$2;
     final meter = meters[index];
-    onMeasure?.call(index, measureStart, meter);
     // A measure-repeat bar (a simile sign) sounds the bar it repeats; with
     // repeats unexpanded it stays silent, as LilyPond's default MIDI plays a
     // percent repeat.
@@ -332,6 +342,7 @@ List<PlaybackNote> _playbackTimeline(
     } else if (measureEnd == measureStart && bar != null) {
       measureEnd = measureStart + bar;
     }
+    onMeasure?.call(index, measureStart, measureEnd, meter);
     measureStart = measureEnd;
   }
 

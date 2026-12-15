@@ -109,8 +109,11 @@ CrispEmbed engine to recognize the image first. See the [OMR guide](OMR.md).
 duration, and measure. The timeline expands repeat passes and navigation by
 default. Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
-measure visits. The app supplies the audio engine and selects
-which events to highlight in the view.
+measure visits. The map applies `Measure.tempoChange` at each barline and
+`Measure.inlineTempos` at their offsets in whole notes from the start of
+the measure. MusicXML interchange and MIDI playback use these offsets.
+Engraving draws metronome marks at barlines. The app supplies the audio
+engine and selects which events to highlight in the view.
 
 Load `Bravura.load()` before painting with the default music font in
 Flutter. See the [widget table and editing workflow](FLUTTER.md)

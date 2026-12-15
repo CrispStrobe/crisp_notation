@@ -42,6 +42,7 @@ extension MultiRests on Score {
         m.keyChange == null &&
         m.timeChange == null &&
         m.tempoChange == null &&
+        m.inlineTempos.isEmpty &&
         !m.startRepeat &&
         m.volta == null &&
         m.navigation == null &&
@@ -85,6 +86,7 @@ extension MultiRests on Score {
           keyChange: first.keyChange,
           timeChange: first.timeChange,
           tempoChange: first.tempoChange,
+          inlineTempos: first.inlineTempos,
           startRepeat: first.startRepeat,
           volta: first.volta,
           voltaNumbers: first.voltaNumbers,

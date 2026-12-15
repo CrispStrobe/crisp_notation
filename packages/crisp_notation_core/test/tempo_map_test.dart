@@ -94,6 +94,72 @@ void main() {
   });
 
   group('tempoMapOf (mid-score tempo changes)', () {
+    test('replays an inline tempo on each visit to a repeated measure', () {
+      final source = Score.simple(
+        notes: '!repeat c4:w | d4:w !endrepeat',
+        tempo: const Tempo(120),
+      );
+      final score = source.copyWith(measures: [
+        source.measures.first.copyWith(
+          inlineTempos: [InlineTempoChange(f(1, 2), const Tempo(60))],
+        ),
+        source.measures.last,
+      ]);
+      expect(tempoMapOf(score).secondsAt(f(1, 1)), 3);
+      final schedule = playbackSchedule(score);
+      expect(
+        schedule.timeline
+            .map((note) => schedule.tempoMap.secondsAt(note.start)),
+        [0, 3, 7, 10],
+      );
+    });
+
+    test('MusicXML preserves the onset and beat unit of printed inline tempos',
+        () {
+      final source = Score.simple(notes: 'c4:w');
+      final change = InlineTempoChange(
+        f(1, 32),
+        const Tempo(40, beatUnit: DurationBase.half, dots: 1),
+      );
+      final score = source.copyWith(measures: [
+        source.measures.first.copyWith(inlineTempos: [change]),
+      ]);
+      final back = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(back.measures.single.inlineTempos, [change]);
+    });
+
+    test('MusicXML applies playback offsets relative to the cursor', () {
+      final score = scoreFromMusicXml('''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>8</divisions></attributes>
+    <sound tempo="120"/>
+    <forward><duration>8</duration></forward>
+    <direction><direction-type><words>Slower</words></direction-type>
+      <offset>2</offset><sound tempo="90"/>
+    </direction>
+    <direction><direction-type><words>Slower still</words></direction-type>
+      <offset sound="yes">4</offset><sound tempo="80"><offset>2.5</offset></sound>
+    </direction>
+    <direction><direction-type><words>Slowest</words></direction-type>
+      <offset sound="yes">6</offset><sound tempo="60"/>
+    </direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>24</duration><type>half</type><dot/>
+    </note>
+  </measure></part>
+</score-partwise>
+''');
+      expect(
+          tempoMapOf(score).spans.map((span) => (span.at, span.quarterBpm)), [
+        (Fraction.zero, 120),
+        (f(1, 4), 90),
+        (f(21, 64), 80),
+        (f(7, 16), 60),
+      ]);
+    });
+
     test('collects the initial tempo + each Measure.tempoChange at its onset',
         () {
       final score = Score(

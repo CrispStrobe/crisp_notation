@@ -78,11 +78,13 @@ Format-1 MIDI import keeps musical tracks as separate staves and skips
 the conductor in track numbering. Use `info` to see the track names and
 `--track N` to select one. Use `--single` to combine the MIDI tracks onto one
 staff. Import preserves the conductor's meter changes, track labels, stable
-track-local instrument programs, and tempos at barlines. A meter change
-inside a bar closes that bar at the nearest sixteenth note. A single MIDI
+track-local instrument programs, and tempo changes inside or between bars.
+A meter change inside a bar closes that bar at the nearest sixteenth note
+and moves any tempo change from the same MIDI tick to that barline. A single MIDI
 track can use up to four notation voices to keep overlapping note lengths.
 If a track needs more voices, the importer uses a single-voice approximation.
-Export follows written meter changes through repeats and sustains ties across barlines. Use a notation
+MIDI export applies meter and tempo changes through repeats and sustains
+ties across barlines. MusicXML also carries tempos inside a bar. Use a notation
 format to preserve enharmonic spelling, slurs, and page breaks. For visual
 delivery, render the score.
 

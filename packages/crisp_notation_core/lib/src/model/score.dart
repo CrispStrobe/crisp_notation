@@ -779,6 +779,7 @@ class Score {
             // change, an inline clef, a simile sign or an irregular bar
             // length used to vanish from every concert-pitch view.
             tempoChange: measure.tempoChange,
+            inlineTempos: measure.inlineTempos,
             startRepeat: measure.startRepeat,
             endRepeat: measure.endRepeat,
             volta: measure.volta,

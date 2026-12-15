@@ -2,6 +2,7 @@
 library;
 
 import 'duration.dart';
+import 'fraction.dart';
 
 /// A metronome mark: [bpm] beats per minute, where one beat is a [beatUnit]
 /// note (with [dots] augmentation dots). Lives in its own file so both `Score`
@@ -52,4 +53,25 @@ class Tempo {
   @override
   String toString() =>
       'Tempo($bpm, ${beatUnit.name}${'.' * dots}${printed ? '' : ', unprinted'})';
+}
+
+/// A tempo change at an onset measured in whole notes from a measure's start.
+class InlineTempoChange {
+  /// The offset within the enclosing measure.
+  final Fraction onset;
+
+  /// Tempo in effect from [onset].
+  final Tempo tempo;
+
+  /// Creates a tempo change at [onset] within a measure.
+  const InlineTempoChange(this.onset, this.tempo);
+
+  @override
+  bool operator ==(Object other) =>
+      other is InlineTempoChange &&
+      other.onset == onset &&
+      other.tempo == tempo;
+
+  @override
+  int get hashCode => Object.hash(onset, tempo);
 }

@@ -145,32 +145,28 @@ class SyncPoints {
   }
 }
 
-/// Builds a [TempoMap] from a [score]'s initial tempo (`Score.tempo`, at time 0)
-/// plus every `Measure.tempoChange`, placed at that measure's musical onset
-/// (whole notes from the start). Measures advance by their `actualDuration`, or
-/// the prevailing meter's capacity (× a multi-measure-rest count). Falls back to
-/// 120 quarter-BPM when no initial tempo is set, so the result always has a
-/// span at time 0.
+/// Builds a [TempoMap] in written measure order, including barline and
+/// within-measure tempo changes. Measures advance by their intended duration
+/// or the prevailing meter. Playback that unfolds repeats uses
+/// `playbackSchedule`.
 TempoMap tempoMapOf(Score score) {
-  final spans = <TempoSpan>[
-    TempoSpan(Fraction(0, 1), score.tempo?.quarterBpm ?? 120.0),
-  ];
-  var onset = Fraction(0, 1);
+  final changes = {Fraction.zero: score.tempo?.quarterBpm ?? 120.0};
+  var onset = Fraction.zero;
   var meter = score.timeSignature;
   for (final m in score.measures) {
     meter = m.timeChange ?? meter;
-    final change = m.tempoChange;
-    if (change != null) {
-      if (onset == Fraction(0, 1)) {
-        spans[0] =
-            TempoSpan(Fraction(0, 1), change.quarterBpm); // overrides init
-      } else {
-        spans.add(TempoSpan(onset, change.quarterBpm));
+    final bar = m.actualDuration ?? meter?.toFraction() ?? Fraction(1, 1);
+    final length = bar * Fraction(m.multiRest ?? 1, 1);
+    if (m.tempoChange case final tempo?) changes[onset] = tempo.quarterBpm;
+    for (final change in m.inlineTempos) {
+      if (change.onset >= Fraction.zero && change.onset <= length) {
+        changes[onset + change.onset] = change.tempo.quarterBpm;
       }
     }
-    final bar = m.actualDuration ?? meter?.toFraction() ?? Fraction(1, 1);
-    onset =
-        onset + (m.multiRest != null ? bar * Fraction(m.multiRest!, 1) : bar);
+    onset = onset + length;
   }
-  return TempoMap(spans);
+  return TempoMap([
+    for (final MapEntry(key: at, value: tempo) in changes.entries)
+      TempoSpan(at, tempo),
+  ]);
 }

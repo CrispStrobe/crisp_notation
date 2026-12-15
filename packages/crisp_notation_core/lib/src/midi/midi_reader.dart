@@ -139,7 +139,7 @@ List<String> midiTrackNames(Uint8List bytes) {
 }
 
 /// Imports a format-0 or format-1 MIDI file as aligned staves, one per musical
-/// track. All parts use the conductor's meter changes and barline tempos.
+/// track. All parts use the conductor's meter and tempo changes.
 /// A meter change within a bar closes it at the nearest sixteenth note.
 /// A track with more than four independent overlaps uses a single-voice
 /// approximation.
@@ -305,9 +305,14 @@ typedef _MidiBar = ({
   int end,
   TimeSignature? timeChange,
   Tempo? tempoChange,
+  List<InlineTempoChange> inlineTempos,
   Fraction? actualDuration,
 });
-typedef _MidiGrid = ({TimeSignature initial, List<_MidiBar> bars});
+typedef _MidiGrid = ({
+  TimeSignature initial,
+  Tempo? tempo,
+  List<_MidiBar> bars
+});
 
 _MidiGrid _measureGrid(
   int end,
@@ -333,6 +338,21 @@ _MidiGrid _measureGrid(
     }
   }
 
+  // Meter changes are quantized together with the notes. When a tempo appears
+  // on the same tick, carry it to the resulting barline. Other tempo offsets
+  // retain MIDI's original tick resolution.
+  final moved = {
+    if (atUnit[0] case final opening?) opening.tick: Fraction.zero,
+    for (final change in changes) change.value.tick: Fraction(change.key, 16),
+  };
+  final temposAt = {
+    for (final MapEntry(key: tick, value: tempo) in tempos.entries)
+      moved[tick] ?? Fraction(tick, 4 * tpq): tempo,
+  };
+  final orderedTempos = temposAt.entries.toList()
+    ..sort((a, b) => a.key.compareTo(b.key));
+  final finish = Fraction(end, 16);
+  var tempoIndex = 0;
   final bars = <_MidiBar>[];
   var cursor = 0;
   var index = 0;
@@ -342,33 +362,40 @@ _MidiGrid _measureGrid(
       throw const FormatException('MIDI parts extend beyond supported range');
     }
     TimeSignature? timeChange;
-    int? changeTick;
     if (index < changes.length && changes[index].key == cursor) {
-      final change = changes[index++].value;
-      meter = timeChange = change.meter;
-      changeTick = change.tick;
+      meter = timeChange = changes[index++].value.meter;
     }
 
     final regularEnd = cursor + _measureUnits(meter);
     final stop = index < changes.length && changes[index].key < regularEnd
         ? changes[index].key
         : regularEnd;
-    // A tempo sharing the original meter event belongs to this bar even
-    // when the meter event was rounded to the sixteenth-note grid.
-    final scaledTick = cursor * tpq;
-    final tempoChange = changeTick == null ? null : tempos[changeTick];
-    final atBarline = scaledTick % 4 == 0 ? tempos[scaledTick ~/ 4] : null;
+    final startTime = Fraction(cursor, 16);
+    final stopTime = Fraction(stop, 16);
+    Tempo? tempoChange;
+    final inlineTempos = <InlineTempoChange>[];
+    while (tempoIndex < orderedTempos.length) {
+      final MapEntry(key: at, value: tempo) = orderedTempos[tempoIndex];
+      if (at >= stopTime || at >= finish) break;
+      if (at == startTime) {
+        if (cursor != 0) tempoChange = tempo;
+      } else {
+        inlineTempos.add(InlineTempoChange(at - startTime, tempo));
+      }
+      tempoIndex++;
+    }
     bars.add((
       start: cursor,
       end: stop,
       timeChange: timeChange,
-      tempoChange: cursor == 0 ? null : tempoChange ?? atBarline,
+      tempoChange: tempoChange,
+      inlineTempos: inlineTempos,
       actualDuration: stop < regularEnd ? Fraction(stop - cursor, 16) : null,
     ));
     cursor = stop;
   } while (cursor < end);
 
-  return (initial: initial, bars: bars);
+  return (initial: initial, tempo: temposAt[Fraction.zero], bars: bars);
 }
 
 Score _buildScore(
@@ -406,13 +433,14 @@ Score _buildScore(
         voice4: packed.length > 3 ? packed[3][index] ?? const [] : const [],
         timeChange: bar.timeChange,
         tempoChange: bar.tempoChange,
+        inlineTempos: bar.inlineTempos,
         actualDuration: bar.actualDuration,
       ),
   ];
   return Score(
     clef: metadata.isPercussion ? Clef.percussion : Clef.treble,
     timeSignature: grid.initial,
-    tempo: tempos[0],
+    tempo: grid.tempo,
     measures: measures,
     metadata: metadata,
   );

@@ -77,6 +77,7 @@ extension PartialStaves on MultiPartScore {
           keyChange: m.keyChange,
           timeChange: m.timeChange,
           tempoChange: m.tempoChange,
+          inlineTempos: m.inlineTempos,
           startRepeat: m.startRepeat,
           endRepeat: m.endRepeat,
           volta: m.volta,

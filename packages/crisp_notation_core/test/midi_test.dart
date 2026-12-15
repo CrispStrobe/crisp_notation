@@ -524,6 +524,43 @@ void main() {
     }
   });
 
+  test('MIDI and MusicXML keep a tempo between quantized note positions', () {
+    final track = <int>[
+      0, 0xFF, 0x51, 3, 0x07, 0xA1, 0x20, // 120 bpm
+      0, 0x90, 60, 80,
+      60, 0xFF, 0x51, 3, 0x0F, 0x42, 0x40, // 60 bpm at tick 60
+      0x83, 0x24, 0x80, 60, 64, // C ends at tick 480
+      0, 0x90, 62, 80,
+      0x83, 0x60, 0x80, 62, 64, // D ends at tick 960
+      0, 0xFF, 0x2F, 0,
+    ];
+    final bytes = Uint8List.fromList([
+      ...'MThd'.codeUnits,
+      0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0, // 480 ticks per quarter
+      ...'MTrk'.codeUnits,
+      0, 0, 0, track.length,
+      ...track,
+    ]);
+    final source = scoreFromMidi(bytes);
+    final xml = scoreFromMusicXml(scoreToMusicXml(source));
+    for (final score in [
+      source,
+      xml,
+      scoreFromMidi(scoreToMidi(xml)),
+      multiPartScoreFromMidi(bytes).parts.single,
+    ]) {
+      expect(score.tempo?.quarterBpm, 120);
+      final change = score.measures.single.inlineTempos.single;
+      expect(change.onset, Fraction(1, 32));
+      expect(change.tempo.quarterBpm, 60);
+      expect(change.tempo.printed, isFalse);
+      final schedule = playbackSchedule(score);
+      final notes = schedule.timeline.where((event) => !event.isRest);
+      expect(notes.map((note) => schedule.tempoMap.secondsAt(note.start)),
+          [0, 0.9375]);
+    }
+  });
+
   test('ensemble MIDI restores the opening meter on each repeated pass', () {
     final theme = Score.simple(
         notes: '!repeat r:w | d4:h. !endrepeat',

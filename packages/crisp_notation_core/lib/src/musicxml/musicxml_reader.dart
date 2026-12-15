@@ -81,13 +81,20 @@ Score _withGlobalDirections(
   }
 
   final measures = [...part.measures];
-  for (var b = 1; b < top.measures.length; b++) {
-    final change = top.measures[b].tempoChange;
+  for (final (b, topBar) in top.measures.indexed) {
+    if (topBar.tempoChange == null && topBar.inlineTempos.isEmpty) continue;
     final i = measureAtBar(b);
-    if (change == null || i == null || barOf[i] != b) continue;
-    if (measures[i].tempoChange == null) {
-      measures[i] = measures[i].copyWith(tempoChange: change);
-    }
+    if (i == null || barOf[i] != b) continue;
+    final partBar = measures[i];
+    final tempos = {
+      for (final change in topBar.inlineTempos) change.onset: change,
+      for (final change in partBar.inlineTempos) change.onset: change,
+    };
+    measures[i] = partBar.copyWith(
+      tempoChange: partBar.tempoChange ?? topBar.tempoChange,
+      inlineTempos: tempos.values.toList()
+        ..sort((a, b) => a.onset.compareTo(b.onset)),
+    );
   }
 
   final annotations = [...part.annotations];
@@ -119,6 +126,7 @@ Score _withGlobalDirections(
         keyChange: m.keyChange,
         timeChange: m.timeChange,
         tempoChange: m.tempoChange,
+        inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
         volta: m.volta,
@@ -987,6 +995,7 @@ class _PartReader {
         m.keyChange == null &&
         m.clefChange == null &&
         m.tempoChange == null &&
+        m.inlineTempos.isEmpty &&
         !m.startRepeat &&
         m.volta == null &&
         m.navigation == null &&
@@ -1041,6 +1050,7 @@ class _PartReader {
         keyChange: m.keyChange,
         timeChange: m.timeChange,
         tempoChange: m.tempoChange,
+        inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: last.endRepeat,
         volta: m.volta,
@@ -1104,6 +1114,7 @@ class _PartReader {
         keyChange: m.keyChange,
         timeChange: m.timeChange,
         tempoChange: m.tempoChange,
+        inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
         volta: m.volta,
@@ -1129,6 +1140,7 @@ class _PartReader {
         keyChange: m.keyChange,
         timeChange: m.timeChange,
         tempoChange: m.tempoChange,
+        inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
         volta: m.volta,
@@ -1366,6 +1378,7 @@ class _PartReader {
     // no <tuplet> span claims are timed by a hidden span at the bar's end.
     final modified = <(int, int, (int, int))>[];
     Tempo? tempoChange;
+    final inlineTempos = <Fraction, Tempo>{};
     var startRepeat = false;
     var endRepeat = false;
     var barline = BarlineStyle.normal;
@@ -1431,6 +1444,38 @@ class _PartReader {
     // 60% of the real MusicXML corpus a voice's notes after one were read too
     // early (a bass note on beat 3 landed on beat 1).
     var cursor = Fraction.zero;
+
+    Fraction tempoOnset(XmlNode? offset) {
+      var position = cursor;
+      if (offset != null && _divisions > 0) {
+        final value = offset.text.trim();
+        final point = value.indexOf('.');
+        final numerator = int.tryParse(value.replaceFirst('.', ''));
+        final denominator = point < 0
+            ? 1
+            : int.tryParse('1${'0' * (value.length - point - 1)}');
+        if (numerator != null && denominator != null) {
+          position = position +
+              Fraction(numerator, denominator) * Fraction(1, _divisions);
+        }
+      }
+      return position < Fraction.zero
+          ? Fraction.zero
+          : position * Fraction(1, 4);
+    }
+
+    void recordTempo(Tempo tempo, Fraction onset) {
+      if (onset == Fraction.zero) {
+        if (_measures.isEmpty) {
+          _tempo ??= tempo;
+        } else {
+          tempoChange ??= tempo;
+        }
+      } else {
+        inlineTempos.putIfAbsent(onset, () => tempo);
+      }
+    }
+
     var barEnd = Fraction.zero;
     var chordStart = Fraction.zero;
     // Whether the current chord's first note was read onto this staff. A
@@ -1590,13 +1635,7 @@ class _PartReader {
           // A bare `<sound tempo>` in the bar (as this writer emits for an
           // unprinted tempo): playback tempo, no printed mark.
           final t = _soundTempo(node);
-          if (t != null) {
-            if (_measures.isEmpty) {
-              _tempo ??= t;
-            } else {
-              tempoChange ??= t;
-            }
-          }
+          if (t != null) recordTempo(t, tempoOnset(node.child('offset')));
         case 'attributes':
           final divisions = int.tryParse(node.childText('divisions') ?? '');
           if (divisions != null) _divisions = divisions;
@@ -1775,32 +1814,24 @@ class _PartReader {
           // this did, silently imported those scores with no tempo at all.
           final t =
               metronome != null ? _tempoOf(metronome) : _soundTempoOf(node);
+          final words =
+              _directionWords(node, aroundMetronome: metronome != null);
           if (t != null) {
-            // A tempo in the FIRST measure is the score's initial tempo; one in
-            // any later measure is that measure's tempo change. Keying off
-            // "first one ever seen" mislabeled a change in a score with no
-            // initial tempo as the initial — relocating it to bar 1 and dropping
-            // the change. (`_measures` holds the measures read so far, so it is
-            // empty only while reading measure 0.)
-            if (_measures.isEmpty) {
-              _tempo ??= t;
-            } else {
-              tempoChange ??= t;
+            final sound = node.child('sound');
+            final offset = node.child('offset');
+            final affectsTempo = offset?.attributes['sound'] == 'yes' ||
+                (sound?.attributes['tempo'] == null &&
+                    offset?.attributes['sound'] != 'no');
+            final onset = tempoOnset(
+                sound?.child('offset') ?? (affectsTempo ? offset : null));
+            recordTempo(t, onset);
+            if (words.isNotEmpty && dynamicsNode == null) {
+              tempoWords.add((_measures.length, onset, words));
             }
           }
           navigation ??= _navigationOf(node);
           // Plain <words> that are not a navigation label are a text
           // annotation — ALL of the direction's runs, not just the first.
-          final words =
-              _directionWords(node, aroundMetronome: metronome != null);
-          if (words.isNotEmpty && t != null && dynamicsNode == null) {
-            tempoWords.add((
-              _measures.length,
-              voiceOnsets.fold<Fraction>(
-                  Fraction.zero, (best, v) => v > best ? v : best),
-              words,
-            ));
-          }
           if (words.isNotEmpty &&
               _navigationOf(node) == null &&
               dynamicsNode == null) {
@@ -2361,6 +2392,12 @@ class _PartReader {
         keyChange: keyChange,
         timeChange: timeChange,
         tempoChange: tempoChange,
+        inlineTempos: [
+          for (final entry
+              in inlineTempos.entries.toList()
+                ..sort((a, b) => a.key.compareTo(b.key)))
+            InlineTempoChange(entry.key, entry.value),
+        ],
         startRepeat: startRepeat,
         endRepeat: endRepeat,
         volta: volta,

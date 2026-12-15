@@ -70,9 +70,10 @@ Use `lilyPondScoreCount` and the matching reader's `piece:` option to
 select one piece from a file of several scores. In a tunebook,
 `scoreFromAbc(abc, tune: index)` selects a tune by zero-based index.
 Use `scoreFromMidi` to merge tracks into one imported staff, or pass
-`trackIndex` to select one musical track. The MIDI reader quantizes rhythm to
-sixteenth notes and imports meter changes and tempos at barlines. A meter
-change between barlines closes the preceding bar at the quantized position.
+`trackIndex` to select one musical track. The MIDI reader quantizes note
+rhythm to sixteenth notes and preserves tempo changes at their original
+tick positions. A meter change between barlines closes the preceding bar
+at the quantized position. A tempo change at that tick moves with the meter.
 Within each track, it assigns overlapping notes to up to four notation
 voices. A track needing more voices uses a single-voice approximation.
 Export sustains a tied pitch through its following notes.
@@ -166,10 +167,13 @@ order, or pass `expandRepeats: false` for written order. Use
 audio playback.
 
 Use `playbackSchedule(score)` for a timeline and tempo map derived from the
-same repeat and navigation order. Its map accounts for the initial tempo and
-measure tempo changes, and places them at the same measure onsets used for
-the timeline. Set `expandRepeats: false` for written order. When displaying
-an ensemble, use `ensemblePlaybackSchedule(document.parts)` for per-staff
+same repeat and navigation order. Set `Score.tempo` for the opening tempo
+and `Measure.tempoChange` for a change at a barline. For a change on beat
+three in 4/4, set the measure's `inlineTempos` to
+`[InlineTempoChange(Fraction(1, 2), const Tempo(80))]`. MIDI and MusicXML
+carry these changes through conversion. The schedule applies them on each
+visit to the measure. Set `expandRepeats: false` for written order. When
+displaying an ensemble, use `ensemblePlaybackSchedule(document.parts)` for per-staff
 timelines on the first staff's clock. Use
 `TempoMap.constant(bpm)` or `secondsFor(time, quarterBpm: bpm)` for fixed
 tempo. For a live or recorded performance with measured anchors, use

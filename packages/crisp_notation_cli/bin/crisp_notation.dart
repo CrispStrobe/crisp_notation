@@ -111,7 +111,7 @@ render options:
 timeline options:
   --bpm <n>                            Quarter-note tempo for seconds (default 120)
   --no-expand                          Keep document order (no repeats/jumps)
-  --score-tempo                        Use score tempo and measure changes
+  --score-tempo                        Apply tempo changes throughout the score
 ''';
 
 Future<void> main(List<String> argv) async {

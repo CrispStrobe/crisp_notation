@@ -15,6 +15,7 @@ import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 
 /// Serializes [score] as a single-part `score-partwise` document.
@@ -344,14 +345,8 @@ String _typeName(DurationBase base) => _typeNames[base]!;
 String _bpmStr(double bpm) =>
     bpm == bpm.roundToDouble() ? bpm.round().toString() : bpm.toString();
 
-/// The value of a (possibly dotted) beat unit in quarter notes.
-double _beatQuarters(DurationBase base, int dots) {
-  final f = NoteDuration(base, dots: dots).toFraction();
-  return f.numerator * 4 / f.denominator;
-}
-
 /// Divisions per quarter: the least common multiple of every duration's
-/// quarter-denominator, so all `<duration>` values are integers.
+/// and tempo offset's quarter-denominator.
 int _divisionsFor(Score score) {
   var lcm = 1;
   void include(Fraction quarters) {
@@ -367,6 +362,9 @@ int _divisionsFor(Score score) {
   var meter = score.timeSignature;
   for (final measure in score.measures) {
     meter = measure.timeChange ?? meter;
+    for (final change in measure.inlineTempos) {
+      include(_quarters(change.onset));
+    }
     if (measure.multiRest != null && meter != null) {
       // The covered bars are written as whole-bar rests of the meter's length.
       include(_quarters(Fraction(meter.beats, meter.beatUnit)));
@@ -946,21 +944,10 @@ class _PartWriter {
     // `Measure.tempoChange` opens the measure it takes effect on.
     // Bar 1's own tempo change stands in when the score states no opening
     // tempo (the MEI reader puts it there); it was silently dropped.
-    final tempo =
-        index == 0 ? score.tempo ?? measure.tempoChange : measure.tempoChange;
-    if (tempo != null && !tempo.printed) {
-      // A playback-only tempo: no metronome mark to print.
-      out.writeln('      <sound tempo="'
-          '${_bpmStr(tempo.bpm * _beatQuarters(tempo.beatUnit, tempo.dots))}"/>');
-    } else if (tempo != null) {
-      final unit = _typeName(tempo.beatUnit);
-      final dotTags = '<beat-unit-dot/>' * tempo.dots;
-      final sound =
-          _bpmStr(tempo.bpm * _beatQuarters(tempo.beatUnit, tempo.dots));
-      out.writeln('      <direction placement="above"><direction-type>'
-          '<metronome><beat-unit>$unit</beat-unit>$dotTags'
-          '<per-minute>${_bpmStr(tempo.bpm)}</per-minute></metronome>'
-          '</direction-type><sound tempo="$sound"/></direction>');
+    final tempo = measure.tempoChange ?? (index == 0 ? score.tempo : null);
+    if (tempo != null) _writeTempo(tempo, Fraction.zero);
+    for (final change in measure.inlineTempos) {
+      _writeTempo(change.tempo, change.onset);
     }
 
     if (measure.startRepeat) {
@@ -1137,6 +1124,26 @@ class _PartWriter {
     return '      <note><rest measure="yes"/>'
         '<duration>${d.numerator ~/ d.denominator}</duration>'
         '<voice>1</voice></note>';
+  }
+
+  void _writeTempo(Tempo tempo, Fraction onset) {
+    final sound = _bpmStr(tempo.quarterBpm);
+    final divisionsOffset = onset * Fraction(4 * divisions, 1);
+    final offset = onset == Fraction.zero
+        ? ''
+        : '<offset sound="yes">${divisionsOffset.numerator}</offset>';
+    if (!tempo.printed) {
+      out.writeln(offset.isEmpty
+          ? '      <sound tempo="$sound"/>'
+          : '      <sound tempo="$sound">$offset</sound>');
+      return;
+    }
+    final unit = _typeName(tempo.beatUnit);
+    final dots = '<beat-unit-dot/>' * tempo.dots;
+    out.writeln('      <direction placement="above"><direction-type>'
+        '<metronome><beat-unit>$unit</beat-unit>$dots'
+        '<per-minute>${_bpmStr(tempo.bpm)}</per-minute></metronome>'
+        '</direction-type>$offset<sound tempo="$sound"/></direction>');
   }
 
   void _writeVoice(

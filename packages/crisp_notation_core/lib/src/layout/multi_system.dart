@@ -974,6 +974,7 @@ Score _slice(
         keyChange: null,
         timeChange: null,
         tempoChange: measure.tempoChange,
+        inlineTempos: measure.inlineTempos,
         startRepeat: measure.startRepeat,
         endRepeat: measure.endRepeat,
         volta: measure.volta,
