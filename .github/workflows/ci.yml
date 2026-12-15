@@ -11,6 +11,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -22,8 +23,13 @@ permissions:
 env:
   FLUTTER_VERSION: 3.50.3
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   format-analyze:
+    if: github.event.pull_request.draft != true
     name: format + analyze
     runs-on: ubuntu-latest
     steps:
@@ -39,6 +45,7 @@ jobs:
         run: flutter analyze
 
   core-tests:
+    if: github.event.pull_request.draft != true
     name: crisp_notation_core tests
     runs-on: ubuntu-latest
     steps:
@@ -53,6 +60,7 @@ jobs:
         run: dart test
 
   layout-benchmark:
+    if: github.event.pull_request.draft != true
     name: layout benchmark (regression gate)
     runs-on: ubuntu-latest
     steps:
@@ -72,6 +80,7 @@ jobs:
           /tmp/lb
 
   cli-tests:
+    if: github.event.pull_request.draft != true
     name: crisp_notation_cli tests
     # macOS: the CLI's PNG-render tests need the Flutter SDK (they shell out to
     # the crisp_notation package's render_png.dart); the rest are pure Dart.
@@ -88,6 +97,7 @@ jobs:
         run: dart test
 
   flutter-tests:
+    if: github.event.pull_request.draft != true
     name: crisp_notation widget + golden tests
     # macOS: the golden baselines are macOS-generated (see the note above).
     runs-on: macos-latest
@@ -110,6 +120,7 @@ jobs:
           if-no-files-found: ignore
 
   publish-dry-run:
+    if: github.event.pull_request.draft != true
     name: pub.dev publish dry-run
     runs-on: ubuntu-latest
     steps:
@@ -127,6 +138,7 @@ jobs:
         run: dart pub publish --dry-run
 
   wasm-smoke:
+    if: github.event.pull_request.draft != true
     name: wasm (dart2wasm) + node smoke
     runs-on: ubuntu-latest
     steps:
@@ -144,6 +156,7 @@ jobs:
         run: node run_node.mjs
 
   ios-build-check:
+    if: github.event.pull_request.draft != true
     name: iOS build-check (no codesign)
     runs-on: macos-latest
     steps:
