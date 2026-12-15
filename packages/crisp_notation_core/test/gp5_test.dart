@@ -25,7 +25,7 @@ void main() {
       expect(scores, hasLength(2));
       for (final score in scores) {
         expect(score.tempo, Tempo(132, printed: minor == 0));
-        expect(score.measures.first.tuplets,
+        expect(score.measures.first.tupletsForVoice(0),
             [const TupletSpan(0, 2, actual: 3, normal: 2)]);
         expect(score.measures.first.inlineTempos, [
           InlineTempoChange(Fraction(1, 6), Tempo(86, printed: minor == 0)),
@@ -42,6 +42,50 @@ void main() {
           scores.first.measures.first.inlineTempos);
     });
   }
+
+  test('GP5 keeps second-voice notes and techniques in their own lane', () {
+    final score = gp5ToScore(_gp5WithTempoChanges(10), trackIndex: 1);
+    final first = score.measures.first;
+    final second = score.measures.last;
+    final voice = first.voice2.whereType<NoteElement>().toList();
+    expect(
+        voice.map((note) => note.pitches.single.midiNumber), [69, 71, 72, 72]);
+    expect(first.tupletsForVoice(1),
+        [const TupletSpan(0, 2, actual: 3, normal: 2, voice: 1)]);
+
+    final start = voice.last.id!;
+    final end = second.voice2.single.id!;
+    expect(score.slurs.single, Slur(start, end));
+    expect(score.glissandos.single, Glissando(start, end));
+    expect(score.palmMutes.single, PalmMute(start, end));
+    expect(second.elements.single.id, isNot(end));
+    expect(score.tabVoicings.where((voicing) => voicing.noteId == end), [
+      TabVoicing(end, const [0])
+    ]);
+
+    for (final converted in [
+      scoreFromGpif(scoreToGpif(score)),
+      scoreFromMusicXml(scoreToMusicXml(score)),
+    ]) {
+      expect(
+          converted.measures.first.voice2.whereType<NoteElement>().length, 4);
+      expect(converted.measures.last.voice2.single, isA<NoteElement>());
+    }
+
+    final playback = playbackTimeline(score);
+    final secondary = playback.where((event) => event.elementId == voice[1].id);
+    expect(secondary.single.voice, 1);
+    expect(secondary.single.start, Fraction(1, 6));
+    expect(secondary.single.duration, Fraction(1, 6));
+    final midi = scoreFromMidi(scoreToMidi(score));
+    final pitches = [
+      for (final measure in midi.measures)
+        for (final lane in measure.voices)
+          for (final note in lane.whereType<NoteElement>())
+            ...note.pitches.map((pitch) => pitch.midiNumber),
+    ];
+    expect(pitches, containsAll([66, 69, 71, 72, 74]));
+  });
 }
 
 BytesBuilder _gp5Header({
@@ -103,7 +147,15 @@ Uint8List _gp5WithTempoChanges(int minor) {
   }
   b.add(List.filled(minor == 10 ? 1 : 2, 0)); // track list padding
 
-  void beat({required int code, int? status, bool triplet = false, int? bpm}) {
+  void beat({
+    required int code,
+    int? status,
+    bool triplet = false,
+    int? bpm,
+    int? fret,
+    bool hammerAndSlide = false,
+    bool palmMute = false,
+  }) {
     b.addByte((status == null ? 0 : 0x40) |
         (triplet ? 0x20 : 0) |
         (bpm == null ? 0 : 0x10));
@@ -124,7 +176,21 @@ Uint8List _gp5WithTempoChanges(int minor) {
         _emptyString(b);
       }
     }
-    b.add([0, 0, 0]); // no notes and no display flags
+    if (fret == null) {
+      b.addByte(0); // no strings played
+    } else {
+      final effects = hammerAndSlide || palmMute;
+      b.addByte(0x40); // first string
+      b.add([0x20 | (effects ? 0x08 : 0), 1, fret, 0]);
+      if (effects) {
+        b.add([
+          hammerAndSlide ? 0x02 : 0,
+          (palmMute ? 0x02 : 0) | (hammerAndSlide ? 0x08 : 0),
+          if (hammerAndSlide) 1, // shift slide
+        ]);
+      }
+    }
+    b.add([0, 0]); // beat display flags
   }
 
   for (var bar = 0; bar < 2; bar++) {
@@ -137,14 +203,23 @@ Uint8List _gp5WithTempoChanges(int minor) {
         beat(code: -1, status: 2);
       } else {
         b.add(_le32(1));
-        beat(code: -2, status: 2, bpm: track == 1 ? 108 : null);
+        if (track == 1) {
+          beat(code: -2, fret: 2, bpm: 108);
+        } else {
+          beat(code: -2, status: 2);
+        }
       }
 
       if (bar == 0 && track == 1) {
-        b.add(_le32(3)); // second voice, on the other track
+        b.add(_le32(5)); // second voice, on the other track
         beat(code: -2, status: 0); // empty beat must not advance the clock
-        beat(code: 0, status: 2, triplet: true);
-        beat(code: 0, status: 2, triplet: true, bpm: 86);
+        beat(code: 0, fret: 5, triplet: true);
+        beat(code: 0, fret: 7, triplet: true, bpm: 86);
+        beat(code: 0, fret: 8, triplet: true);
+        beat(code: -1, fret: 8, hammerAndSlide: true, palmMute: true);
+      } else if (bar == 1 && track == 1) {
+        b.add(_le32(1));
+        beat(code: -2, fret: 10, palmMute: true);
       } else {
         b.add(_le32(0)); // empty second voice
       }

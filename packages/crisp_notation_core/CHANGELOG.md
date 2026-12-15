@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep both GP5 voices, including each voice’s tuplets, string placements, and playing techniques.
 - Import the opening tempo and beat-level tempo changes from Guitar Pro 3, 4, and 5, with GP 5.1 mark visibility.
 - Preserve Guitar Pro GPIF tempo automation points and mark visibility across tracks.
 - Preserve Humdrum tempo changes across staves, including changes during a sustained note.

@@ -12,10 +12,9 @@
 ///
 /// The reader decodes the version header, the (skipped-but-aligned) score-info,
 /// notice, lyric, RSE and page-setup blocks, shared tempo events from mix-table
-/// changes, per-track tunings, the
-/// master-bar table (time signatures and repeats) and, per beat, notes as
-/// **string + fret → pitch** through each track's tuning — with durations,
-/// rests, chords and the common playing techniques (bend, slide → glissando,
+/// changes, per-track tunings and master bars. It reads notes as
+/// **string + fret → pitch** through each track's tuning, with durations,
+/// rests, chords, both GP5 voices, and common techniques (bend, slide → glissando,
 /// hammer-on/pull-off → slur, vibrato, palm-mute, let-ring, dead note and the
 /// natural / artificial / pinch harmonics). Blocks the model does not represent
 /// are parsed only as far as needed to stay byte-aligned, then discarded.
@@ -210,6 +209,14 @@ class _BeatFx {
   const _BeatFx(this.vibrato, this.harmonic);
 }
 
+/// Pending note-to-note techniques and open brackets in one voice.
+class _VoiceEffects {
+  String? hammer;
+  String? slide;
+  (String, String)? palmMute;
+  (String, String)? letRing;
+}
+
 /// A single-pass decoder for one legacy Guitar Pro file.
 class _GpReader {
   final _Cursor c;
@@ -240,14 +247,7 @@ class _GpReader {
   final List<LetRing> _letRings = [];
   final List<TabNoteMark> _tabNoteMarks = [];
 
-  // A hammer-on/pull-off (slur) or slide (glissando) connects the beat that
-  // carries it to the next note element in reading order.
-  String? _pendingHammer;
-  String? _pendingSlide;
-
-  // Running palm-mute / let-ring bracket spans over consecutive notes.
-  String? _pmStart, _pmPrev;
-  String? _lrStart, _lrPrev;
+  final _voiceEffects = [_VoiceEffects(), _VoiceEffects()];
 
   int _nextId = 0;
 
@@ -464,26 +464,33 @@ class _GpReader {
   void _readBody() {
     final voices = v5 ? 2 : 1;
     for (var m = 0; m < measureCount; m++) {
-      final elements = <MusicElement>[];
-      final ratios = <(int, int)?>[];
+      final elements = [<MusicElement>[], <MusicElement>[]];
+      final ratios = [<(int, int)?>[], <(int, int)?>[]];
       final tempos = <Fraction, Tempo>{};
       for (var t = 0; t < trackCount; t++) {
         for (var v = 0; v < voices; v++) {
-          final target = t == trackIndex && v == 0 ? elements : null;
+          final target = t == trackIndex ? elements[v] : null;
           final beats = c.i32();
           var onset = Fraction.zero;
           for (var b = 0; b < beats; b++) {
-            final (duration, ratio, tempo) = _readBeat(target);
+            final (duration, ratio, tempo) =
+                _readBeat(target, _voiceEffects[v]);
             if (tempo != null) tempos.putIfAbsent(onset, () => tempo);
-            if (duration != Fraction.zero && target != null) ratios.add(ratio);
+            if (duration != Fraction.zero && target != null) {
+              ratios[v].add(ratio);
+            }
             onset += duration;
           }
         }
         if (v5 && !c.atEnd) c.u8(); // per-measure/track separator
       }
       final measure = Measure(
-        elements,
-        tuplets: groupGpTuplets(ratios, 0),
+        elements[0],
+        voice2: elements[1],
+        tuplets: [
+          ...groupGpTuplets(ratios[0], 0),
+          ...groupGpTuplets(ratios[1], 1),
+        ],
         timeChange: m < _measureTime.length ? _measureTime[m] : null,
       );
       _measures.add(
@@ -491,8 +498,9 @@ class _GpReader {
     }
   }
 
-  /// Reads timing on all tracks, adding notation for the selected voice.
-  (Fraction, (int, int)?, Tempo?) _readBeat(List<MusicElement>? target) {
+  /// Reads timing on all tracks, adding notation to the selected track.
+  (Fraction, (int, int)?, Tempo?) _readBeat(
+      List<MusicElement>? target, _VoiceEffects effects) {
     final flags = c.u8();
     final status = flags & 0x40 != 0 ? c.u8() : 1;
     final durCode = c.s8();
@@ -536,16 +544,16 @@ class _GpReader {
       if (status == 2 || notes.isEmpty) {
         final id = _newId();
         target.add(RestElement(duration, id: id));
-        _advanceSpans(id, false, false);
+        _advanceSpans(effects, id, palmMute: false, letRing: false);
       } else {
-        _addBeatNotes(target, duration, notes, beatFx);
+        _addBeatNotes(target, duration, notes, beatFx, effects);
       }
     }
     return (sounding, ratio, tempo);
   }
 
   void _addBeatNotes(List<MusicElement> target, NoteDuration duration,
-      List<_Note> notes, _BeatFx beatFx) {
+      List<_Note> notes, _BeatFx beatFx, _VoiceEffects effects) {
     // Keep (pitch, string) paired through the by-pitch sort so the string
     // assignment can be recorded as a TabVoicing (preserves the file's fingering).
     final placed = [
@@ -586,13 +594,13 @@ class _GpReader {
     _voicings.add(TabVoicing(id, [for (final p in placed) p.$2]));
 
     // A pending hammer / slide from an earlier beat resolves onto this note.
-    if (_pendingHammer != null) {
-      _slurs.add(Slur(_pendingHammer!, id));
-      _pendingHammer = null;
+    if (effects.hammer case final start?) {
+      _slurs.add(Slur(start, id));
+      effects.hammer = null;
     }
-    if (_pendingSlide != null) {
-      _glissandos.add(Glissando(_pendingSlide!, id));
-      _pendingSlide = null;
+    if (effects.slide case final start?) {
+      _glissandos.add(Glissando(start, id));
+      effects.slide = null;
     }
 
     var elementPalmMute = false, elementLetRing = false;
@@ -611,35 +619,40 @@ class _GpReader {
       if (n.hammer) elementHammer = true;
       if (n.slide) elementSlide = true;
     }
-    if (elementHammer) _pendingHammer = id;
-    if (elementSlide) _pendingSlide = id;
+    if (elementHammer) effects.hammer = id;
+    if (elementSlide) effects.slide = id;
 
-    _advanceSpans(id, elementPalmMute, elementLetRing);
+    _advanceSpans(effects, id,
+        palmMute: elementPalmMute, letRing: elementLetRing);
   }
 
   // ---- Palm-mute / let-ring bracket spans ------------------------------------
 
-  void _advanceSpans(String id, bool palmMute, bool letRing) {
+  void _advanceSpans(_VoiceEffects effects, String id,
+      {required bool palmMute, required bool letRing}) {
     if (palmMute) {
-      _pmStart ??= id;
-      _pmPrev = id;
-    } else if (_pmStart != null) {
-      _palmMutes.add(PalmMute(_pmStart!, _pmPrev!));
-      _pmStart = _pmPrev = null;
+      effects.palmMute = (effects.palmMute?.$1 ?? id, id);
+    } else if (effects.palmMute case (final start, final end)) {
+      _palmMutes.add(PalmMute(start, end));
+      effects.palmMute = null;
     }
     if (letRing) {
-      _lrStart ??= id;
-      _lrPrev = id;
-    } else if (_lrStart != null) {
-      _letRings.add(LetRing(_lrStart!, _lrPrev!));
-      _lrStart = _lrPrev = null;
+      effects.letRing = (effects.letRing?.$1 ?? id, id);
+    } else if (effects.letRing case (final start, final end)) {
+      _letRings.add(LetRing(start, end));
+      effects.letRing = null;
     }
   }
 
   void _flushSpans() {
-    if (_pmStart != null) _palmMutes.add(PalmMute(_pmStart!, _pmPrev!));
-    if (_lrStart != null) _letRings.add(LetRing(_lrStart!, _lrPrev!));
-    _pmStart = _pmPrev = _lrStart = _lrPrev = null;
+    for (final effects in _voiceEffects) {
+      if (effects.palmMute case (final start, final end)) {
+        _palmMutes.add(PalmMute(start, end));
+      }
+      if (effects.letRing case (final start, final end)) {
+        _letRings.add(LetRing(start, end));
+      }
+    }
   }
 
   // ---- Notes -----------------------------------------------------------------

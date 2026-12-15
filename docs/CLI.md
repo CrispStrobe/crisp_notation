@@ -100,6 +100,9 @@ writes those points as discrete tempo changes. Legacy Guitar Pro
 `.gp3`, `.gp4`, and `.gp5` also import the opening tempo and shared changes
 placed on beats, including hidden marks from GP 5.1. Use `--score-tempo`
 for the timeline or convert to MIDI to hear the changes.
+GP5 imports both voices of each track. MusicXML and `.gp` conversion
+preserve the voice assignments, and MIDI export plays both voices.
+The tablature renderer uses the first voice.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 

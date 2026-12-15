@@ -26,6 +26,10 @@ multipart codecs. Use `--single` or Guitar Pro's `--track` to export one
 staff or track. SVG, PDF, and PNG share the same score readers and staff
 selection. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart) · [File readers](../packages/crisp_notation_cli/lib/score_files.dart)
 
+GP5 imports both voices per track for staff notation, MIDI playback, and
+conversion to MusicXML or GPIF. The tablature renderer draws the first voice.
+[GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or
