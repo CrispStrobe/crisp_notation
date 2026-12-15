@@ -85,7 +85,7 @@ without Flutter.
 - [Workflows](docs/WORKFLOWS.md) for Flutter, pure Dart, the CLI, and Wasm.
 - [Architecture](docs/DESIGN.md) and [public API contract](docs/CONTRACT.md)
   for the score model, layout, and interaction guarantees.
-- [Validation](docs/HARDENING.md), [engraving comparisons](docs/COMPARISON.md),
+- [Validation](docs/HARDENING.md), [notation tool comparison](docs/COMPARISON.md),
   and [performance](docs/PERF.md) for how we measure results and which cases
   remain open.
 - [Contributing](CONTRIBUTING.md) and [roadmap](PLAN.md) for repository checks
