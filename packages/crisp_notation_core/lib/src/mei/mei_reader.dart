@@ -1521,15 +1521,13 @@ class _MeiReader {
       final nid = n.attributes['xml:id'];
       if (nid != null) _xmlIdToId[nid] = id;
     }
-    return NoteElement(
-      pitches: [for (final n in notes) _pitchFrom(n)],
+    final pitches = notes.map(_pitchFrom).toList();
+    final element = NoteElement(
+      pitches: pitches,
       duration: _durationFrom(chord),
       showAccidental:
           notes.any((n) => n.attributes.containsKey('accid')) ? true : null,
-      // A tie stated on the chord, or on a note of it: the writer puts it on
-      // the notes when some of them close a tie from a grace note instead.
-      tieToNext: _isTieStart(chord.attributes['tie']) ||
-          notes.any((n) => _isTieStart(n.attributes['tie'])),
+      tieToNext: _isTieStart(chord.attributes['tie']),
       articulations: _articsWithBreath(chord),
       ornament: _ornaments[chord.attributes['xml:id']],
       fingerings: _fingerings[chord.attributes['xml:id']] ?? const [],
@@ -1542,6 +1540,11 @@ class _MeiReader {
       stemsDown: _stemDownOf(chord),
       id: id,
     );
+    if (element.tieToNext) return element;
+    return element.withTiedPitches([
+      for (final (i, note) in notes.indexed)
+        if (_isTieStart(note.attributes['tie'])) pitches[i],
+    ]);
   }
 
   static const _articMap = {

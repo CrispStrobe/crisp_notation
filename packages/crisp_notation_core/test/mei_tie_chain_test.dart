@@ -42,6 +42,48 @@ void main() {
     expect(tieValues(mei), ['i', 'm', 't']);
   });
 
+  test('a chord tone ties across a barline while another reattacks', () {
+    final base = Score.simple(notes: 'c4+e4:h | c4+e4:h | c4+e4:h');
+    final held = Pitch.parse('e4');
+    final source = base.copyWith(measures: [
+      for (final (index, bar) in base.measures.indexed)
+        if (index < 2)
+          bar.copyWith(elements: [
+            (bar.elements.single as NoteElement).withTiedPitches([held]),
+          ])
+        else
+          bar,
+    ]);
+    final other = Score.simple(notes: 'e4:h | e4:h | e4:h');
+
+    for (final (mei, read) in [
+      (scoreToMei(source), scoreFromMei),
+      (
+        multiPartToMei(MultiPartScore([source, other])),
+        (String text) => multiPartScoreFromMei(text).parts.first
+      ),
+    ]) {
+      expect(tieValues(mei), ['i', 'm', 't']);
+      expect(RegExp(r'<note [^>]*pname="e"[^>]*tie=').allMatches(mei),
+          hasLength(3));
+      final chords = read(mei)
+          .measures
+          .map((bar) => bar.elements.single)
+          .cast<NoteElement>()
+          .toList();
+      expect(chords[0].tiedPitches, {held});
+      expect(chords[1].tiedPitches, {held});
+      expect(chords[2].hasOutgoingTie, isFalse);
+    }
+  });
+
+  test('a changed chord ties only the pitches that continue', () {
+    final mei = scoreToMei(Score.simple(notes: 'c4+e4:q~ e4+g4'));
+    expect(tieValues(mei), ['i', 't']);
+    expect(
+        RegExp(r'<note [^>]*pname="e"[^>]*tie=').allMatches(mei), hasLength(2));
+  });
+
   test('an untied note carries no @tie at all', () {
     final mei = scoreToMei(Score(clef: Clef.treble, measures: [
       Measure([n(Step.c, id: 'a'), n(Step.d, id: 'b')]),

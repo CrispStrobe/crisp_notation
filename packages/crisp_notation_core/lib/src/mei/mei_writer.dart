@@ -173,21 +173,36 @@ String multiPartToMei(MultiPartScore multiPart,
   // `_rewriteCrossStaffChords` in the reader for the convention this mirrors.
   // The merged chord is written where the UPPER half lives; the lower half's
   // own position becomes a same-duration `<space>` so timing still lines up.
-  final elementIndex = <String, (NoteElement, int)>{};
-  for (var p = 0; p < parts.length; p++) {
-    for (final m in parts[p].measures) {
-      for (final e in m.voices.expand((v) => v)) {
-        if (e is NoteElement && e.id != null) elementIndex[e.id!] = (e, p + 1);
+  final crossSources = {
+    for (final chord in multiPart.crossStaffChords) ...[
+      chord.upperId,
+      chord.lowerId
+    ],
+  };
+  final elementIndex = <String, (NoteElement, int, Map<Pitch, String>)>{};
+  if (crossSources.isNotEmpty) {
+    for (final (p, part) in parts.indexed) {
+      for (final (m, measure) in part.measures.indexed) {
+        for (var voice = 0; voice < 4; voice++) {
+          for (final (i, element) in measure.voiceAt(voice).indexed) {
+            if (element is NoteElement && crossSources.contains(element.id)) {
+              final (before, after) =
+                  _adjacentNotes(part.measures, m, voice, i);
+              elementIndex[element.id!] =
+                  (element, p + 1, _tieAttributes(element, before, after));
+            }
+          }
+        }
       }
     }
   }
-  final crossMerge = <String, (NoteElement, int, bool)>{};
+  final crossMerge = <String, (NoteElement, int, bool, Map<Pitch, String>)>{};
   final crossSuppress = <String>{};
   for (final c in multiPart.crossStaffChords) {
     final upper = elementIndex[c.upperId];
     final lower = elementIndex[c.lowerId];
     if (upper == null || lower == null) continue;
-    crossMerge[c.upperId] = (lower.$1, lower.$2, c.stemsDown);
+    crossMerge[c.upperId] = (lower.$1, lower.$2, c.stemsDown, lower.$3);
     crossSuppress.add(c.lowerId);
   }
 
@@ -265,7 +280,7 @@ String multiPartToMei(MultiPartScore multiPart,
         // usually out of range there, the group never closes and swallows the
         // rest of the layer. Inner voices used to get no spans at all, which
         // silently un-tripleted every one of their tuplets.
-        _writeLayer(out, 1, measure.elements, _midChanges(measure),
+        _writeLayer(out, 1, parts[p].measures, _midChanges(measure),
             measureIndex: m,
             tuplets: measure.tupletsForVoice(0),
             lyricsById: lyricMaps[p],
@@ -281,7 +296,7 @@ String multiPartToMei(MultiPartScore multiPart,
           (4, measure.voice4),
         ]) {
           if (voice.isNotEmpty) {
-            _writeLayer(out, n, voice, '',
+            _writeLayer(out, n, parts[p].measures, '',
                 measureIndex: m,
                 tuplets: measure.tupletsForVoice(n - 1),
                 lyricsById: lyricMaps[p],
@@ -586,7 +601,7 @@ void _writeMeasure(StringBuffer out, Score score, int index,
         '/>');
   }
 
-  _writeLayer(out, 1, measure.elements, changes.toString(),
+  _writeLayer(out, 1, score.measures, changes.toString(),
       measureIndex: index,
       tuplets: measure.tupletsForVoice(0),
       lyricsById: lyricsById,
@@ -599,7 +614,7 @@ void _writeMeasure(StringBuffer out, Score score, int index,
     (4, measure.voice4),
   ]) {
     if (voice.isNotEmpty) {
-      _writeLayer(out, n, voice, '',
+      _writeLayer(out, n, score.measures, '',
           measureIndex: index,
           tuplets: measure.tupletsForVoice(n - 1),
           lyricsById: lyricsById,
@@ -918,8 +933,44 @@ String _ornamentEvent(Ornament ornament, String id, {String? trillEnd}) =>
         '<trill startid="#$id"/>',
     };
 
-void _writeLayer(
-    StringBuffer out, int n, List<MusicElement> elements, String prefix,
+(MusicElement?, MusicElement?) _adjacentNotes(
+    List<Measure> measures, int bar, int voice, int index) {
+  final lane = measures[bar].voiceAt(voice);
+  final previous = index > 0
+      ? lane[index - 1]
+      : bar > 0
+          ? measures[bar - 1].voiceAt(voice).lastOrNull
+          : null;
+  final next = index + 1 < lane.length
+      ? lane[index + 1]
+      : bar + 1 < measures.length
+          ? measures[bar + 1].voiceAt(voice).firstOrNull
+          : null;
+  return (previous, next);
+}
+
+Map<Pitch, String> _tieAttributes(
+    NoteElement element, MusicElement? before, MusicElement? after) {
+  final gracePitches =
+      element.pitchesTiedFromGrace.map((p) => p.midiNumber).toSet();
+  return {
+    for (final pitch in element.pitches)
+      pitch: switch ((
+        (before is NoteElement && before.tiesPitchToNext(pitch)) ||
+            gracePitches.contains(pitch.midiNumber),
+        element.tiesPitchToNext(pitch) &&
+            after is NoteElement &&
+            after.pitches.contains(pitch),
+      )) {
+        (true, true) => ' tie="m"',
+        (true, false) => ' tie="t"',
+        (false, true) => ' tie="i"',
+        (false, false) => '',
+      },
+  };
+}
+
+void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
     {required int measureIndex,
     Map<String, List<Lyric>> lyricsById = const {},
     List<TupletSpan> tuplets = const [],
@@ -933,9 +984,11 @@ void _writeLayer(
     // `crossSuppress` holds every LOWER half's id — written as a same-
     // duration `<space>` instead, since its notes now live on the merged
     // chord. See `multiPartToMei`.
-    Map<String, (NoteElement, int, bool)> crossMerge = const {},
+    Map<String, (NoteElement, int, bool, Map<Pitch, String>)> crossMerge =
+        const {},
     Set<String> crossSuppress = const {}}) {
   out.write('          <layer n="$n">$prefix');
+  final elements = measures[measureIndex].voiceAt(n - 1);
   // A MID-BAR clef is a `<clef>` INSIDE the layer at its own onset. The
   // measure-level ones ride the layer PREFIX (`_midChanges`), which is why
   // this needs its own pass rather than another entry there.
@@ -991,30 +1044,13 @@ void _writeLayer(
               '${_pitchAttrs(element.graceNotes[gi], null)}$tied/>');
         }
       }
-      // MEI ties are a CHAIN: `i` opens it, `m` continues, `t` closes it. We
-      // only ever wrote `i`, so every tie was left unterminated — verovio
-      // reports "Expected @tie median or terminal" and SKIPS the note outright.
-      // Our own reader is lenient about it, which is exactly why no round trip
-      // could see this; it took a third-party renderer.
-      final tiedFromPrev = i > 0 &&
-          elements[i - 1] is NoteElement &&
-          (elements[i - 1] as NoteElement).tieToNext;
-      String tieOf(bool fromPrev) => switch ((fromPrev, element.tieToNext)) {
-            (true, true) => ' tie="m"',
-            (true, false) => ' tie="t"',
-            (false, true) => ' tie="i"',
-            _ => '',
-          };
-      // The pitches that close a tie from one of the graces. On a chord the
-      // ties then go on its notes, since they differ between them.
-      final fromGrace = {
-        for (final p in element.pitchesTiedFromGrace) p.midiNumber,
-      };
-      final perNote = fromGrace.isNotEmpty && element.pitches.length > 1;
-      final tie = perNote ? '' : tieOf(tiedFromPrev || fromGrace.isNotEmpty);
-      String noteTie(Pitch p) => perNote
-          ? tieOf(tiedFromPrev || fromGrace.contains(p.midiNumber))
+      final (before, after) = _adjacentNotes(measures, measureIndex, n - 1, i);
+      final ties = _tieAttributes(element, before, after);
+      final merge = element.id == null ? null : crossMerge[element.id];
+      final commonTie = merge == null && ties.values.toSet().length == 1
+          ? ties.values.first
           : '';
+      final tiesOnNotes = commonTie.isEmpty;
       final artic = _articAttrs(element.articulations);
       // A single-note tremolo is N slashes through the stem (MEI @stem.mod).
       final trem =
@@ -1034,7 +1070,6 @@ void _writeLayer(
       final headAttr = headShape == null ? '' : ' head.shape="$headShape"';
       // A cross-staff merge's stem direction is the LINK's (the shared
       // stem), not necessarily this element's own `stemsDown`.
-      final merge = element.id == null ? null : crossMerge[element.id];
       final stem = merge != null
           ? (merge.$3 ? ' stem.dir="down"' : ' stem.dir="up"')
           : switch (element.stemsDown) {
@@ -1044,29 +1079,29 @@ void _writeLayer(
             };
       final verses = element.id == null ? '' : _verses(lyricsById[element.id]);
       if (merge != null) {
-        final (other, otherStaffN, _) = merge;
+        final (other, otherStaffN, _, otherTies) = merge;
         out.write('<chord$xmlId ${_durAttrs(element.duration)}'
-            '$tie$artic$trem$lv$headAttr$cue$stem>');
+            '$commonTie$artic$trem$lv$headAttr$cue$stem>');
         for (final pitch in element.pitches) {
           out.write('<note ${_pitchAttrs(pitch, element.showAccidental)}'
-              '${noteTie(pitch)}/>');
+              '${tiesOnNotes ? ties[pitch] : ''}/>');
         }
         for (final pitch in other.pitches) {
           out.write('<note staff="$otherStaffN" '
-              '${_pitchAttrs(pitch, other.showAccidental)}/>');
+              '${_pitchAttrs(pitch, other.showAccidental)}${otherTies[pitch]}/>');
         }
         out.write('$verses</chord>');
       } else if (element.pitches.length == 1) {
         final head = '<note$xmlId ${_durAttrs(element.duration)} '
             '${_pitchAttrs(element.pitches.single, element.showAccidental)}'
-            '$tie$artic$trem$lv$headAttr$cue$stem';
+            '$commonTie$artic$trem$lv$headAttr$cue$stem';
         out.write(verses.isEmpty ? '$head/>' : '$head>$verses</note>');
       } else {
         out.write('<chord$xmlId ${_durAttrs(element.duration)}'
-            '$tie$artic$trem$lv$headAttr$cue$stem>');
+            '$commonTie$artic$trem$lv$headAttr$cue$stem>');
         for (final pitch in element.pitches) {
           out.write('<note ${_pitchAttrs(pitch, element.showAccidental)}'
-              '${noteTie(pitch)}/>');
+              '${tiesOnNotes ? ties[pitch] : ''}/>');
         }
         out.write('$verses</chord>');
       }
