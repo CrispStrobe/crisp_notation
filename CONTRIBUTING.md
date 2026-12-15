@@ -1,5 +1,10 @@
 # Contributing
 
+Use [Development and releases](docs/DEVELOPMENT.md) to set up the
+workspace, build the example, and run tests. Use
+[Validate scores and rendering](docs/HARDENING.md) to narrow a report
+to the input format, the playback timeline, or the renderer.
+
 ## Every change
 
 - `dart format`, and `flutter analyze` at the repo root with zero issues.
@@ -8,14 +13,9 @@
   `packages/crisp_notation`.
 - A `CHANGELOG.md` entry under `## Unreleased` in each package you touched.
 
-## Writing tests: assert the engraving, not the output
+## Test the engraving rule
 
-A test that counts what the code draws agrees with the code, bugs included.
-Before #19 was fixed, a test asserted three thick barlines for a piece ending
-on a repeat — "start repeat + end repeat + final barline" — and so protected
-the doubled closing barline it was meant to catch.
-
-State what a reader of the printed page would check instead:
+State what a reader of the printed page would check.
 
 - **Good:** "a piece that ends on a repeat ends with exactly one closing
   barline, the repeat's", "no notehead overlaps the time signature".
@@ -44,9 +44,8 @@ Three tools do this for you:
 
 ## Reference renderings
 
-`packages/crisp_notation/test/goldens_svg/` holds an SVG per golden scene and
-gates in CI. Update with `CI=true UPDATE_SVG_GOLDENS=1 flutter test
-test/golden_test.dart`, then **look at** every changed file (render it, e.g.
-`cairosvg x.svg -o x.png`) before committing — an updated golden is a claim
-that the new picture is right. The PNG goldens are macOS-only and are
-regenerated there (see issue #5).
+`packages/crisp_notation/test/goldens_svg/` holds the reference SVG for
+each golden scene. Use the
+[baseline commands](docs/DEVELOPMENT.md#update-render-baselines) to update
+SVG in a portable environment or PNG on macOS. Review the rendered result
+of each changed file before committing it.

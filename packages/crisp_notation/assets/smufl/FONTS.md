@@ -1,67 +1,51 @@
-# Music fonts (SMuFL)
+# Use a different music font
 
-crisp_notation renders notation with a [SMuFL](https://www.smufl.org/) font. **Bravura**
-(SIL OFL 1.1) is bundled and is the default (`MusicFont.bravura`). Because SMuFL
-fixes every glyph's codepoint, any SMuFL font drops in without touching the glyph
-tables — only the outlines and engraving metrics change.
+crisp_notation bundles Bravura. To use another SMuFL face in your Flutter
+app, get the font and its matching SMuFL metadata JSON. Keep the font's
+license with the assets you distribute. The bundled
+[Bravura license](../fonts/OFL.txt) is available in this package.
 
-## Licensing
-
-Every mainstream SMuFL music font is **SIL Open Font License 1.1 (OFL)**, not MIT.
-That is fine here: OFL is a *font* license (it governs the font file only, never
-your code), it is more permissive than MIT for the things fonts need — embedding,
-modification, redistribution, commercial use — and it bundles cleanly inside this
-MIT-licensed project, exactly as Bravura already does. The only OFL conditions
-(don't sell the bare font on its own; "reserved" names can't be reused for a
-modified font) don't affect bundling a font in an app.
-
-The one *more*-permissive option is **Gonville** (its generator is MIT and its
-author disclaims copyright on the output font files — effectively public domain),
-but Gonville is natively a LilyPond font; use the SMuFL-mapped variant
-(MuseScore's **Gootville**) if you want a public-domain face.
-
-| Font | Style | License | Source | Bundled? |
-|---|---|---|---|---|
-| Bravura | standard | SIL OFL 1.1 | steinbergmedia/bravura | ✅ default |
-| Petaluma | jazz / handwritten | SIL OFL 1.1 | steinbergmedia/petaluma | drop-in (`MusicFont.petaluma`) |
-| Leland | clean engraving | SIL OFL 1.1 | MuseScoreFonts/Leland | drop-in (`MusicFont.leland`) |
-| Leipzig | Verovio/RISM | SIL OFL 1.1 | rism-digital/leipzig | drop-in (`MusicFont.leipzig`) |
-| Gootville | Gonville-derived | public domain (font files) | musescore/MuseScore `fonts/` | manual |
-
-## Adding a font (three steps)
-
-Descriptors already exist for Petaluma / Leland / Leipzig (`MusicFont.petaluma`
-etc.); the files just aren't vendored (they add ~1 MB each). To enable one — say
-Petaluma — from its source repo:
-
-1. **Drop the files** into `packages/crisp_notation/assets/smufl/`:
-   - `Petaluma.otf` (the font)
-   - `petaluma_metadata.json` (glyph boxes + engraving defaults)
-   - `OFL.txt` (its license — required by OFL)
-
-2. **Declare it** in `packages/crisp_notation/pubspec.yaml`:
+1. Copy your font file and metadata into the app. Register the font family
+   under `fonts` and the metadata under `assets` in the app's
+   `pubspec.yaml`. Also list the font file in `assets` if you want to
+   embed it in SVG exports.
 
    ```yaml
    flutter:
      assets:
-       - assets/smufl/petaluma_metadata.json
+       - assets/music/petaluma_metadata.json
+       - assets/music/Petaluma.otf
      fonts:
        - family: Petaluma
          fonts:
-           - asset: assets/smufl/Petaluma.otf
+           - asset: assets/music/Petaluma.otf
    ```
 
-3. **Use it** via the theme (the descriptor is already defined):
+2. Use the same family and asset paths in a `MusicFont`. Leave `package`
+   unset for assets owned by the app. Load the metadata after initializing
+   the Flutter binding and before presenting the first score.
 
    ```dart
-   StaffView(
-     score: score,
-     theme: const CrispNotationTheme(musicFont: MusicFont.petaluma),
-   );
+   import 'package:crisp_notation/crisp_notation.dart';
+
+   Future<CrispNotationTheme> loadPetalumaTheme() async {
+     const font = MusicFont(
+       family: 'Petaluma',
+       metadataAsset: 'assets/music/petaluma_metadata.json',
+       fontAsset: 'assets/music/Petaluma.otf',
+     );
+     await MusicFonts.load(font);
+     return CrispNotationTheme.standard.copyWith(musicFont: font);
+   }
    ```
 
-That's it — every view (`StaffView`, `MultiSystemView`, `StaffSystemView`,
-`ScorePageView`, `GrandStaffView`, `TabStaffView`, `renderLayoutToPng`) reads the
-theme's font and relayouts with its metrics. For a font not listed here, define
-your own `MusicFont(family: …, metadataAsset: …)` (with `package: null` when the
-assets live in your own app) and pass it the same way.
+3. Pass the resulting theme to your score widget and to
+   `exportScoreToSvg` or `exportScoreToPng` for a matching export.
+   For vector export in pure Dart, supply the matching metadata and font
+   bytes using the [Dart layout guide](../../../../docs/DART.md#lay-out-notation-and-export-it).
+
+When working on the Flutter package itself, the predefined
+`MusicFont.petaluma`, `MusicFont.leland`, and `MusicFont.leipzig`
+descriptors point to package assets under `assets/smufl`. Those fonts
+are optional. Register the corresponding files in the package pubspec
+before using those descriptors.

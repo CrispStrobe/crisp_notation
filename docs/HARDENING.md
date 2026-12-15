@@ -14,7 +14,7 @@ correctly in the first place.
 | [Reader robustness](../packages/crisp_notation_core/test/reader_robustness_test.dart) and [Guitar Pro fuzzing](../packages/crisp_notation_cli/test/gp_binary_fuzz_test.dart) | Safe handling of malformed or mutated inputs. |
 | [Golden scenes](../packages/crisp_notation/test/golden_test.dart) | Portable SVG geometry and macOS PNG baselines for visual regressions. |
 
-Run the checked-in suites with the commands in [Workflows](WORKFLOWS.md#develop-the-workspace).
+Run the checked-in suites with the commands in [Development and releases](DEVELOPMENT.md#set-up-the-workspace).
 To run the live corpus locally, resolve the workspace, then point the test
 at a directory of source scores. The third-party corpus stays outside the
 repository. See each reference test's header for its fixture requirements.

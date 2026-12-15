@@ -1,21 +1,19 @@
-# crisp_notation example
+# Flutter example
 
-A small Flutter app demonstrating the [`crisp_notation`](https://pub.dev/packages/crisp_notation)
-notation renderer. Two screens:
-
-- **Gallery** (`lib/gallery.dart`) — a scrollable catalogue of rendered scores
-  covering the feature set (clefs, accidentals, chords, beams, tuplets, ties,
-  slurs, articulations, ornaments, dynamics, grace notes, key/time signatures,
-  repeats, grand staff, tablature, …). Handy as a visual reference.
-- **Interactive** (`lib/interactive.dart`) — a place-a-note demo built on
-  `InteractiveStaff`: tap the staff to add a note (quantized to the nearest
-  line/space), tap a note to select/remove it.
-
-## Run
+From a repository checkout, run `flutter pub get` at the root and start
+the app from this directory.
 
 ```sh
-flutter run            # pick a device; works on macOS, web and iOS
+flutter run
 ```
 
-The music font loads once at startup (`await Bravura.load()` in `main.dart`)
-before the first frame.
+1. Open **Gallery** to see how notation features render, including chords,
+   tuplets, repeats, grand staff, and tablature. The scenes are in
+   [gallery.dart](lib/gallery.dart).
+2. Open **Interactive** and tap the staff to place a note. Tap a note to
+   toggle its highlight. Use **Clear** to remove the notes from the exercise.
+   The gestures and model updates are in [interactive.dart](lib/interactive.dart).
+
+See the [Flutter guide](../../../docs/FLUTTER.md) to use the widgets in
+your app and [example build commands](../../../docs/DEVELOPMENT.md#run-or-build-the-example)
+for device and browser targets.

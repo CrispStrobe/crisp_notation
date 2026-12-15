@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Document score interchange, engraving, playback, analysis, and Wasm workflows.
+
 ## 0.15.0 (2026-12-15)
 
 - Pass `justifyLast: true` to `layoutSystems`, `layoutStaffSystemSystems`,

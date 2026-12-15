@@ -58,7 +58,7 @@ Playback timing is another consumer of the model. `playbackTimeline`
 unfolds repeats and navigation and identifies the score elements being
 played. The app supplies audio playback and can use those IDs for highlights.
 
-## Where to work
+## Find the corresponding code
 
 | Concern | Source |
 | --- | --- |
@@ -69,5 +69,5 @@ played. The app supplies audio playback and can use those IDs for highlights.
 | Flutter painting and editing | [Rendering](../packages/crisp_notation/lib/src/rendering) and [interaction](../packages/crisp_notation/lib/src/interaction) |
 | File commands and native OMR integration | [CLI entry point](../packages/crisp_notation_cli/bin/crisp_notation.dart) and [OMR library](../packages/crisp_notation_cli/lib/omr.dart) |
 
-Use the [public API contract](CONTRACT.md) for binding behavior and the
-[roadmap](../PLAN.md) for planned work.
+Use the [public API contract](CONTRACT.md) for model and layout conventions,
+or start with a concrete task in the [workflow index](WORKFLOWS.md).

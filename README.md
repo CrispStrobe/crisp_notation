@@ -48,7 +48,7 @@ staff, `MultiSystemView` for wrapped systems, or `InteractiveMultiPartView`
 for paginated parts. Your app handles edits through the model and supplies
 audio playback. The library provides repeat-aware timing, hit regions, and
 repaint-only highlights for selection and playback cursors. See the
-[Flutter workflow](docs/WORKFLOWS.md#display-and-edit-in-flutter).
+[Flutter guide](docs/FLUTTER.md).
 
 ## Work with score files
 
@@ -69,9 +69,9 @@ GPIF, ABC, and LilyPond. It also reads legacy Guitar Pro files and GABC,
 and exports braille music. Conversion preserves the musical data the two
 formats share. Use the core's multi-part readers and writers when you need
 control over part and voice preservation. The
-[format and CLI guide](docs/WORKFLOWS.md#inspect-convert-and-export-files)
-covers the format matrix, font setup, PNG rendering, and native optical music
-recognition.
+[CLI guide](docs/CLI.md) covers the format matrix, font setup, and PNG
+rendering. To convert images of sheet music into editable notation, see the
+[recognition guide](docs/OMR.md).
 
 ## How it fits together
 
@@ -82,14 +82,16 @@ geometry and maps gestures back to the score. SVG and PDF use the same
 layout engine. The core also runs on the Dart VM and compiles to WasmGC
 without Flutter.
 
-- [Workflows](docs/WORKFLOWS.md) for Flutter, pure Dart, the CLI, and Wasm.
+- [Workflow index](docs/WORKFLOWS.md), with guides for [Flutter](docs/FLUTTER.md),
+  [pure Dart](docs/DART.md), the [CLI](docs/CLI.md), [OMR](docs/OMR.md), and
+  [WebAssembly](docs/WORKFLOWS.md#run-the-core-in-a-browser).
 - [Architecture](docs/DESIGN.md) and [public API contract](docs/CONTRACT.md)
   for the score model, layout, and interaction guarantees.
 - [Validation](docs/HARDENING.md), [notation tool comparison](docs/COMPARISON.md),
   and [performance](docs/PERF.md) for how we measure results and which cases
   remain open.
-- [Contributing](CONTRIBUTING.md) and [roadmap](PLAN.md) for repository checks
-  and planned work.
+- [Development and releases](docs/DEVELOPMENT.md) for example builds, tests,
+  and publishing. [Contributing](CONTRIBUTING.md) covers change requirements.
 
 Code is [MIT-licensed](LICENSE). The bundled Bravura music font is licensed
 under the [SIL Open Font License 1.1](packages/crisp_notation/assets/fonts/OFL.txt).

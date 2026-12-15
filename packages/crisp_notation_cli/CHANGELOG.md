@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Document CLI conversion, vector and raster export, and native OMR workflows.
+
 ## 0.15.0 (2026-12-15)
 
 - Use `render --justify-last` to justify the final system and

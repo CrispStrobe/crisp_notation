@@ -93,7 +93,7 @@ For example, `scoreFromMusicXml` reads a single staff and
 `multiPartScoreFromMusicXml` keeps the full score. Likewise,
 `scoreToMusicXml` and `multiPartToMusicXml` write different model types.
 For compressed MusicXML, use `readMusicXmlFromMxl` or `writeMusicXmlToMxl`.
-The [format guide](WORKFLOWS.md#inspect-convert-and-export-files) lists the
+The [format guide](CLI.md#convert-files-and-preserve-parts) lists the
 supported directions and CLI behavior.
 
 The model and destination format determine what a round trip preserves.
@@ -101,7 +101,7 @@ Use MusicXML or another notation format for written music, and MIDI for
 sounding events. For a LilyPond file with several `\score` blocks, use
 `lilyPondScoreCount` and pass `piece:` to the reader to select a piece.
 With OMR, the core parses recognition tokens, and the CLI uses the native
-CrispEmbed engine to recognize the image first.
+CrispEmbed engine to recognize the image first. See the [OMR guide](OMR.md).
 
 ## Playback and interaction
 
@@ -112,7 +112,7 @@ a score with tempo changes. The app supplies the audio engine and selects
 which events to highlight in the view.
 
 Load `Bravura.load()` before painting with the default music font in
-Flutter. See the [widget table and editing workflow](WORKFLOWS.md#display-and-edit-in-flutter)
+Flutter. See the [widget table and editing workflow](FLUTTER.md)
 to choose a view.
 
 - A tap on an element reports its ID. A tap on empty staff reports a

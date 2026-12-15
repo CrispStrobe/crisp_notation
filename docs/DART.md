@@ -1,0 +1,211 @@
+# Dart workflows
+
+Install the model, codecs, layout engine, and timing API with
+`dart pub add crisp_notation_core`. Import
+`package:crisp_notation_core/crisp_notation_core.dart`. The library works
+with strings, bytes, and model values. The application supplies file,
+network, or browser I/O.
+
+## Create and edit a score
+
+`Score.simple` is useful for short scores and fixtures. In this example,
+`|` separates measures, `+` joins pitches into a chord, `r` is a rest,
+and duration tokens such as `:q` and `:h` set quarter and half notes.
+The last duration carries to the next token without an explicit duration.
+Use `;` between voices of a measure.
+
+```dart
+final score = Score.simple(
+  timeSignature: TimeSignature.fourFour,
+  notes: 'c4:q d4 e4 f4 | c4+e4+g4:h r:h',
+  lyrics: 'One two three four five_',
+);
+```
+
+For editing, construct `Score`, `Measure`, `NoteElement`, and
+`RestElement` values directly, or update them with `copyWith`. Give new
+elements unique IDs and keep IDs on existing elements so references such
+as slurs, highlights, and selection remain valid. Replace measure and
+element lists on edits. `Score.simple` generates IDs when it parses the
+text, so retain the resulting model if you need stable IDs across edits.
+
+For keyboard scores, use `GrandStaff` for two linked staves. For an
+ensemble, use `MultiPartScore` to keep parts together through layout
+and conversion. To edit an extracted part and carry measure structure
+across the document, pair `linkedPart` with `withLinkedPart` and use the
+same `concertPitch` setting on both. Use `atConcertPitch` to display
+sounding pitches, and `withOssia` or `withDivisi` for temporary staves.
+
+## Import and convert a full score
+
+Use a multipart reader when the input contains an ensemble or a
+keyboard part spanning multiple staves. Choose a matching multipart
+writer for the destination format. This example reads compressed MusicXML
+and produces editable MuseScore XML.
+
+```dart
+import 'dart:typed_data';
+
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+
+String mxlToMuseScore(Uint8List mxl) {
+  final xml = readMusicXmlFromMxl(mxl);
+  return multiPartToMscx(multiPartScoreFromMusicXml(xml));
+}
+```
+
+| Input | Read parts | Write parts |
+| --- | --- | --- |
+| MusicXML or MXL | `multiPartScoreFromMusicXml` after unwrapping MXL | `multiPartToMusicXml`, then `writeMusicXmlToMxl` for compression |
+| MuseScore XML or MSCZ | `multiPartScoreFromMscx` after `readMscxFromMscz` | `multiPartToMscx`, then `writeMsczFromMscx` for compression |
+| MEI | `multiPartScoreFromMei` | `multiPartToMei` |
+| Humdrum `**kern` | `multiPartScoreFromKern` | `multiPartToKern` |
+| LilyPond | `multiPartFromLilyPond` | `multiPartToLilyPond` |
+| ABC | `multiPartScoreFromAbc` | Use a multipart writer for another format, or `scoreToAbc` for an individual score |
+| Guitar Pro GP/GPX or raw GPIF | `multiPartScoreFromGpif` after `readGpifFromGp` or `readGpifFromGpx` for containers | `multiPartToGpif`, then `writeGpFromGpif` for a `.gp` file |
+| MusicRender or muspy JSON | `multiPartScoreFromMusicRender` | Use a multipart writer for the destination format |
+
+Use `lilyPondScoreCount` and the matching reader's `piece:` option to
+select one piece from a file of several scores. In a tunebook,
+`scoreFromAbc(abc, tune: index)` selects a tune by zero-based index.
+For MIDI use `scoreFromMidi` and `scoreToMidi`. For braille use
+`scoreToBraille` or `multiPartToBraille`. Conversion preserves the
+features both the model and the destination format can represent.
+
+## Lay out notation and export it
+
+Load SMuFL JSON into `SmuflMetadata` for the music font you intend to use.
+A layout is expressed in staff spaces. Choose its final scale when you draw
+or export. For a self-contained SVG, supply the matching font as a
+`data:font/otf;base64,…` URI through `fontFaceDataUri`.
+
+```dart
+import 'dart:convert';
+
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+
+String engraveMusicXml(String xml, String smuflJson) {
+  final metadata = SmuflMetadata.fromJson(
+    jsonDecode(smuflJson) as Map<String, Object?>,
+  );
+  final document = multiPartScoreFromMusicXml(xml);
+  final systems = layoutStaffSystemSystems(
+    document.toStaffSystem(),
+    LayoutSettings(metadata: metadata),
+    maxWidth: 120,
+    justifyLast: true,
+  );
+  return staffSystemSystemsToSvg(systems, staffSpace: 12);
+}
+```
+
+| Result | Layout and export |
+| --- | --- |
+| A single staff as SVG | `LayoutEngine.layout` → `scoreToSvg` |
+| Wrapped single-staff SVG | `layoutSystems` → `scoreLinesToSvg` using each system's layout |
+| Keyboard score on two staves | `layoutGrandStaff` → `grandStaffToSvg`; use `layoutGrandStaffSystems` to wrap a long score |
+| Ensemble SVG | `layoutStaffSystemSystems` → `staffSystemSystemsToSvg` |
+| Paper PDF | `layoutPages` → `pagedLayoutToPdf`, or `layoutMultiPartPages` → `multiPartPagesToPdf` |
+| Tablature | `TabLayoutEngine.layout` → `scoreToSvg` or `scoreLayoutToPdf`; use `layoutNotationTab` for paired staff and tab geometry |
+| Square chant or white mensural notation | `layoutChantLines` or `layoutMensuralLines` → `scoreLinesToSvg` or `scoreLinesToPdf` |
+
+For paper, use the same physical staff size in the layout and PDF writer.
+This function takes MusicXML, parsed SMuFL metadata, and the matching
+music font bytes, and returns a landscape A4 PDF.
+
+```dart
+import 'dart:typed_data';
+
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+
+Uint8List printScore(
+  String xml,
+  SmuflMetadata metadata,
+  List<int> fontBytes,
+) {
+  const spatium = Spatium(1.75);
+  final pages = layoutMultiPartPages(
+    multiPartScoreFromMusicXml(xml),
+    LayoutSettings(metadata: metadata),
+    metrics: pageMetricsFor(PaperSize.a4.landscape, spatium),
+    justifyLast: true,
+  );
+  return multiPartPagesToPdf(
+    pages,
+    musicFont: fontBytes,
+    pointsPerSpace: spatium.pixelsPerSpace(72),
+  );
+}
+```
+
+Set custom margins in `pageMetricsFor` and pass a `PdfTextFont` to the
+writer if you need an embedded text font for lyrics or markings.
+Use `LayoutSettings.fromStyle` to apply the same JSON style sheet in
+Dart and the CLI. For a smaller self-contained SVG, run
+`subsetSvgFonts` on the exported string.
+
+For tab, provide a preset or custom `Tuning` with open strings in top
+tab-line order. The layout can choose playable frets from pitches and
+respects `TabVoicing` for explicitly assigned strings. Preserve imported
+string assignments when the fingering matters.
+
+## Schedule playback and follow a performance
+
+Use `playbackTimeline` for element IDs, exact start times, and durations
+in fractions of a whole note. Expand repeats and navigation for performed
+order, or pass `expandRepeats: false` for written order. Use
+`pitchesForElements` for the note pitches behind the IDs. The app supplies
+audio playback.
+
+For fixed tempo, use `secondsFor(time, quarterBpm: bpm)`. To respect written
+tempo changes, use `tempoMapOf(score)` and the timeline in written order.
+For performed order with tempo changes, construct `TempoSpan`s on the
+unfolded timeline as the measure tempo changes take effect, then create
+a `TempoMap`. For a live or recorded performance with measured anchors,
+use `SyncPoints` to map from score time to elapsed seconds and back.
+
+For example, find which elements are active at an elapsed time using the
+written timeline and the score's tempo map:
+
+```dart
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+
+Set<String> activeElementIds(Score score, double elapsedSeconds) {
+  final clock = tempoMapOf(score);
+  final events = playbackTimeline(score, expandRepeats: false);
+  return {
+    for (final event in events)
+      if (!event.isRest &&
+          clock.secondsAt(event.start) <= elapsedSeconds &&
+          elapsedSeconds < clock.secondsAt(event.end))
+        event.elementId,
+  };
+}
+```
+
+Compute the timeline and mapped event times once per score change when
+driving a live cursor.
+
+To deliver a MIDI file, use `scoreToMidi(score)`. It expands the score's
+playback order and writes note and tempo events. For a live cursor,
+find the active timeline entries at the current time and pass their
+IDs to the Flutter view's highlights.
+
+## Analyze harmony and counterpoint
+
+Build pitches with `Pitch.parse` and pass sounding pitches rather than
+engraving primitives to the analysis functions.
+
+```dart
+final pitches = ['g3', 'b3', 'd4', 'f4'].map(Pitch.parse).toList();
+final chord = identifyChord(pitches);
+final function = romanNumeralOf(pitches, Key.major(Pitch.parse('c4')));
+```
+
+Use `keyOf` on a collection of pitches for key finding,
+`checkVoiceLeading` on successive voiced chords, or
+`realizeFiguredBass` to generate pitches above a bass line. The core also
+exports pitch-class set operations, twelve-tone transforms, and
+neo-Riemannian transforms. These work on musical data without requiring
+a layout or Flutter. See the [API contract](CONTRACT.md) for units and
+model conventions.
