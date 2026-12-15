@@ -1,55 +1,42 @@
-# Performance
+# Layout performance
 
-The layout engine (`crisp_notation_core`) is the hot path: an interactive editor
-relayouts on every edit and drag, so its cost bounds the frame rate. This note
-records the measured baseline, the benchmark, and one methodology trap.
+Layout runs when a score or its layout settings change. Flutter can repaint
+highlights and element colors using the current layout. The core benchmark
+measures layout on its own, which makes it possible to spot regressions
+without depending on a Flutter window or font rasterizer.
 
-## Measure AOT, never `dart run`
+## Run the AOT benchmark
 
-A Flutter **release** build is AOT-compiled. Benchmarking under `dart run` (JIT)
-reports compilation warmup, not release performance — and the gap is not a small
-constant:
-
-| Measured under | `SmuflMetadata.fromJson` | 1-bar layout floor |
-|---|---|---|
-| `dart run` (JIT) | **480 ms** | **11 ms** |
-| `dart compile exe` (AOT) | **~11 ms** | **~0.03 ms** |
-
-The JIT numbers are 40x and 350x too slow. An optimization pass driven by them
-would have chased a font-parse cost and a fixed per-layout floor that **do not
-exist in production**. Always AOT-compile the benchmark:
+Resolve the workspace with `flutter pub get` before compiling. Run the
+benchmark from the core package so it can load the bundled SMuFL metadata
+from the sibling Flutter package.
 
 ```sh
 cd packages/crisp_notation_core
-dart compile exe benchmark/layout_benchmark.dart -o /tmp/lb && /tmp/lb
+dart compile exe benchmark/layout_benchmark.dart -o /tmp/crisp-layout-benchmark
+/tmp/crisp-layout-benchmark
 ```
 
-## Baseline (Apple silicon, AOT, 2026-07)
+Use the AOT executable for release-build comparisons. Dart JIT warmup can
+dominate short timings. In the July 2026 Apple silicon measurement, font
+metadata parsing took about 480 ms under JIT and 11 ms under AOT. The
+benchmark measures parsing separately because the app usually caches the
+parsed font metadata.
 
-```
-SmuflMetadata.fromJson    ~11 ms   (once per font load; cached by Bravura.load)
-layout, per bar           ~130 us/bar, flat from 25 to 800 bars
-layout, 800 bars          ~93 ms
-```
+## What CI checks
 
-Layout is **O(n)** in the number of elements — cost per bar is flat across the
-whole range, with no fixed-cost floor and no superlinear tail. For interactive
-editing a screenful is tens of bars (a few ms), comfortably inside a 60 fps
-budget; whole-score relayout only becomes visible on very large scores (hundreds
-of bars), where the structural win would be incremental relayout (relayout only
-the changed measure range), not constant-factor tuning.
+The [benchmark source](../packages/crisp_notation_core/benchmark/layout_benchmark.dart)
+measures plain scores, scores with a dynamic on every note, and two-voice
+scores with ties and slurs. For each of those workloads, the scaling check
+compares **time per bar at 3,200 bars with time per bar at 800 bars**. It
+allows a ratio up to 2.5. A roughly linear workload stays near 1.0, while
+quadratic work tends toward 4.0 at those sizes.
 
-## Regression gate
+The plain 800-bar score also has a coarse absolute ceiling of 1,500 ms.
+These thresholds are regression gates for the measured workloads. The
+July 2026 Apple silicon baseline for that score was roughly 93 ms under
+AOT. Re-run the benchmark on your target machine for current timings.
 
-`benchmark/layout_benchmark.dart` prints the table and then fails (exit 1) on:
-
-1. **Superlinear scaling** — the *per-bar* cost at 800 bars vs 200 bars exceeds
-   2.5x. Per-bar cost is constant for a linear engine, so the ratio sits near
-   1.0 regardless of machine speed; an O(n²) pass makes per-bar grow with n and
-   reads ~4.0. Using two large sizes (not a tiny base) avoids small-size cache
-   skew, and each point is a min-of-reps, so the gate stays stable on a loaded
-   machine instead of tripping on a single stalled measurement.
-2. **A gross absolute slowdown** — 800-bar layout over 1500 ms (>10x the local
-   baseline; a coarse backstop).
-
-CI runs it AOT-compiled on every push (the `layout-benchmark` job).
+Measure a representative score and the app's paint cost alongside this
+benchmark if you're tuning an editor. The benchmark excludes browser and
+Flutter paint time, file decoding, and audio scheduling.

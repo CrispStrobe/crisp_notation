@@ -1,14 +1,15 @@
-# crisp_notation and CometBeat beside established notation tools
+# Engraving comparisons
 
-*Written 2026-10-16. A factual comparison, at the owner's request, of what
-these tools do — not marketing. It is the one place in this repo that names
-other notation software beyond file formats. Engraving findings come from
-rendering the same real scores (OpenScore Lieder, the MusicXML tutorial) with
-crisp_notation, LilyPond 2.24 and Verovio 6.3 and reading the differences;
-capabilities of the other tools are as documented by their projects.*
+We compare the same score at the same staff and page sizes to study line
+breaks, voice spacing, slurs, and other features visible in the printed page.
+The runs recorded here began in October 2026 with OpenScore Lieder and
+MusicXML tutorial material rendered by crisp_notation, LilyPond 2.24, and
+Verovio 6.3. The capability table records what was documented or observed
+during that comparison. For the current library surface, use the
+[public API contract](CONTRACT.md). For commands and opt-in test fixtures,
+see [validation](HARDENING.md).
 
-The tools are different kinds of thing, so "best for" matters more than a
-feature count:
+## Roles of the tools compared
 
 | Tool | License | Kind | Best for |
 |---|---|---|---|
@@ -20,7 +21,7 @@ feature count:
 | Denemo | GPL | Graphical front end with LilyPond engraving | Keyboard/MIDI note entry, typeset by LilyPond |
 | ABC + abcm2ps | GPL | Text format + typesetter | Folk tunes, lead sheets, tune books |
 
-## Capabilities
+## Capability snapshot
 
 ✓ = yes, ◐ = partial, ✗ = no. "via LilyPond" = the tool produces it by
 running LilyPond.
@@ -59,21 +60,12 @@ running LilyPond.
 | Theory and analysis | ✓ (roman numerals, voice leading, set theory, key finding) | ✓ in games | ✗ | ◐ plugins | ✗ | ✗ | ✗ |
 | Teaching (games, review, ear training) | ✗ (library) | ✓ | ✗ | ✗ | ✗ | ◐ | ✗ |
 
-## Where crisp_notation stands
+## Engraving findings and follow-up
 
-It is the only one of these that is a **library**: notation that an app lays
-out, hit-tests and highlights, in pure Dart on every platform, with a wide
-interchange surface (eight formats read and written: MusicXML, MEI, kern,
-MIDI, MuseScore, Guitar Pro, ABC, LilyPond), OMR, and a theory layer the
-others lack. The engravers above it — LilyPond, and
-MuseScore Studio for interactive editing — are where its print quality has to
-reach.
-
-## What crisp_notation still lacks
-
-Ordered by how much a reader of a real score sees it. The first block was
-found by the side-by-side rendering; the fixed items are listed in
-`packages/crisp_notation_core/CHANGELOG.md`.
+LilyPond provides a print reference, and Verovio provides a second rendering
+and timing reference. We turned the differences below into fixes and test
+fixtures where we could. The [core changelog](../packages/crisp_notation_core/CHANGELOG.md)
+records what shipped.
 
 1. **Horizontal spacing** — *measured against LilyPond (2026-10-18):* 25
    voice-and-piano songs from the corpus, set by LilyPond 2.24 and by us on
@@ -165,8 +157,8 @@ found by the side-by-side rendering; the fixed items are listed in
     a time (`lilyPondScoreCount`, `piece:`), as an ABC tunebook is by tune.
     Open: MuseScore 2 ties are not read.
 
-By design and not gaps: audio synthesis (apps bring their own), note-entry UI
-(apps build theirs on the interaction hooks).
+Applications integrate their own audio synthesis and editor controls. The
+library supplies playback timing and interaction hooks.
 
 ## What CometBeat still lacks
 

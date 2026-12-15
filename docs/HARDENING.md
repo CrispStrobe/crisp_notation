@@ -1,13 +1,38 @@
-# Hardening — real-input gap log
+# Validation and corpus history
 
-Systematic robustness pass: feed crisp_notation complicated real-world scores from
-many sources (GPIF, MusicXML, MIDI, …), parse + render them, and record
-every gap found so they can be closed one at a time.
+We test reading, musical timing, engraving, and round-trip fidelity on
+different surfaces. A reader can agree with its own writer while both
+interpret a source incorrectly. We compare timing and geometry
+independently when a reference is available.
 
-The guiding principle: **the renderer must never crash on real input** — an
-unrecognized or malformed element should be skipped (ideally logged), not throw.
+| Check | What it covers |
+| --- | --- |
+| [Codec round trips](../packages/crisp_notation_core/test/roundtrip_fidelity_test.dart) | Shared model data through a write and read cycle. MIDI checks focus on sounding events. |
+| [Barline grid](../packages/crisp_notation_core/test/barline_grid_test.dart) and [layout lint](../packages/crisp_notation_core/test/support/layout_lint.dart) | Staff endings, barline styles, alignment, and note or stem collisions in laid-out scores. |
+| [Live corpus](../packages/crisp_notation_core/test/live_corpus_test.dart) | Layout and fidelity over real third-party scores. |
+| [LilyPond timing comparison](../packages/crisp_notation_core/test/lilypond_oracle_test.dart) and [Verovio comparison](../packages/crisp_notation_core/test/verovio_oracle_test.dart) | Independent timing and notation comparisons on opt-in corpora. |
+| [Reader robustness](../packages/crisp_notation_core/test/reader_robustness_test.dart) and [Guitar Pro fuzzing](../packages/crisp_notation_cli/test/gp_binary_fuzz_test.dart) | Safe handling of malformed or mutated inputs. |
+| [Golden scenes](../packages/crisp_notation/test/golden_test.dart) | Portable SVG geometry and macOS PNG baselines for visual regressions. |
 
-## Corpus swept so far
+Run the checked-in suites with the commands in [Workflows](WORKFLOWS.md#develop-the-workspace).
+To run the live corpus locally, resolve the workspace, then point the test
+at a directory of source scores. The third-party corpus stays outside the
+repository. See each reference test's header for its fixture requirements.
+
+```sh
+cd packages/crisp_notation_core
+CRISP_NOTATION_CORPUS=/path/to/scores dart test test/live_corpus_test.dart
+```
+
+For a reproducible fidelity bug, include the source format, part and measure,
+and which notes or marks differ on output. The [engraving comparisons](COMPARISON.md)
+record findings from side-by-side reference rendering.
+
+## Recorded corpus sweeps
+
+The dated rounds below preserve the corpus makeup and results from each
+investigation. Counts and coverage refer to the fixtures and versions
+in those runs.
 
 | Source | Files | Result |
 |---|---|---|
@@ -191,7 +216,7 @@ be wrong and crisp_notation right. Consensus-bugs still must be checked against 
 behaviour for real-world ABC interop is an owner decision, not silently changed
 — crisp_notation currently follows the written standard.)
 
-## Gaps
+## Recorded gaps and fixes
 
 | # | Severity | Area | Symptom | Repro | Status |
 |---|---|---|---|---|---|
@@ -238,7 +263,7 @@ everything else — a renderer must never crash on real input. The
 "fails-loudly" tests were updated to assert the new leniency. Verified: the two
 crashers now render, core + Flutter suites green.
 
-## Closing order (highest value first)
+## Original triage order
 1. **G4 + G5** — never crash on a bad span (skip degenerate / dangling spans).
 2. **G3** — handle `<slur type="continue">` in the MusicXML reader.
 3. **G1** — embed the SMuFL metadata in the CLI so the released binary renders.

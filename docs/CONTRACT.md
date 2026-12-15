@@ -1,9 +1,9 @@
-# crisp_notation — features and public API contract (v0.6)
+# Public API contract
 
-This document describes what crisp_notation **does** and which API surface and
-behaviors consumers may **rely on**. It reflects the implementation as
-shipped; active development follows [PLAN.md](../PLAN.md), and the reasoning
-behind non-obvious choices is in [DESIGN.md](DESIGN.md).
+This reference covers the published 0.15 package family. Start with
+[the workflows](WORKFLOWS.md) for examples or [the architecture](DESIGN.md)
+for how the model, layout, and renderers fit together. Planned work is tracked
+in the [roadmap](../PLAN.md).
 
 All three packages are pre-1.0: minor versions may break APIs, but anything
 listed under *Guarantees* below is treated as stable and only changes with
@@ -20,6 +20,7 @@ a documented migration note.
 - [5. Layout engine](#5-layout-engine-crisp_notation_core) · [Engraving rules](#engraving-rules-implemented) · [Systems & gridding](#systems--cross-staff-onset-column-gridding) · [Pagination](#pagination)
 - Interchange & export: [5b. MusicXML](#5b-musicxml-import--export-crisp_notation_core) · [5c. Playback cursor](#5c-playback-cursor-crisp_notation_core) · [5d. Transposition](#5d-transposition-crisp_notation_core) · [5e. MIDI](#5e-midi-import--export-crisp_notation_core) · [5f. SVG](#5f-svg-export-crisp_notation_core) · [5g. ABC](#5g-abc-notation-crisp_notation_core) · [5h. Multi-part & staff systems](#5h-multi-part-scores--staff-systems-crisp_notation_core) · [5i. OMR](#5i-optical-music-recognition-crisp_notation_core--crisp_notation_cli)
 - [6. Rendering](#6-rendering-crisp_notation)
+- [PDF export](#pdf-export-crisp_notation_core)
 - [7. Interaction](#7-interaction-crisp_notation)
 - [8. Guarantees](#8-guarantees)
 - [9. Quality gates](#9-quality-gates)
@@ -30,9 +31,9 @@ a documented migration note.
 
 | Package | Platform | Depends on | Contents |
 |---|---|---|---|
-| `crisp_notation_core` | any Dart | Dart SDK only (zero deps) | music theory, score model, deterministic layout engine, SMuFL metadata types |
+| `crisp_notation_core` | Dart and WasmGC | Dart SDK only | music theory, score model, deterministic layout, timing, interchange, SVG and PDF |
 | `crisp_notation` | Flutter | Flutter + `crisp_notation_core` (re-exported) | rendering (`StaffView`), interaction (`InteractiveStaff`), bundled Bravura font (SIL OFL 1.1) |
-| `crisp_notation_cli` | any Dart | `crisp_notation_core` + `ffi`, `image` | the `crisp_notation` command: inspect, convert, render SVG/PNG, OMR |
+| `crisp_notation_cli` | Native Dart | `crisp_notation_core`, `ffi`, `image` | inspect, convert, render SVG/PDF/PNG, and run optical music recognition |
 
 `crisp_notation_core` must never gain a runtime dependency; `crisp_notation` must
 never gain one beyond Flutter + `crisp_notation_core`. The zero-dependency rule
@@ -72,7 +73,7 @@ Changing any of them is a breaking change:
 | `NoteDuration` | base long/breve/whole…1024th × 0–2 dots (`DurationBase`: `long`, `breve`, `whole`…`sixtyFourth`, `oneHundredTwentyEighth`, `twoHundredFiftySixth`, `fiveHundredTwelfth`, `oneThousandTwentyFourth`; values are keyed by name, not enum order); exact `(int, int) fraction` and `toFraction()` (long = 4/1, breve = 2/1) |
 | `Fraction` | exact, always reduced, sign on the numerator; `+ − × < ≤ > ≥ compareTo toDouble`; equal values are `==` and hash equally |
 | `KeySignature` | fifths −7…7; `alteredSteps` in writing order (♯ F C G D A E B, ♭ B E A D G C F); `alterFor(step)` |
-| `TimeSignature` | beats ≥ 1 over a power-of-two unit 1…16; `measureCapacity` as reduced fraction of a whole note |
+| `TimeSignature` | Beats ≥ 1 over a power-of-two unit through `maxBeatUnit` (1024). `measureCapacity` is a reduced fraction of a whole note. |
 | `Scale` | major, natural/harmonic/melodic (ascending) minor; `pitches` = 8 ascending pitches from the tonic, each letter used once, spelled diatonically |
 | `Triad` | major/minor/diminished/augmented on a root, inversions 0–2 (`pitches` from the bass upward, ascending) |
 | `Key` | `Key.major` / `Key.minor`; `signature` (throws beyond ±7 fifths); `triadFor(HarmonicFunction)`: major keys → all major; minor keys → t and s minor, **D major** (harmonic-minor convention) |
@@ -98,10 +99,11 @@ value-based, invalid constructor arguments fail asserts in debug builds.
   voices (`voice2`/`voice3`/`voice4`, DSL `;`): odd voices (1, 3) stem up, even
   voices (2, 4) stem down, onsets align in columns, rests displace vertically,
   cross-voice unisons/seconds shift the lower voice rightward; ties bind per
-  voice, accidental state is shared;
-  tuplets and directives are voice-1 only. Plus non-overlapping
-  `TupletSpan`s (`actual` notes in the time of `normal` over a contiguous
-  element range; cannot cross barlines), optional mid-score changes
+  voice, and accidental state is shared. Each `TupletSpan` addresses a
+  contiguous element range in one voice, with `actual` notes in the time of
+  `normal`. Spans within a voice can be disjoint or nested within one measure.
+  Nested ratios multiply when calculating effective duration. Measures also
+  carry optional mid-score changes
   (`clefChange`, `keyChange` — with cancellation naturals, `timeChange`)
   taking effect at the measure, repeat flags (`startRepeat`/`endRepeat`),
   a `volta` ending number and an optional `navigation` mark
@@ -154,9 +156,10 @@ value-based, invalid constructor arguments fail asserts in debug builds.
   model-only (no DSL shorthand); drawn on a dynamics line below the
   staff that drops beneath any low element ink. The optional `id` makes an element addressable by the
   interaction layer; ids should be unique per score.
-- `Score.chordSymbols`: `ChordSymbol(elementId, root, quality, {bass})`
-  structured lead-sheet harmony above a note — unlike text `annotations`, the
-  root/bass are real `Pitch`es, so they transpose with the music (model-only).
+- `Score.chordSymbols` stores structured lead-sheet harmony. `ChordSymbolKind`
+  follows the MusicXML chord-kind vocabulary, and `ChordSymbol.degrees`
+  holds added, altered, or omitted degrees such as those in `G7(b9,#11)`.
+  The root and bass transpose with the score.
 - `Score.portamentos`: `Portamento(startId, endId)` curved-slide lines between
   note elements (model-only); same id/order rules as slurs.
 - `Score.crossMeasureBeams`: `CrossMeasureBeam(startId, endId)` (model-only) —
@@ -455,11 +458,11 @@ v0.4.
 
 ### Pagination
 
-`layoutPages(score, settings, {required PageMetrics metrics, systemGap = 8,
-justifyVertically = true, justify = true, systemBreaks = const {},
-pageBreaks = const {}})` → `PagedLayout`. Line-breaks the score to the content
-width (via `layoutSystems`), then packs systems top-to-bottom into pages no
-taller than the content height, `systemGap` staff-spaces apart.
+`layoutPages(score, settings, metrics: metrics)` returns a `PagedLayout`.
+It wraps the score to the content width and packs the systems into pages.
+`systemGap` is the natural gap in staff spaces. `minSystemGap` allows tighter
+packing before vertical justification. Set `firstPageTop` to reserve space for
+a title block. `systemBreaks` and `pageBreaks` take measure indices.
 
 - `PageMetrics({required width, required height, marginTop = 8,
   marginBottom = 8, marginLeft = 8, marginRight = 8})` — the page box, all in
@@ -474,8 +477,7 @@ taller than the content height, `systemGap` staff-spaces apart.
   `contentWidth` / `contentHeight` are the page minus its margins. Asserts a
   positive page and margins that do not exceed it.
 - `PagedLayout` — `pages` (`List<PageLayout>`), the `metrics` used, and
-  `systemWidth` (== content width, the width every non-final system was
-  justified to).
+  `systemWidth` (the content width used as the horizontal justification target).
 - `PageLayout` — `systems` (`List<PositionedSystem>`, top to bottom) and
   `justified` (whether this page's systems were spread to fill).
 - `PositionedSystem` — the `SystemLayout` and its `top` offset in staff spaces
@@ -485,10 +487,12 @@ taller than the content height, `systemGap` staff-spaces apart.
 With `justifyVertically` (the default) every page except the last spreads its
 systems to fill the content height, surplus shared equally across the
 inter-system gaps; the last page and any single-system page keep the natural
-`systemGap`. `justify: false` skips *horizontal* justification of the systems
-themselves. A forced `pageBreaks` entry implies a system break at the same
-measure. A system taller than the content height still gets its own page rather
-than failing.
+`systemGap`. `justify: false` disables horizontal justification of the
+systems. `justifyLast: true` stretches the final system toward the content
+margin when horizontal justification is enabled. `layoutSystems`,
+`layoutStaffSystemSystems`, and `layoutMultiPartPages` accept the same flag.
+A forced page break implies a system break at the same measure. An overheight
+system gets its own page.
 
 ## 5b. MusicXML import & export (`crisp_notation_core`)
 
@@ -689,10 +693,11 @@ barlines and volta brackets; `\new Dynamics` lines attach to the staff above;
 `\parallelMusic`, staves held in variables, `R`/`s` rests and solfège /
 Swedish note names are read. `multiPartFromLilyPond` returns one part per staff,
 and `scoreFromLilyPond` of a multi-staff file returns the first staff.
-`\chordmode` / `\chords` / `\figuremode` / `\drummode` blocks are consumed as
-wrapper arguments and skipped as non-melodic, so a common "chord track + melody +
-lyrics" sheet reads the melody cleanly. Export
-covers clef (with changes), key/time signatures, notes/chords, rests, durations,
+LilyPond chord-name tracks become `ChordSymbol`s at their musical onsets.
+Select one piece from a file of several `\score` blocks with `piece:` on either
+reader. `lilyPondScoreCount` counts the pieces and uses the same `playback:` mode
+as the readers. Export covers clef changes, key/time signatures, notes/chords,
+rests, durations,
 two voices, ties, pickup (`\partial`), articulations, ornaments, slurs (`(`/`)`)
 and tuplets, plus dynamics, repeat barlines, voltas and `\transposition`; 4/4
 and 2/2 engrave as the C / cut-C symbols by default. `multiPartToLilyPond`
@@ -767,8 +772,18 @@ and tablature (`TabLayoutEngine`) — mapping the display list to SVG shapes
 native SVG). Pass `fontFaceDataUri` (a `data:` URI of the engraving font) to
 embed it via `@font-face` for a self-contained file. The
 `smuflCodepoints` name→character table also lives in core now (shared by the
-Flutter painter and this emitter). Pure Dart, deterministic. *(Raster/PNG
-export rides the Flutter renderer — see the `crisp_notation` package.)*
+Flutter painter and this emitter). `subsetSvgFonts(svg)` can subset the embedded
+music and text fonts to the glyphs used in the document. PNG export uses the
+Flutter renderer.
+
+## PDF export (`crisp_notation_core`)
+
+`scoreLayoutToPdf`, `pagedLayoutToPdf`, and `multiPartPagesToPdf` produce PDF
+bytes from existing layouts. Provide music font bytes and a scale in points
+per staff space. For paged notation, use the page metrics to select paper,
+margins, and orientation. Supply a `PdfTextFont` for lyrics and other text that
+need glyphs beyond the built-in Latin-1 text font. When the font format
+supports subsetting, the writer embeds just the glyphs it uses.
 
 
 ## 5g. ABC notation (`crisp_notation_core`)
@@ -800,14 +815,13 @@ Export: `scoreToAbc(score, {unitLength, index = 1, title})` → an ABC tune stri
 chords, ties, tuplets, slurs, grace notes, staccato, `"C"` chord symbols and bar
 lines (repeats, double/final); a single lyric verse becomes a `w:` line.
 Accidentals are written relative to the key **in force**, so mid-tune `[K:…]`
-changes read back at pitch. **Export is single-voice** — there is no
-`staffSystemToAbc`.
+changes read back at pitch. Additional voices in a `Score` use `&` overlays
+and carry their own tuplets. The writer also emits tempo, navigation, dynamics,
+and chord symbols.
 
-Round-trip: both codecs funnel through the one `Score` model, so a score
-round-trips for the data ABC can represent. Export is a narrower subset than
-import (no navigation marks, dynamics, multi-measure rests or multi-voice), so an
-imported tune is **not** guaranteed to re-export byte-identically. Pure Dart,
-web-safe, no file I/O — pass the tune as a string.
+The reader and writer preserve the musical data the model and ABC share.
+The writer generates normalized ABC text from the score. Both functions
+operate on strings in pure Dart.
 
 ## 5h. Multi-part scores & staff systems (`crisp_notation_core`)
 
@@ -860,7 +874,7 @@ every staff of a multi-staff part — becomes one aligned staff. Multi-staff par
 `FormatException` on documents the subset cannot represent.
 
 **Layout.** `layoutStaffSystemSystems(document, settings, {required maxWidth,
-staffGap = 4.0, justify = true, gridAlign = true, hideEmptyStaves = false,
+staffGap = 4.0, justify = true, justifyLast = false, gridAlign = true, hideEmptyStaves = false,
 systemBreaks = const {}, showNoteNames = false, noteNameStyle =
 NoteNameStyle.letter})` → `StaffSystemSystems` breaks a `StaffSystem` into
 systems no wider than `maxWidth`. Measures are packed by the **widest** part so
@@ -877,7 +891,7 @@ carries `systems` / `maxWidth` and `heightWith(systemGap)`; each
 `partIndexOf(staff)` (the document part a staff shows when parts are hidden).
 
 `layoutMultiPartPages(document, settings, {required metrics, staffGap = 4.0,
-systemGap = 8, justifyVertically = true, justify = true, hideEmptyStaves = false,
+systemGap = 8, justifyVertically = true, justify = true, justifyLast = false, hideEmptyStaves = false,
 showNoteNames = false, noteNameStyle})` → `MultiPartPagedLayout` (`pages` /
 `metrics` / `systemWidth`) paginates a `MultiPartScore` on the same rules as
 `layoutPages`: pages of `MultiPartPageLayout` (`systems`, `justified`) holding
@@ -1138,7 +1152,7 @@ moat — all repaint-only, no relayout:
    unknown id: palm-mute/let-ring spans and annotation/chord-symbol placement.
    Treat that asymmetry as a known inconsistency rather than a guarantee — the
    direction of travel is to skip.
-5. **Zero dependencies** and the licensing rules of §1.
+6. **Zero dependencies** and the licensing rules of §1.
 
 ## 9. Quality gates
 
@@ -1148,8 +1162,8 @@ AOT layout benchmark within its linear-scaling gate (see [PERF.md](PERF.md)):
 
 | Suite | Scope |
 |---|---|
-| `crisp_notation_core` unit tests (~1390, 114 files) | theory tables + property sweeps, layout rules 1–14, layout edge/quality suites, DSL, SMuFL parsing, interchange round-trips, validation |
-| `crisp_notation` widget tests (~300, 36 files) | sizing, hit testing, gestures, ghost lifecycle, repaint/relayout policy, asset loading, pixel-level paint verification |
-| `crisp_notation_cli` tests (~75, 7 files) | command wiring, convert/render/info flows, interchange fixtures |
-| Golden corpus (135 scenes + hero) | all four clefs, all durations, dots, accidentals, chords, beams, rests, signatures, highlights, kid mode, ghost, fit-to-width, multi-part/grand-staff systems (macOS-generated) |
+| `crisp_notation_core` tests | Theory, layout invariants, the DSL, SMuFL metadata, reader robustness, and interchange round trips |
+| `crisp_notation` widget tests | Sizing, hit testing, gestures, repaint/relayout policy, and asset loading |
+| `crisp_notation_cli` tests | Real command execution, conversion, rendering, and interchange fixtures |
+| Golden corpus | SVG checks in CI and macOS PNG baselines for local pixel comparisons |
 | Example widget tests + integration test | real app boot, gallery scroll, place/select/clear flow, duration & clef controls — `flutter test integration_test -d macos` |
