@@ -11,6 +11,7 @@
 /// `**dynam` / `**text` spines. Pure Dart.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
@@ -25,6 +26,7 @@ import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import 'kern_rhythm.dart';
 
 const _clefCodes = {
   Clef.treble: 'G2',
@@ -160,8 +162,9 @@ String scoreToKern(Score score) {
   final hasChords = score.chordSymbols.isNotEmpty;
   final hasFigures = score.figuredBass.isNotEmpty;
   if ((verseCount > 0 || hasDyn || hasChords || hasFigures) && !multiVoice) {
-    return _kernWithExtraSpines(lines, score, verseCount, hasDyn, hasChords,
+    _kernWithExtraSpines(lines, score, verseCount, hasDyn, hasChords,
         hasFigures, slurStarts, slurEnds);
+    return _withTempoChanges(lines, [score]);
   }
 
   lines.add('**kern');
@@ -217,7 +220,7 @@ String scoreToKern(Score score) {
     lines.add(dup(lastEnd ? '=:|!' : _closingBar(score)));
     lines.add(dup('*v')); // merge the sub-spines back into one
     lines.add('*-');
-    return '${lines.join('\n')}\n';
+    return _withTempoChanges(lines, [score]);
   }
 
   // Element-level ties need to know the previous note's tie state.
@@ -236,9 +239,6 @@ String scoreToKern(Score score) {
       if (measure.timeChange != null) {
         lines.addAll(_meterLines(measure.timeChange!));
       }
-      // A mid-score tempo change is another `*MM` interpretation, exactly like
-      // the initial one — only the score-level tempo was ever written.
-      if (measure.tempoChange != null) lines.add(_mmLine(measure.tempoChange!));
     } else if (measure.startRepeat) {
       lines.add('=!|:'); // a repeat that starts at the very beginning
     }
@@ -282,7 +282,7 @@ String scoreToKern(Score score) {
       ? '=:|!'
       : _closingBar(score));
   lines.add('*-');
-  return '${lines.join('\n')}\n';
+  return _withTempoChanges(lines, [score]);
 }
 
 /// The Humdrum sections that carry the endings of [measures]: a section
@@ -382,7 +382,7 @@ String _repeatBar(bool endPrev, bool startCur,
 /// [lines] already holds the leading `!!!` reference records. A syllable that
 /// continues its word (hyphenToNext) is written with a trailing `-`; a note
 /// with no marking in a spine gets a null token (`.`).
-String _kernWithExtraSpines(
+void _kernWithExtraSpines(
     List<String> lines,
     Score score,
     int verseCount,
@@ -485,9 +485,6 @@ String _kernWithExtraSpines(
           lines.add(across(l, '*'));
         }
       }
-      if (measure.tempoChange != null) {
-        lines.add(across(_mmLine(measure.tempoChange!), '*'));
-      }
     } else if (measure.startRepeat) {
       lines.add(across('=!|:', '=!|:'));
     }
@@ -515,7 +512,6 @@ String _kernWithExtraSpines(
   final fbar = lastEnd ? '=:|!' : _closingBar(score);
   lines.add(across(fbar, fbar));
   lines.add(across('*-', '*-'));
-  return '${lines.join('\n')}\n';
 }
 
 /// Data rows for a two-voice [measure] as `voice1<TAB>voice2` lines, time-merged
@@ -700,7 +696,7 @@ MultiPartScore _flattenPartVoices(MultiPartScore mp) {
 /// another's onset gets a null token `.`), so an orchestral score keeps EVERY
 /// part (unlike [scoreToKern]'s single spine). Round-trips through
 /// `staffSystemFromKern`. Each part keeps its own clef/key; meter, tempo and
-/// repeats follow the lead part (they are document-global in this subset).
+/// repeats are shared by all parts.
 String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
   // Each part's row here carries only ONE voice (voice 1) — so a part that uses
   // voices 2-4 (e.g. a Chopin grand-staff hand with divisi) would lose them.
@@ -708,6 +704,7 @@ String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
   // so the per-part row-merge below keeps EVERY note. (Single-voice parts pass
   // through unchanged; `scoreToKern` already handles the one-part multi-voice
   // case via `*^` splits.)
+  final originalParts = multiPart.parts;
   // Endings, like repeats, follow the lead part.
   final sections = multiPart.parts.isEmpty
       ? (labels: const <int, String>{}, expansion: null)
@@ -754,15 +751,8 @@ String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
       lines.add(row((_) => l));
     }
   }
-  final t = lead.tempo;
-  if (t != null) {
-    final f = NoteDuration(t.beatUnit, dots: t.dots).toFraction();
-    final quarters = t.bpm * f.numerator * 4 / f.denominator;
-    final s = quarters == quarters.roundToDouble()
-        ? quarters.round().toString()
-        : quarters.toString();
-    lines.add(row((_) => '*MM$s'));
-  }
+  final tempo = originalParts.map((score) => score.tempo).nonNulls.firstOrNull;
+  if (tempo != null) lines.add(row((_) => _mmLine(tempo)));
   if (sections.expansion case final e?) lines.add(row((_) => e));
 
   Measure? measureOf(int p, int m) =>
@@ -831,7 +821,7 @@ String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
   final fbar = lastEnd ? '=:|!' : _closingBar(lead);
   lines.add(row((_) => fbar));
   lines.add(row((_) => '*-'));
-  return '${lines.join('\n')}\n';
+  return _withTempoChanges(lines, originalParts);
 }
 
 List<String> _meterLines(TimeSignature time) {
@@ -1028,6 +1018,122 @@ String _closingBar(Score score) =>
 String _mmLine(Tempo t) {
   final q = t.quarterBpm;
   return '*MM${q == q.roundToDouble() ? q.round() : q}';
+}
+
+/// Inserts time-aligned interpretations in any of the writer's spine layouts.
+String _withTempoChanges(List<String> lines, List<Score> parts) {
+  final changes = mergeStaffTempoChanges(parts);
+  if (changes.isEmpty) return '${lines.join('\n')}\n';
+
+  final rhythm = KernRhythm();
+  final rows = <({String text, Fraction? dataTime, String clockCell})>[];
+  var needsClockSpine = false;
+  var bar = 0;
+  var barStart = Fraction.zero;
+  final startsWithRepeat =
+      parts.first.measures.firstOrNull?.startRepeat ?? false;
+  var leadingBar = startsWithRepeat;
+
+  List<MapEntry<Fraction, Tempo>> changesInBar(int index) => [
+        for (final event
+            in changes[index]?.entries ?? const <MapEntry<Fraction, Tempo>>[])
+          if (Fraction.zero <= event.key) event,
+      ]..sort((a, b) => a.key.compareTo(b.key));
+
+  var pending = changesInBar(0);
+  var next = 0;
+  for (final line in lines) {
+    final cells = line.split('\t');
+    if (line.startsWith('!!')) {
+      rows.add((text: line, dataTime: null, clockCell: ''));
+      continue;
+    }
+    final isBar = line.startsWith('=');
+    final isInterpretation = line.startsWith('*');
+    final isLocalComment = line.startsWith('!');
+    if (!isInterpretation && !isLocalComment && rhythm.alignWrittenRow(cells)) {
+      needsClockSpine = true;
+    }
+    final at = rhythm.time;
+    if (!isInterpretation && !(isBar && leadingBar)) {
+      while (next < pending.length && pending[next].key <= at - barStart) {
+        final event = pending[next++];
+        final when = barStart + event.key;
+        // A leading barline distinguishes a first measure override from the
+        // opening tempo, which was emitted above the measure.
+        if (bar == 0 && when == Fraction.zero && !startsWithRepeat) {
+          rows.add((
+            text: List.filled(cells.length, '=1').join('\t'),
+            dataTime: null,
+            clockCell: '=1'
+          ));
+        }
+        rows.add((
+          text: [
+            for (var c = 0; c < cells.length; c++)
+              rhythm.isKernAt(c) ? _mmLine(event.value) : '*'
+          ].join('\t'),
+          dataTime: null,
+          clockCell: '*'
+        ));
+        if (when < at) {
+          needsClockSpine = true;
+          rows.add((
+            text: List.filled(cells.length, '.').join('\t'),
+            dataTime: when,
+            clockCell: ''
+          ));
+        }
+      }
+    }
+
+    final timed = rhythm.advance(cells);
+    rows.add((
+      text: line,
+      dataTime: timed ? at : null,
+      clockCell: switch (line[0]) {
+        '=' => cells.first,
+        '!' => '!',
+        '*' when line.startsWith('**') => '**recip',
+        '*' when cells.every((cell) => cell == '*-') => '*-',
+        '*' => '*',
+        _ => 'q',
+      },
+    ));
+    if (isBar) {
+      if (leadingBar) {
+        leadingBar = false;
+      } else {
+        bar++;
+      }
+      barStart = at;
+      pending = changesInBar(bar);
+      next = 0;
+    }
+  }
+
+  if (!needsClockSpine) return '${rows.map((row) => row.text).join('\n')}\n';
+  // A leading **recip spine supplies the duration of each data record.
+  // Notes in **kern retain their original durations even when a new record
+  // is needed between their starts and ends.
+  var nextTime = rhythm.time;
+  final output = <String>[];
+  for (final row in rows.reversed) {
+    if (row.clockCell.isEmpty && row.dataTime == null) {
+      output.add(row.text); // Global comments have no spine columns.
+      continue;
+    }
+    var cell = row.clockCell;
+    if (row.dataTime case final start?) {
+      final duration = nextTime - start;
+      cell = duration.numerator == 1
+          ? '${duration.denominator}'
+          : '${duration.denominator}%${duration.numerator}';
+      nextTime = start;
+    }
+    output.add('$cell\t${row.text}');
+  }
+  return '${output.reversed.join('\n')}\n';
 }
 
 /// A score's annotations grouped by the element they sit on.

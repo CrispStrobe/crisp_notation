@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve Humdrum tempo changes across staves, including changes during a sustained note.
 - Preserve MuseScore tempo changes within a measure, including positions during held notes and playback-only marks.
 - Preserve ABC tempo changes at their rhythmic positions and tie exported note fragments when a change falls during a held note.
 - Preserve MEI tempo changes within a measure, including playback-only tempos and changes anchored to tuplet notes.

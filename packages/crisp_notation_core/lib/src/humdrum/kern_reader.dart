@@ -10,6 +10,7 @@
 /// Pure Dart.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../internal/volta.dart';
 import '../layout/grand_staff.dart';
 import '../layout/multi_part.dart';
@@ -25,6 +26,7 @@ import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import 'kern_rhythm.dart';
 
 /// `**dynam` token → the model dynamic level (the inverse of `level.name`).
 final _dynamLevels = {for (final l in DynamicLevel.values) l.name: l};
@@ -82,14 +84,16 @@ int _writtenRecipFor(int n, int m) {
 }
 
 /// Parses a `**kern` document into a single-staff [Score]. The first `**kern`
-/// spine is read; other spines are ignored.
+/// spine supplies the notes. Tempo comes from the shared document clock.
 ///
 /// Throws [FormatException] on documents this subset cannot represent.
 Score scoreFromKern(String kern) {
   final lines = kern.split('\n');
   final cols = _kernSpineColumns(lines);
   if (cols.isEmpty) throw const FormatException('not a **kern document');
-  return _KernReader(lines, _spineLayout(lines), staffIndex: 0).read();
+  return _KernReader(lines, _spineLayout(lines), _kernTempos(lines),
+          staffIndex: 0)
+      .read();
 }
 
 /// Parses a two-spine `**kern` document into a [GrandStaff]. The two `**kern`
@@ -109,8 +113,9 @@ GrandStaff grandStaffFromKern(String kern) {
     throw const FormatException('grand staff needs two **kern spines');
   }
   final layout = _spineLayout(lines);
-  final a = _spineScore(lines, layout, 0);
-  final b = _spineScore(lines, layout, 1);
+  final tempos = _kernTempos(lines);
+  final a = _spineScore(lines, layout, tempos, 0);
+  final b = _spineScore(lines, layout, tempos, 1);
   final aUpper = _isUpperClef(a.clef);
   final bUpper = _isUpperClef(b.clef);
   // Clef-based assignment; fall back to column order (rightmost = upper).
@@ -137,16 +142,19 @@ StaffSystem staffSystemFromKern(String kern) {
   final layout = _spineLayout(lines);
   // Kern staves are tagged 0..N-1 left to right; the rightmost (highest tag) is
   // the highest-sounding part, so it goes on top.
+  final tempos = _kernTempos(lines);
   final staves = [
-    for (var s = cols.length - 1; s >= 0; s--) _spineScore(lines, layout, s)
+    for (var s = cols.length - 1; s >= 0; s--)
+      _spineScore(lines, layout, tempos, s)
   ];
   return StaffSystem(staves);
 }
 
 /// Reads one kern staff (by its 0-based index) into a [Score], giving its
 /// element ids a staff-specific prefix so they stay unique across staves.
-Score _spineScore(List<String> lines, List<List<int>> layout, int staffIndex) =>
-    _KernReader(lines, layout,
+Score _spineScore(List<String> lines, List<List<int>> layout,
+        _KernTempos tempos, int staffIndex) =>
+    _KernReader(lines, layout, tempos,
             staffIndex: staffIndex, idPrefix: 's${staffIndex}e')
         .read();
 
@@ -167,7 +175,7 @@ List<List<int>> _spineLayout(List<String> lines) {
     }
     final cols = line.split('\t');
     if (cols.any((t) => t.startsWith('**'))) {
-      spines = [for (final t in cols) _isKernSpine(t) ? kernNext++ : -1];
+      spines = [for (final t in cols) isKernSpine(t) ? kernNext++ : -1];
       perLine.add(List.of(spines));
       continue;
     }
@@ -200,22 +208,16 @@ List<List<int>> _spineLayout(List<String> lines) {
   return perLine;
 }
 
-/// Whether [interp] is a kern-family exclusive interpretation — plain `**kern`
-/// or extended `**ekern` (the encoding SMT optical music recognition emits,
-/// e.g. `**ekern_1.0`).
-bool _isKernSpine(String interp) =>
-    interp == '**kern' || interp.startsWith('**ekern');
-
 /// The tab-column indices that carry a kern-family exclusive interpretation,
 /// taken from the first record that declares any. Empty when the document has
 /// none.
 List<int> _kernSpineColumns(List<String> lines) {
   for (final raw in lines) {
     final cols = raw.trimRight().split('\t');
-    if (!cols.any(_isKernSpine)) continue;
+    if (!cols.any(isKernSpine)) continue;
     return [
       for (var i = 0; i < cols.length; i++)
-        if (_isKernSpine(cols[i])) i,
+        if (isKernSpine(cols[i])) i,
     ];
   }
   return const [];
@@ -233,6 +235,45 @@ bool _isUpperClef(Clef clef) => switch (clef) {
       _ => false,
     };
 
+typedef _KernTempos = ({
+  Tempo? initial,
+  Map<int, (Fraction, Tempo)> atLine,
+});
+
+_KernTempos _kernTempos(List<String> lines) {
+  final changes = <int, (Fraction, Tempo)>{};
+  if (!lines.any((line) => line.contains('*MM'))) {
+    return (initial: null, atLine: changes);
+  }
+  final rhythm = KernRhythm();
+  Tempo? initial;
+  var barStart = Fraction.zero;
+  var inMeasure = false;
+  for (final (index, line) in lines.indexed) {
+    final cells = line.trimRight().split('\t');
+    if (cells.first.startsWith('=')) {
+      barStart = rhythm.time;
+      inMeasure = true;
+    }
+    // A conflicting mark in the rightmost kern spine wins (upper staff).
+    for (var c = cells.length - 1; c >= 0; c--) {
+      final token = cells[c];
+      if (!rhythm.isKernAt(c) || !token.startsWith('*MM')) continue;
+      final bpm = double.tryParse(token.substring(3));
+      if (bpm == null || !bpm.isFinite || bpm <= 0) continue;
+      final tempo = Tempo(bpm);
+      if (inMeasure) {
+        changes[index] = (rhythm.time - barStart, tempo);
+      } else {
+        initial = tempo;
+      }
+      break;
+    }
+    if (rhythm.advance(cells)) inMeasure = true;
+  }
+  return (initial: initial, atLine: changes);
+}
+
 class _KernReader {
   final List<String> lines;
   // Per-line staff tag for each tab column (from `_spineLayout`).
@@ -241,7 +282,8 @@ class _KernReader {
   // this index in [layout]; the first is voice 1, a second is voice 2).
   final int staffIndex;
   final String idPrefix;
-  _KernReader(this.lines, this.layout,
+  final _KernTempos tempos;
+  _KernReader(this.lines, this.layout, this.tempos,
       {required this.staffIndex, this.idPrefix = 'e'});
 
   int _nextId = 0;
@@ -406,6 +448,9 @@ class _KernReader {
     for (var li = 0; li < lines.length; li++) {
       final line = lines[li].trimRight();
       if (line.isEmpty) continue;
+      if (tempos.atLine[li] case (final onset, final tempo)) {
+        _pendingTempos[onset] = tempo;
+      }
       if (line.startsWith('!')) {
         if (line.startsWith('!!!')) {
           _reference(line);
@@ -421,7 +466,9 @@ class _KernReader {
           // are made of almost nothing else: 68,161 `!LO:…` layout directives
           // against 58 plain comments across 3,000 corpus files — and those 58
           // are `null` and `.`. Reading them all cost 204 round trips.
-          final body = line.split('\t').first.substring(1);
+          final cells = line.split('\t');
+          final firstKern = layout[li].indexWhere((tag) => tag >= 0);
+          final body = cells[firstKern.clamp(0, cells.length - 1)].substring(1);
           if (!_localDirective.hasMatch(body)) {
             final text = body.trim();
             if (text.isNotEmpty) _pendingAnnotations.add(text);
@@ -482,6 +529,7 @@ class _KernReader {
           _measures[_measures.length - 1] =
               _measures.last.copyWith(endRepeat: true);
         }
+        _pendingTempos.clear();
         _pendingStartRepeat = token.contains('|:');
       } else if (token.startsWith('*>[')) {
         // The expansion list: the order sections are played in. It says which
@@ -605,7 +653,7 @@ class _KernReader {
       annotations: _annotations,
       chordSymbols: _chordSymbols,
       figuredBass: _figuredBass,
-      tempo: _tempo,
+      tempo: tempos.initial,
       metadata: ScoreMetadata(
         title: _title,
         composer: _composer,
@@ -617,7 +665,6 @@ class _KernReader {
   }
 
   String? _title, _composer, _lyricist, _copyright, _instrument;
-  Tempo? _tempo;
 
   /// Parses a `!!!KEY: value` bibliographic reference record.
   void _reference(String line) {
@@ -660,7 +707,7 @@ class _KernReader {
     }
   }
 
-  Tempo? _pendingTempoChange;
+  final _pendingTempos = <Fraction, Tempo>{};
   final _pendingInlineClefs = <InlineClefChange>[];
 
   /// A Humdrum local DIRECTIVE (`!LO:…` layout and friends) rather than a text
@@ -679,10 +726,9 @@ class _KernReader {
       for (var v = 0; v < _extraRatios.length; v++)
         _nestedSpansOf(_extraVoices[v], _extraRatios[v]),
     ];
-    _measures.add(Measure(
+    final measure = Measure(
       main,
       barline: barline,
-      tempoChange: _pendingTempoChange,
       inlineClefs: List.of(_pendingInlineClefs),
       voice2: extra[0].$1,
       voice3: extra[1].$1,
@@ -702,10 +748,12 @@ class _KernReader {
       voltaNumbers:
           (_sectionVolta?.length ?? 0) > 1 ? _sectionVolta! : const [],
       navigation: _pendingNav,
-    ));
+    );
+    _measures.add(_pendingTempos.isEmpty
+        ? measure
+        : withMeasureTempoChanges(measure, _pendingTempos));
     _pendingStartRepeat = false;
     _pendingNav = null;
-    _pendingTempoChange = null;
     _pendingInlineClefs.clear();
     _current = <MusicElement>[];
     _extraVoices = [<MusicElement>[], <MusicElement>[], <MusicElement>[]];
@@ -959,19 +1007,6 @@ class _KernReader {
     } else if (token.startsWith('*I"')) {
       final name = token.substring(3).trim();
       if (name.isNotEmpty) _instrument = name;
-    } else if (token.startsWith('*MM')) {
-      final bpm = double.tryParse(token.substring(3));
-      if (bpm != null) {
-        // ⚠️ POSITION decides, not order. A `*MM` before any music is the
-        // score's tempo; one after a bar has closed is a CHANGE on the bar it
-        // precedes — a piece whose only marking is a mid-score change has no
-        // earlier `*MM`, so "is this the first one?" gets it wrong.
-        if (_measures.isEmpty && _current.isEmpty) {
-          _tempo ??= Tempo(bpm);
-        } else {
-          _pendingTempoChange = Tempo(bpm);
-        }
-      }
     }
   }
 

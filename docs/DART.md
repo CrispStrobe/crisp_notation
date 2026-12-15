@@ -77,6 +77,9 @@ at the quantized position. A tempo change at that tick moves with the meter.
 Within each track, it assigns overlapping notes to up to four notation
 voices. A track needing more voices uses a single-voice approximation.
 Export sustains a tied pitch through its following notes.
+Humdrum import reads `*MM` against the shared rhythm across staves.
+`scoreToKern` and `multiPartToKern` add a `**recip` timing spine when
+a tempo change needs its own row during a sustained note.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.

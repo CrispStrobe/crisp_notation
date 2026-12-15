@@ -111,7 +111,7 @@ default. Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
 measure visits. The map applies `Measure.tempoChange` at each barline and
 `Measure.inlineTempos` at their offsets in whole notes from the start of
-the measure. MusicXML, MEI, LilyPond, ABC, and MuseScore interchange and MIDI
+the measure. MusicXML, MEI, LilyPond, ABC, MuseScore, and Humdrum interchange and MIDI
 playback use these offsets. MEI uses decimal beat positions and can reference
 a note to preserve an exact tuplet onset. When an onset has a recurring decimal
 and no note to reference, MEI export writes it to eight decimal places
@@ -123,7 +123,9 @@ stays the same. ABC export writes a visible `Q:` field for playback-only
 changes. MuseScore XML uses relative positions to store a change during a
 held note and preserves the visibility of active tempo marks. Its
 metronome glyph and stored playback rate determine the beat unit and BPM
-read into the score.
+read into the score. Humdrum `*MM` stores quarter notes per minute and imports
+as a printed quarter-note tempo. Export adds a leading `**recip` spine when
+needed to position a change between notes while keeping their durations.
 Engraving places printed metronome marks at these offsets, including when a
 change falls between notes. A printed MusicXML mark with a separate
 playback offset uses the playback position. A staff system draws marks

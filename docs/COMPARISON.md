@@ -57,11 +57,12 @@ width.
 | Horizontal spacing | Clefs, accidentals, lyrics, dots, and chord symbols where the line is crowded. |
 | Vertical spacing | Slurs and dynamics near adjacent staves, lyric rows, and systems on a page. |
 | Line and page breaks | Instrument labels, indented first systems, explicit breaks, and the final system. `--justify-last` lets the final system stretch toward the margin. |
-| Follow-along playback | Use `timeline` for element IDs, exact onsets and durations, measure indices, and repeat order. Add `--score-tempo` for elapsed time, including tempo changes between beats imported from MIDI, MusicXML, MEI, LilyPond, ABC, or MuseScore. For sounding pitches, match note IDs against the score with `pitchesForElements`. |
+| Follow-along playback | Use `timeline` for element IDs, exact onsets and durations, measure indices, and repeat order. Add `--score-tempo` for elapsed time, including tempo changes between beats imported from MIDI, MusicXML, MEI, LilyPond, ABC, MuseScore, or Humdrum. For sounding pitches, match note IDs against the score with `pitchesForElements`. |
 
-Verovio's MIDI and timemap apply tempo changes at measure starts.
-Use `crisp_notation timeline score.mei --score-tempo` or convert to MIDI
-with crisp_notation when the score changes tempo inside a bar.
+In Verovio 6.3.0, the MEI and Humdrum examples with mid-bar changes used
+one tempo per measure in the timemap. Use
+`crisp_notation timeline score.mei --score-tempo` or convert to MIDI with
+crisp_notation when you need the timing of each change inside a bar.
 [Verovio timemap documentation](https://book.verovio.org/toolkit-reference/output-formats.html#timemap)
 
 A timing comparison and a visual comparison answer different questions.
