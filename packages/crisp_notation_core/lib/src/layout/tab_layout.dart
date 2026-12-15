@@ -7,8 +7,8 @@
 /// (string, fret) on the tuning — a chord's tones to distinct strings, so two
 /// never collide on one line — drawn as a digit centered on its string line
 /// (the line is broken behind the digit). Rhythm is shown with
-/// stems, flags and beams **below** the staff (half and quarter both draw a
-/// plain stem — the tab convention leaves them distinguished by context).
+/// separate stems, flags and beams for each voice. Voices share columns at
+/// matching onsets. The first voice's rhythm sits below the staff.
 library;
 
 import 'dart:math';
@@ -22,6 +22,7 @@ import '../tablature/chord_diagram.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import '../theory/time_signature.dart';
 import '../theory/tuning.dart';
 import 'barline_pen.dart';
 import 'layout_settings.dart';
@@ -29,7 +30,7 @@ import 'score_layout.dart';
 
 part 'tab_techniques.dart';
 
-/// One rhythmic column below the staff: its x, duration and measure onset.
+/// One voice’s rhythmic event, with its x, duration and measure onset.
 class _Col {
   final double x;
   final NoteDuration duration;
@@ -77,7 +78,7 @@ class TabLayoutEngine {
     final regions = <ElementRegion>[];
     final measureRegions = <MeasureRegion>[];
     final breaks = List.generate(n, (_) => <(double, double)>[]);
-    final measureCols = <List<_Col>>[];
+    final measureCols = <(TimeSignature?, List<List<_Col>>)>[];
     // note id -> (x, y) of its (first) fret digit, for slide/legato spans.
     final anchor = <String, (double, double)>{};
     // Per-note fret-digit overrides: dead notes show "x", ghost notes "(n)".
@@ -143,95 +144,132 @@ class TabLayoutEngine {
       },
     );
 
+    var meter = score.timeSignature;
     for (var m = 0; m < score.measures.length; m++) {
       final measure = score.measures[m];
+      meter = measure.timeChange ?? meter;
       if (measure.startRepeat) x = pen.startRepeat(x);
       final startX = x;
-      final cols = <_Col>[];
-      var onset = Fraction.zero;
-      for (var i = 0; i < measure.elements.length; i++) {
-        final element = measure.elements[i];
-        final dur = measure.effectiveDurationAt(i);
-        if (element is! NoteElement) {
-          cols.add(_Col(x, element.duration, onset, true));
-          x += _advance(element.duration, s);
-          onset += dur;
-          continue;
+      final cols = List.generate(4, (_) => <_Col>[]);
+      final events = <Fraction, List<(int, MusicElement)>>{};
+      var voiceCount = 0;
+      var barEnd = Fraction.zero;
+      for (var voice = 0; voice < cols.length; voice++) {
+        final lane = measure.voiceAt(voice);
+        if (lane.isEmpty) continue;
+        voiceCount++;
+        var onset = Fraction.zero;
+        for (final (index, element) in lane.indexed) {
+          (events[onset] ??= []).add((voice, element));
+          onset += measure.effectiveDurationAt(index, voice: voice);
         }
-        cols.add(_Col(x, element.duration, onset, false));
-        var left = double.infinity;
-        var right = -double.infinity;
-        // Grace notes: small fret digits crammed into the gap just left of the
-        // principal note, each connected to it by a legato arc (a slash marks
-        // an acciaccatura). Drawn before the principal so its arc can reach the
-        // principal's string once placed.
-        final grace = _layoutGrace(
-            primitives, breaks, element, effTuning, x, yOfString, s);
-        if (grace != null) left = min(left, grace.$1);
-        // Assign every chord tone to a distinct string (a pinned voicing wins;
-        // otherwise auto-assign so two notes never collide on one line).
-        final placement =
-            _placeChord(element.pitches, effTuning, voicing[element.id]);
-        double? mainY;
-        for (var pi = 0; pi < element.pitches.length; pi++) {
-          final place = placement[pi];
-          if (place == null) continue;
-          final (stringIndex, fret) = place;
-          final text = switch (noteStyle[element.id]) {
-            TabNoteStyle.dead => 'x',
-            TabNoteStyle.ghost => '($fret)',
-            final s? when isHarmonicStyle(s) => '<$fret>',
-            _ => '$fret',
-          };
-          final halfW = 0.28 * fretSize * text.length;
-          final y = yOfString(stringIndex);
-          mainY ??= y;
-          primitives.add(TextPrimitive(
-            text,
-            Point(x, y + 0.32 * fretSize),
-            size: fretSize,
-            elementId: element.id,
-          ));
-          breaks[stringIndex].add((x - halfW - 0.1, x + halfW + 0.1));
-          left = min(left, x - halfW);
-          right = max(right, x + halfW);
-          if (element.id != null) {
-            anchor.putIfAbsent(element.id!, () => (x, y));
+        if (onset > barEnd) barEnd = onset;
+      }
+      final severalVoices = voiceCount > 1;
+      final onsets = events.keys.toList()..sort();
+      for (final (index, onset) in onsets.indexed) {
+        final column = events[onset]!;
+        final stringRightEdges = <int, double>{};
+        var columnRight = x;
+        for (final (voice, element) in column) {
+          if (element is! NoteElement) {
+            cols[voice].add(_Col(x, element.duration, onset, true));
+            continue;
+          }
+          final placement =
+              _placeChord(element.pitches, effTuning, voicing[element.id]);
+          final digits = [
+            for (final (string, fret) in placement.nonNulls)
+              (
+                string: string,
+                text: switch (noteStyle[element.id]) {
+                  TabNoteStyle.dead => 'x',
+                  TabNoteStyle.ghost => '($fret)',
+                  final style? when isHarmonicStyle(style) => '<$fret>',
+                  _ => '$fret',
+                }
+              ),
+          ];
+          var noteX = x;
+          for (final digit in digits) {
+            if (stringRightEdges[digit.string] case final right?) {
+              noteX = max(noteX, right + 0.3 + _digitHalfWidth(digit.text));
+            }
+          }
+          cols[voice].add(_Col(noteX, element.duration, onset, false));
+          var left = double.infinity;
+          var right = -double.infinity;
+          var top = double.infinity;
+          var bottom = -double.infinity;
+          // Grace notes: small fret digits crammed into the gap just left of the
+          // principal note, each connected to it by a legato arc (a slash marks
+          // an acciaccatura). Drawn before the principal so its arc can reach the
+          // principal's string once placed.
+          final grace = _layoutGrace(
+              primitives, breaks, element, effTuning, noteX, yOfString, s);
+          if (grace != null) left = min(left, grace.$1);
+          double? mainY;
+          for (final (:string, :text) in digits) {
+            final halfW = _digitHalfWidth(text);
+            final y = yOfString(string);
+            mainY ??= y;
+            primitives.add(TextPrimitive(
+              text,
+              Point(noteX, y + 0.32 * fretSize),
+              size: fretSize,
+              elementId: element.id,
+            ));
+            breaks[string].add((noteX - halfW - 0.1, noteX + halfW + 0.1));
+            stringRightEdges[string] = noteX + halfW;
+            left = min(left, noteX - halfW);
+            right = max(right, noteX + halfW);
+            top = min(top, y - 0.65);
+            bottom = max(bottom, y + 0.65);
+            if (element.id != null) {
+              anchor.putIfAbsent(element.id!, () => (noteX, y));
+            }
+          }
+          // A legato arc from the nearest grace up to the principal note.
+          if (grace != null && mainY != null) {
+            final (gx, gy) = (grace.$2, grace.$3);
+            final topY = min(gy, mainY) - 1.0;
+            primitives.add(CurvePrimitive(
+              Point(gx + 0.15, gy - 0.5),
+              Point(gx + 0.15, topY),
+              Point(noteX - 0.3, topY),
+              Point(noteX - 0.3, mainY - 0.5),
+              thickness: 0.1,
+            ));
+          }
+          // Artificial / pinch / tapped / semi / feedback harmonics keep the
+          // angle-bracketed fret but add a small label above the column.
+          final hLabel = harmonicLabel(noteStyle[element.id]);
+          if (hLabel != null && left.isFinite) {
+            primitives.add(TextPrimitive(
+              hLabel,
+              Point(noteX, -0.6),
+              size: 1.0,
+              elementId: element.id,
+            ));
+          }
+          columnRight = max(columnRight, right);
+          if (element.id != null && left.isFinite) {
+            regions.add(ElementRegion(
+              element.id!,
+              severalVoices && top.isFinite
+                  ? Rectangle(left, top, right - left, bottom - top)
+                  : Rectangle(left, -0.3, right - left, bottomY + 3.6),
+            ));
           }
         }
-        // A legato arc from the nearest grace up to the principal note.
-        if (grace != null && mainY != null) {
-          final (gx, gy) = (grace.$2, grace.$3);
-          final topY = min(gy, mainY) - 1.0;
-          primitives.add(CurvePrimitive(
-            Point(gx + 0.15, gy - 0.5),
-            Point(gx + 0.15, topY),
-            Point(x - 0.3, topY),
-            Point(x - 0.3, mainY - 0.5),
-            thickness: 0.1,
-          ));
+        if (severalVoices) {
+          final end = index + 1 < onsets.length ? onsets[index + 1] : barEnd;
+          x = max(x + _advance((end - onset).toDouble(), s), columnRight + 1);
+        } else {
+          x += _advance(column.single.$2.duration.toFraction().toDouble(), s);
         }
-        // Artificial / pinch / tapped / semi / feedback harmonics keep the
-        // angle-bracketed fret but add a small label above the column.
-        final hLabel = harmonicLabel(noteStyle[element.id]);
-        if (hLabel != null && left.isFinite) {
-          primitives.add(TextPrimitive(
-            hLabel,
-            Point(x, -0.6),
-            size: 1.0,
-            elementId: element.id,
-          ));
-        }
-        if (element.id != null && left.isFinite) {
-          regions.add(ElementRegion(
-            element.id!,
-            Rectangle(left, -0.3, right - left, bottomY + 3.6),
-          ));
-        }
-        x += _advance(element.duration, s);
-        onset += dur;
       }
-      measureCols.add(cols);
+      measureCols.add((meter, cols));
       x = max(x, startX + 2.0);
       // Pin the barline to the paired staff's absolute position, when asked.
       if (barlineXs != null && m < barlineXs.length) {
@@ -264,15 +302,6 @@ class TabLayoutEngine {
       final (lead, inkWidth) = pen.ink(style);
       pen.barline(style, x);
       width = style == BarlineStyle.none ? x : x + lead + inkWidth;
-    }
-
-    // Rhythm: stems, flags and beams below the staff.
-    final beatUnit = score.timeSignature?.beatUnit ?? 4;
-    final beatFrac = Fraction(1, beatUnit).toDouble();
-    final stemTop = bottomY + 0.4;
-    final stemBottom = stemTop + 2.4;
-    for (final cols in measureCols) {
-      _layoutRhythm(primitives, cols, stemTop, stemBottom, beatFrac, s);
     }
 
     // Slides (reuse `Score.glissandos`): a diagonal line between the two frets.
@@ -391,7 +420,7 @@ class TabLayoutEngine {
       Articulation.fermata,
     };
     for (final measure in score.measures) {
-      for (final el in measure.elements) {
+      for (final el in measure.voices.expand((voice) => voice)) {
         if (el is! NoteElement || el.id == null) continue;
         final at = anchor[el.id];
         if (at == null) continue;
@@ -543,7 +572,7 @@ class TabLayoutEngine {
     // Arpeggio / brush: a wavy vertical line through the strings at the chord,
     // with an arrowhead giving the roll direction (up = low→high).
     for (final measure in score.measures) {
-      for (final el in measure.elements) {
+      for (final el in measure.voices.expand((voice) => voice)) {
         if (el is! NoteElement || el.arpeggio == null || el.id == null) {
           continue;
         }
@@ -625,7 +654,7 @@ class TabLayoutEngine {
       maxY = max(maxY, max(a, b));
     }
 
-    for (final p in primitives) {
+    void include(LayoutPrimitive p) {
       switch (p) {
         case GlyphPrimitive(:final smuflName, :final position, :final scale):
           final box = meta.bBoxOf(smuflName);
@@ -648,6 +677,26 @@ class TabLayoutEngine {
           span(position.y - 0.8 * size, position.y + 0.25 * size);
       }
     }
+
+    primitives.forEach(include);
+
+    // Each voice has its own stems and beams. Alternate sides, using
+    // a second row on each side when a third or fourth voice is present.
+    final rhythm = <LayoutPrimitive>[];
+    final upperEdge = minY;
+    for (final (meter, cols) in measureCols) {
+      final beatFrac = 1 / (meter?.beatUnit ?? 4);
+      for (final (voice, lane) in cols.indexed) {
+        final direction = voice.isOdd ? -1.0 : 1.0;
+        final edge = voice.isOdd ? upperEdge : bottomY;
+        final stemStart = edge + direction * (0.4 + (voice ~/ 2) * 3.2);
+        _layoutRhythm(
+            rhythm, lane, stemStart, stemStart + direction * 2.4, beatFrac, s);
+      }
+    }
+
+    primitives.addAll(rhythm);
+    rhythm.forEach(include);
     const pad = 0.3;
 
     return ScoreLayout(
@@ -723,17 +772,18 @@ class TabLayoutEngine {
   void _layoutRhythm(
     List<LayoutPrimitive> primitives,
     List<_Col> cols,
-    double stemTop,
-    double stemBottom,
+    double stemStart,
+    double stemEnd,
     double beatFrac,
     LayoutSettings s,
   ) {
+    final up = stemEnd < stemStart;
     // Stems for every stemmed (half-or-shorter) note.
     for (final col in cols) {
       if (col.isRest || !_hasStem(col.duration.base)) continue;
       primitives.add(LinePrimitive(
-        Point(col.x, stemTop),
-        Point(col.x, stemBottom),
+        Point(col.x, stemStart),
+        Point(col.x, stemEnd),
         thickness: s.stemThickness,
       ));
     }
@@ -758,22 +808,23 @@ class TabLayoutEngine {
         j++;
       }
       if (j > i) {
-        _drawBeams(
-            primitives, cols.sublist(i, j + 1), stemBottom, subdivFrac, s);
+        _drawBeams(primitives, cols.sublist(i, j + 1), stemEnd, subdivFrac, s,
+            up: up);
       } else {
-        _drawFlag(primitives, col, stemBottom, s);
+        _drawFlag(primitives, col, stemEnd, s, up: up);
       }
       i = j + 1;
     }
   }
 
   void _drawBeams(List<LayoutPrimitive> primitives, List<_Col> run,
-      double stemBottom, double subdivFrac, LayoutSettings s) {
+      double stemEnd, double subdivFrac, LayoutSettings s,
+      {required bool up}) {
     final maxLevel = run.map((c) => _beamCount(c.duration.base)).reduce(max);
     int subWindow(_Col c) => (c.onset.toDouble() / subdivFrac).floor();
     for (var level = 1; level <= maxLevel; level++) {
       final offset = (s.beamThickness + s.beamSpacing) * (level - 1);
-      final y = stemBottom - offset; // stack upward from the stem ends
+      final y = stemEnd + (up ? offset : -offset);
       var k = 0;
       while (k < run.length) {
         if (_beamCount(run[k].duration.base) < level) {
@@ -802,18 +853,23 @@ class TabLayoutEngine {
     }
   }
 
-  void _drawFlag(List<LayoutPrimitive> primitives, _Col col, double stemBottom,
-      LayoutSettings s) {
-    final glyph = switch (col.duration.base) {
-      DurationBase.eighth => SmuflGlyph.flag8thDown,
-      DurationBase.sixteenth => SmuflGlyph.flag16thDown,
-      DurationBase.thirtySecond => SmuflGlyph.flag32ndDown,
-      DurationBase.sixtyFourth => SmuflGlyph.flag64thDown,
+  void _drawFlag(List<LayoutPrimitive> primitives, _Col col, double stemEnd,
+      LayoutSettings s,
+      {required bool up}) {
+    final glyph = switch ((col.duration.base, up)) {
+      (DurationBase.eighth, false) => SmuflGlyph.flag8thDown,
+      (DurationBase.eighth, true) => SmuflGlyph.flag8thUp,
+      (DurationBase.sixteenth, false) => SmuflGlyph.flag16thDown,
+      (DurationBase.sixteenth, true) => SmuflGlyph.flag16thUp,
+      (DurationBase.thirtySecond, false) => SmuflGlyph.flag32ndDown,
+      (DurationBase.thirtySecond, true) => SmuflGlyph.flag32ndUp,
+      (DurationBase.sixtyFourth, false) => SmuflGlyph.flag64thDown,
+      (DurationBase.sixtyFourth, true) => SmuflGlyph.flag64thUp,
       _ => null,
     };
     if (glyph == null) return;
     primitives.add(
-        GlyphPrimitive(glyph, Point(col.x - s.stemThickness / 2, stemBottom)));
+        GlyphPrimitive(glyph, Point(col.x - s.stemThickness / 2, stemEnd)));
   }
 
   /// The conventional label for a bend of [steps] whole steps.
@@ -902,10 +958,8 @@ class TabLayoutEngine {
 
   static int _beamCount(DurationBase base) => base.flagCount;
 
-  double _advance(NoteDuration duration, LayoutSettings s) {
-    final baseLog2 = duration.base.log2Value.toDouble();
-    final dotLog2 = [0.0, log(1.5) / ln2, log(1.75) / ln2][duration.dots];
-    return max(
-        2.0, s.spacingBase + s.spacingPerLog2 * (4 + baseLog2 + dotLog2));
-  }
+  static double _digitHalfWidth(String text) => 0.28 * fretSize * text.length;
+
+  double _advance(double duration, LayoutSettings s) =>
+      max(2.0, s.spacingBase + s.spacingPerLog2 * (4 + log(duration) / ln2));
 }

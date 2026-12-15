@@ -69,6 +69,30 @@ void main() {
     expect(low.tabTop, greaterThan(high.tabTop));
   });
 
+  test('paired notation leaves room for rhythms above a four-voice tab', () {
+    final base = Score.simple(notes: 'e2:q | a2:q');
+    List<MusicElement> lane(String notes, String id) => [
+          (Score.simple(notes: notes).measures.single.elements.single
+                  as NoteElement)
+              .copyWith(id: id),
+        ];
+    final score = base.copyWith(measures: [
+      base.measures.first.copyWith(
+        voice2: lane('d3:q', 'two'),
+        voice3: lane('b3:q', 'three'),
+        voice4: lane('e4:q', 'four'),
+      ),
+      base.measures.last,
+    ]);
+    final pair = layoutNotationTab(score, Tuning.standardGuitar, settings);
+    expect(pair.tab.regions.map((r) => r.elementId),
+        containsAll(['e0', 'two', 'three', 'four']));
+    expect(pair.tabTop + pair.tab.top, greaterThan(pair.notation.height));
+    for (final (i, tabBar) in pair.tab.measureRegions.indexed) {
+      expect(tabBar.endX, closeTo(pair.notation.measureRegions[i].endX, 1e-6));
+    }
+  });
+
   test('a four-string tuning (bass) also aligns', () {
     final pair = pairOf('e1:q a1 d2 g2 | c2:h e2:h', Tuning.standardBass);
     final n = pair.notation.measureRegions;

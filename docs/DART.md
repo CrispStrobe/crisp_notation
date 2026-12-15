@@ -169,6 +169,10 @@ tab-line order. The layout can choose playable frets from pitches and
 respects `TabVoicing` for explicitly assigned strings. Preserve imported
 string assignments when the fingering matters.
 
+Tab voices share rhythmic columns at equal onsets and have separate stems
+and beams. `layoutNotationTab` keeps the barlines aligned and leaves space
+for the rhythm drawn above the tab staff.
+
 ## Schedule playback and follow a performance
 
 Use `playbackTimeline` for element IDs, exact start times, and durations

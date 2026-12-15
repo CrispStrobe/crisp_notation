@@ -96,6 +96,75 @@ void main() {
     expect(layout.primitives.whereType<BeamPrimitive>(), hasLength(2));
   });
 
+  test('voices align at exact tuplet onsets and beam on separate sides', () {
+    final bass = Score.simple(notes: 'e2:q a2');
+    final treble = Score.simple(notes: 'e4:e f4 g4 a4');
+    final voice2 = [
+      for (final (i, note) in treble.measures.single.elements.indexed)
+        (note as NoteElement).copyWith(id: 'treble$i'),
+    ];
+    final source = bass.copyWith(measures: [
+      bass.measures.single.copyWith(
+        voice2: voice2,
+        tuplets: const [TupletSpan(0, 2, actual: 3, normal: 2, voice: 1)],
+      ),
+    ]);
+    final layout = tabOf(source);
+    final digits = {
+      for (final item in layout.primitives.whereType<TextPrimitive>())
+        item.elementId: item,
+    };
+    expect(digits, hasLength(6));
+    expect(digits['treble0']!.position.x, digits['e0']!.position.x);
+    expect(digits['treble3']!.position.x, digits['e1']!.position.x);
+    expect(
+        digits['treble1']!.position.x, lessThan(digits['treble2']!.position.x));
+    expect(digits['treble2']!.position.x, lessThan(digits['e1']!.position.x));
+    final bassRegion = layout.regions.singleWhere((r) => r.elementId == 'e0');
+    final trebleRegion =
+        layout.regions.singleWhere((r) => r.elementId == 'treble0');
+    expect(bassRegion.bounds.intersection(trebleRegion.bounds), isNull);
+
+    final upperBeam = layout.primitives.whereType<BeamPrimitive>().single;
+    expect(upperBeam.start.y, lessThan(0));
+    expect(upperBeam.start.x, digits['treble0']!.position.x);
+    expect(upperBeam.end.x, digits['treble2']!.position.x);
+    expect(
+      layout.primitives.whereType<GlyphPrimitive>().map((g) => g.smuflName),
+      contains(SmuflGlyph.flag8thUp),
+    );
+  });
+
+  test('simultaneous notes pinned to one string have separate fret digits', () {
+    final base = Score.simple(notes: 'e4:q e4');
+    final other = Score.simple(notes: 'g4:q');
+    final source = base.copyWith(
+      measures: [
+        base.measures.single.copyWith(voice2: [
+          (other.measures.single.elements.single as NoteElement)
+              .copyWith(id: 'upper'),
+        ]),
+      ],
+      tabVoicings: const [
+        TabVoicing('e0', [0]),
+        TabVoicing('upper', [0])
+      ],
+      vibratos: const [Vibrato('upper')],
+    );
+    final layout = tabOf(source);
+    final regions = {
+      for (final region in layout.regions) region.elementId: region
+    };
+    expect(
+        regions['e0']!.bounds.right, lessThan(regions['upper']!.bounds.left));
+    expect(
+        regions['upper']!.bounds.right, lessThan(regions['e1']!.bounds.left));
+    final frets = layout.primitives.whereType<TextPrimitive>().toList();
+    expect(frets.map((digit) => digit.text), ['0', '3', '0']);
+    expect(frets.map((digit) => digit.position.y).toSet(), hasLength(1));
+    expect(layout.primitives.whereType<CurvePrimitive>(), isNotEmpty);
+  });
+
   test('alternate fretted instruments render with their own line count', () {
     int stringLines(ScoreLayout l) => l.primitives
         .whereType<LinePrimitive>()

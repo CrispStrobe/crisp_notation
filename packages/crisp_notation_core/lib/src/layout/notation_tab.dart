@@ -41,10 +41,11 @@ class NotationTabLayout {
   /// line (y = 4): low notes (e.g. a low E on ledger lines) descend below the
   /// staff, so we push the tab down by however far the notation box extends
   /// past y = 4. When nothing descends below the staff this is 0 and the gap is
-  /// the plain line-to-line [staffGap] (unchanged).
+  /// the line-to-line [staffGap]. Tab ink above the top string can increase
+  /// that gap.
   double get tabTop {
     final belowStaff = max(0.0, (notation.top + notation.height) - 4);
-    return (4 - notation.top) + staffGap + belowStaff;
+    return (4 - notation.top) + belowStaff + max(staffGap, 0.6 - tab.top);
   }
 
   /// Total height in staff spaces: the notation box, the gap, and the tab box.

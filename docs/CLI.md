@@ -102,7 +102,6 @@ placed on beats, including hidden marks from GP 5.1. Use `--score-tempo`
 for the timeline or convert to MIDI to hear the changes.
 GP5 imports both voices of each track. MusicXML and `.gp` conversion
 preserve the voice assignments, and MIDI export plays both voices.
-The tablature renderer uses the first voice.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 
@@ -170,13 +169,17 @@ the layout and surrounding text.
 
 ```sh
 crisp_notation render guitar.gp guitar.svg --tab --track 1 --tuning dropD
+crisp_notation render guitar.gp5 guitar.pdf --tab --track 0
 crisp_notation render riff.tab riff.svg --tab --infer-rhythm
 crisp_notation render chant.gabc chant.svg --square
 crisp_notation render manuscript.mei manuscript.pdf --mensural --font /path/to/Bravura.otf
 ```
 
 Tab rendering uses standard guitar, Drop D, or bass tuning through
-`--tuning std|dropD|bass`. Plain-text tab defaults to eighth-note durations.
+`--tuning std|dropD|bass`. Tablature shows the voices in the selected staff
+with separate rhythm stems and beams. Fret numbers at the same onset
+share a column, with same-string digits spaced side by side.
+Plain-text tab defaults to eighth-note durations.
 `--infer-rhythm` estimates durations from column spacing. The square and
 white mensural paths render GABC and MEI respectively, and write SVG, PDF, or PNG.
 

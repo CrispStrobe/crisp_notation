@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crisp_notation_core/crisp_notation_core.dart';
@@ -71,6 +73,20 @@ void main() {
           converted.measures.first.voice2.whereType<NoteElement>().length, 4);
       expect(converted.measures.last.voice2.single, isA<NoteElement>());
     }
+
+    final metadata = SmuflMetadata.fromJson(jsonDecode(
+        File('../crisp_notation/assets/smufl/bravura_metadata.json')
+            .readAsStringSync()) as Map<String, Object?>);
+    final tab = const TabLayoutEngine().layout(
+      score,
+      Tuning.standardGuitar,
+      LayoutSettings(metadata: metadata),
+    );
+    expect(tab.regions.map((region) => region.elementId),
+        containsAll([for (final note in voice) note.id, end]));
+    final svg = scoreToSvg(tab);
+    expect(svg, contains('>2</text>')); // first voice
+    expect(svg, contains('>10</text>')); // second voice, same string and onset
 
     final playback = playbackTimeline(score);
     final secondary = playback.where((event) => event.elementId == voice[1].id);
