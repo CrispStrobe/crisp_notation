@@ -586,6 +586,7 @@ class _Rec {
   List<Pitch>? pitches; // null = rest
   Fraction dur;
   bool tie = false;
+  final Set<Pitch> tiedPitches;
   final Set<Articulation> articulations;
   final List<Pitch> grace;
   final GraceStyle graceStyle;
@@ -601,6 +602,7 @@ class _Rec {
     this.pitches,
     this.dur,
     this.id, {
+    this.tiedPitches = const {},
     Set<Articulation>? articulations,
     List<Pitch>? grace,
     this.graceStyle = GraceStyle.acciaccatura,
@@ -1139,13 +1141,14 @@ class _AbcBody {
             NoteElement(
               pitches: recs[k].pitches!,
               duration: notated[v][k],
-              tieToNext: recs[k].tie,
               articulations: recs[k].articulations,
               graceNotes: recs[k].grace,
               graceStyle: recs[k].graceStyle,
               graceTiesToMain: recs[k].graceTies,
               ornament: recs[k].ornament,
               id: recs[k].id,
+            ).withTiedPitches(
+              recs[k].tie ? recs[k].pitches! : recs[k].tiedPitches,
             ),
       ];
     }
@@ -1252,34 +1255,46 @@ class _AbcBody {
   void _readChord() {
     _pos++; // '['
     final pitches = <Pitch>[];
+    final tiedPitches = <Pitch>{};
+    final incomingTies = _precedingTiedPitches;
+    var chordLength = Fraction(1, 1);
     while (_pos < src.length && src[_pos] != ']') {
       if (_isNoteStart(src[_pos])) {
-        final p = _readPitch();
-        _readDuration();
-        if (p != null) pitches.add(p);
+        final p = _readPitch(incomingTies: incomingTies);
+        final length = _readLength();
+        if (p != null) {
+          if (pitches.isEmpty) chordLength = length;
+          pitches.add(p);
+          if (_pos < src.length && src[_pos] == '-') {
+            tiedPitches.add(p);
+            _pos++;
+          }
+        }
       } else {
         _pos++;
       }
     }
     if (_pos < src.length) _pos++;
-    final dur = _applyPending(_readDuration());
+    final dur = _applyPending(_readDuration() * chordLength);
     if (pitches.isEmpty) return;
     pitches.sort((a, b) => a.midiNumber.compareTo(b.midiNumber));
-    _add(_makeRec(pitches, dur));
+    _add(_makeRec(pitches, dur, tiedPitches: tiedPitches));
   }
 
   void _readNote() {
-    final pitch = _readPitch();
+    final pitch = _readPitch(incomingTies: _precedingTiedPitches);
     if (pitch == null) return;
     final dur = _applyPending(_readDuration());
     _add(_makeRec([pitch], dur));
   }
 
-  _Rec _makeRec(List<Pitch> pitches, Fraction dur) {
+  _Rec _makeRec(List<Pitch> pitches, Fraction dur,
+      {Set<Pitch> tiedPitches = const {}}) {
     final rec = _Rec(
       pitches,
       dur,
       '$_idPfx${_id++}',
+      tiedPitches: tiedPitches,
       articulations: _pendingArtic.isEmpty ? null : Set.of(_pendingArtic),
       grace: _pendingGrace.isEmpty ? null : List.of(_pendingGrace),
       graceStyle: _pendingGraceStyle,
@@ -1354,7 +1369,19 @@ class _AbcBody {
     if (startId != endId) slurs.add(Slur(startId, endId));
   }
 
-  Pitch? _readPitch() {
+  Iterable<Pitch> get _precedingTiedPitches {
+    if (_recs.lastOrNull case final previous?) {
+      return previous.tie ? previous.pitches ?? const [] : previous.tiedPitches;
+    }
+    final previous =
+        measures.lastOrNull?.voiceAt(_overlayRecs.length).lastOrNull;
+    if (previous is NoteElement) {
+      return previous.tieToNext ? previous.pitches : previous.tiedPitches;
+    }
+    return const [];
+  }
+
+  Pitch? _readPitch({Iterable<Pitch> incomingTies = const []}) {
     var alter = 0;
     var explicit = false;
     while (_pos < src.length && '^_='.contains(src[_pos])) {
@@ -1387,10 +1414,13 @@ class _AbcBody {
     final accKey = '$upper$octave';
     if (explicit) {
       _measureAccidentals[accKey] = alter;
-    } else if (_measureAccidentals.containsKey(accKey)) {
-      alter = _measureAccidentals[accKey]!;
     } else {
-      alter = _keyAlter(step);
+      // An accidental on a tied pitch continues across the barline for that
+      // pitch alone. It does not set the accidental for the rest of the bar.
+      final tied = incomingTies
+          .where((p) => p.step == step && p.octave == octave)
+          .firstOrNull;
+      alter = tied?.alter ?? _measureAccidentals[accKey] ?? _keyAlter(step);
     }
     return Pitch(step, alter: alter, octave: octave);
   }
@@ -1400,7 +1430,9 @@ class _AbcBody {
     return key.fifths >= 0 ? 1 : -1;
   }
 
-  Fraction _readDuration() {
+  Fraction _readDuration() => unit * _readLength();
+
+  Fraction _readLength() {
     var num = 1;
     var den = 1;
     final numStart = _pos;
@@ -1424,7 +1456,7 @@ class _AbcBody {
       throw const FormatException('ABC: zero denominator in note duration');
     }
     // GUARD:abc_dur_zero <<<
-    return unit * Fraction(num, den);
+    return Fraction(num, den);
   }
 
   bool _isDigit(String c) => c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
@@ -1630,21 +1662,9 @@ List<Measure> _mergeDecorations(
     if (e is! NoteElement || e.id == null) return e;
     final deco = byId[e.id];
     if (deco == null) return e;
-    return NoteElement(
-      pitches: e.pitches,
-      duration: e.duration,
-      showAccidental: e.showAccidental,
-      tieToNext: e.tieToNext,
+    return e.copyWith(
       articulations: {...e.articulations, ...deco.artic},
-      graceNotes: e.graceNotes,
-      graceTiesToMain: e.graceTiesToMain,
-      graceStyle: e.graceStyle,
-      ornament: deco.ornament ?? e.ornament,
-      fingerings: e.fingerings,
-      arpeggio: e.arpeggio,
-      tremolo: e.tremolo,
-      notehead: e.notehead,
-      id: e.id,
+      ornament: deco.ornament,
     );
   }
 

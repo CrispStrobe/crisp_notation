@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve individual ABC chord ties across barlines, overlays, and tempo changes.
 - Preserve individual chord ties when importing and exporting LilyPond.
 - Preserve individual chord ties across barlines and voices in Humdrum `**kern`.
 - Preserve individual chord ties and both tie endpoints in MuseScore files.

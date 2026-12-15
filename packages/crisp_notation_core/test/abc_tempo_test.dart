@@ -147,6 +147,21 @@ C D E F|
     expect(midi.measures.single.elements.first.duration, NoteDuration.half);
   });
 
+  test('tempo-split chord fragments only use individual ties at the end', () {
+    final base = scoreFromAbc('X:1\nM:4/4\nL:1/4\nK:C\n[CE-]2 [CE]2 |]\n');
+    final tempo = InlineTempoChange(Fraction(1, 4), const Tempo(75));
+    final score = base.copyWith(measures: [
+      base.measures.single.copyWith(inlineTempos: [tempo]),
+    ]);
+    final abc = scoreToAbc(score, unitLength: Fraction(1, 4));
+    expect(abc, contains('[CE]-[Q:1/4=75][CE-]'));
+    final back = scoreFromAbc(abc);
+    expect(back.measures.single.inlineTempos, [tempo]);
+    final notes = back.measures.single.elements.cast<NoteElement>();
+    expect(notes.map((n) => n.tieToNext), [true, false, false]);
+    expect(notes[1].tiedPitches, {Pitch.parse('e4')});
+  });
+
   test('a tempo inside a tuplet preserves ratios and lyric alignment', () {
     final base = scoreFromAbc('''
 X:1

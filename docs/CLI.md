@@ -104,9 +104,11 @@ GP5 imports both voices of each track. MusicXML and `.gp` conversion
 preserve the voice assignments, and MIDI export plays both voices.
 When importing legacy Guitar Pro, ties recover the earlier fret on the same
 string. A chord can sustain one pitch and reattack another. Use MusicXML,
-MEI, MuseScore, Humdrum `.krn`, LilyPond `.ly`, `.gp`, or `.gpif` to
+MEI, MuseScore, Humdrum `.krn`, LilyPond `.ly`, ABC `.abc`, `.gp`, or `.gpif` to
 preserve those ties in editable notation, or MIDI to preserve the sounding
 durations.
+For playback of individual chord ties in ABC, use abcjs or convert directly
+to MIDI. abc2midi 5.03 can sustain the wrong pitch in a chord.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 

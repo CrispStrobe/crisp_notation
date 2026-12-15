@@ -344,16 +344,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
         for (final (j, (tempo, length)) in slices.indexed) {
           if (j > 0 && tempo != null) body.write(_tempoToken(tempo));
           final len = _lengthToken(length, unit);
-          if (element.pitches.length == 1) {
-            body.write(
-                '${_noteToken(element.pitches.single, acc, currentKey)}$len');
-          } else {
-            final inner = element.pitches
-                .map((p) => _noteToken(p, acc, currentKey))
-                .join();
-            body.write('[$inner]$len');
-          }
-          if (j + 1 < slices.length || element.tieToNext) body.write('-');
+          body.write(_pitchedToken(element, len, acc, currentKey,
+              continues: j + 1 < slices.length));
         }
         if (slices.length > 1) lyricContinuations[(m, i)] = slices.length - 1;
         for (var k = 0; k < (id == null ? 0 : slurEnds[id] ?? 0); k++) {
@@ -588,17 +580,26 @@ void _emitOverlayVoice(
           '${_lengthOf(element.duration, unit, scale)}');
     } else if (element is NoteElement) {
       final len = _lengthOf(element.duration, unit, scale);
-      if (element.pitches.length == 1) {
-        body.write('${_noteToken(element.pitches.single, acc, key)}$len');
-      } else {
-        final inner =
-            element.pitches.map((p) => _noteToken(p, acc, key)).join();
-        body.write('[$inner]$len');
-      }
-      if (element.tieToNext) body.write('-');
+      body.write(_pitchedToken(element, len, acc, key));
     }
     body.write(' ');
   }
+}
+
+String _pitchedToken(
+    NoteElement note, String length, Map<String, int> acc, KeySignature key,
+    {bool continues = false}) {
+  final wholeTie = continues || note.tieToNext;
+  if (note.pitches.length == 1) {
+    final pitch = note.pitches.single;
+    final tie = wholeTie || note.tiesPitchToNext(pitch) ? '-' : '';
+    return '${_noteToken(pitch, acc, key)}$length$tie';
+  }
+  final inner = note.pitches.map((pitch) {
+    final tie = !wholeTie && note.tiedPitches.contains(pitch) ? '-' : '';
+    return '${_noteToken(pitch, acc, key)}$tie';
+  }).join();
+  return '[$inner]$length${wholeTie ? '-' : ''}';
 }
 
 /// The ABC token for [pitch] — octave letter with an explicit accidental only

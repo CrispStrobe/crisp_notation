@@ -395,6 +395,36 @@ w:Mar- y had a lit- tle lamb whose fleece was white as snow.
           '|:[CEG] A-A z|(3ABc d:|E F G A|]\n');
     });
 
+    test('individual chord ties keep their pitch and stay in their voice', () {
+      final score = scoreFromAbc('X:1\nM:2/4\nL:1/4\nK:C\n'
+          '[C^F-]2 & [A,-C]2 | [CF] F & [A,C]2 |]\n');
+      void check(Score s) {
+        final first = s.measures.first;
+        final second = s.measures.last;
+        expect((first.elements.single as NoteElement).tiedPitches,
+            {Pitch.parse('f#4')});
+        expect((first.voice2.single as NoteElement).tiedPitches,
+            {Pitch.parse('a3')});
+        expect((second.elements.first as NoteElement).pitches,
+            [Pitch.parse('c4'), Pitch.parse('f#4')]);
+        expect(
+            (second.elements.last as NoteElement).pitches, [Pitch.parse('f4')]);
+      }
+
+      check(score);
+      final abc = scoreToAbc(score, unitLength: Fraction(1, 4));
+      expect(abc, contains('[C^F-]2 & [A,-C]2'));
+      check(scoreFromAbc(abc));
+    });
+
+    test('a tied chord can put its shared length inside the brackets', () {
+      final score = scoreFromAbc('X:1\nM:2/4\nL:1/4\nK:C\n'
+          '[C2E2-] | [CE]2 |]\n');
+      final first = score.measures.first.elements.single as NoteElement;
+      expect(first.duration, NoteDuration.half);
+      expect(first.tiedPitches, {Pitch.parse('e4')});
+    });
+
     test('a scale in a flat key', () {
       roundTrips('X:1\nM:4/4\nL:1/4\nK:Eb\nE F G A|B c d e|\n');
     });

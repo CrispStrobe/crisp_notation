@@ -87,6 +87,13 @@ void main() {
     expect(notes[0].articulations, contains(Articulation.fermata));
   });
 
+  test('a decoration in s: preserves individual chord ties', () {
+    final score = parse('[CE-]2 [CE]2 |\ns: !fermata! * |\n');
+    final first = notesOf(score).first;
+    expect(first.articulations, contains(Articulation.fermata));
+    expect(first.tiedPitches, {Pitch.parse('e4')});
+  });
+
   test('no s: line leaves the score unchanged', () {
     final score = parse('C D E F |\n');
     expect(score.annotations, isEmpty);
