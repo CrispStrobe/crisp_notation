@@ -119,6 +119,9 @@ class StaffSystem {
   /// breaks such as MusicXML `<print new-system="yes">`.
   final Set<int> systemBreaks;
 
+  /// Source measures that begin a new page.
+  final Set<int> pageBreaks;
+
   /// Indices of PARTIAL staves: an ossia above a staff, or a divisi staff
   /// below one. A partial staff is drawn only over the bars where it has
   /// notes — its staff lines, barlines and ink are clipped to them — and only
@@ -137,6 +140,7 @@ class StaffSystem {
     this.connectBarlines = true,
     this.barlineGroups = const [],
     this.systemBreaks = const {},
+    this.pageBreaks = const {},
     this.partialStaves = const {},
     this.crossStaffChords = const [],
   }) : assert(staves.length > 0, 'a system needs at least one staff');
@@ -159,6 +163,7 @@ class StaffSystem {
         connectBarlines: connectBarlines,
         barlineGroups: barlineGroups,
         systemBreaks: systemBreaks,
+        pageBreaks: pageBreaks,
         partialStaves: partialStaves,
         crossStaffChords: crossStaffChords,
       );
@@ -171,6 +176,7 @@ class StaffSystem {
       other.connectBarlines == connectBarlines &&
       _listEquals(other.barlineGroups, barlineGroups) &&
       _setEquals(other.systemBreaks, systemBreaks) &&
+      _setEquals(other.pageBreaks, pageBreaks) &&
       _setEquals(other.partialStaves, partialStaves) &&
       _listEquals(other.crossStaffChords, crossStaffChords);
 
@@ -180,7 +186,8 @@ class StaffSystem {
       Object.hashAll(brackets),
       connectBarlines,
       Object.hashAll(barlineGroups),
-      Object.hashAll(systemBreaks),
+      Object.hashAllUnordered(systemBreaks),
+      Object.hashAllUnordered(pageBreaks),
       Object.hashAll(partialStaves),
       Object.hashAll(crossStaffChords));
 
@@ -737,6 +744,7 @@ StaffSystem _withEmptyStavesHidden(StaffSystem system, {Set<int>? only}) {
     connectBarlines: system.connectBarlines,
     barlineGroups: barlineGroups,
     systemBreaks: system.systemBreaks,
+    pageBreaks: system.pageBreaks,
     partialStaves: {
       for (var p = 0; p < visible.length; p++)
         if (system.partialStaves.contains(visible[p])) p,

@@ -147,6 +147,8 @@ extension PartialStaves on MultiPartScore {
       brackets: withLower.brackets,
       barlineGroups: withLower.barlineGroups,
       partialParts: withLower.partialParts,
+      systemBreaks: withLower.systemBreaks,
+      pageBreaks: withLower.pageBreaks,
       crossStaffChords: withLower.crossStaffChords,
     );
   }
@@ -170,6 +172,9 @@ extension PartialStaves on MultiPartScore {
           if (grown(g.first, g.last) case (final f, final l))
             BarlineGroup(f, l),
       ],
+      systemBreaks: systemBreaks,
+      pageBreaks: pageBreaks,
+      crossStaffChords: crossStaffChords,
       partialParts: {
         for (final p in partialParts) p >= at ? p + 1 : p,
         at,

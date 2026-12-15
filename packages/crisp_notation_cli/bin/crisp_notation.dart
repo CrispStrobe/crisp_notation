@@ -2,8 +2,8 @@
 ///
 /// ```
 /// info      <in>                     parse and summarize a score
-/// timeline  <in> [--bpm N] [--no-expand]
-/// convert   <in> <out>               MusicXML <-> MIDI (by extension)
+/// timeline  <in> [--bpm N | --score-tempo] [--no-expand]
+/// convert   <in> <out> [--single]    convert a score or its parts
 /// render    <in> <out.svg|png|pdf> [--tab] [--tuning std|dropD|bass]
 ///                                    [--staff-space N] [--metadata P]
 ///                                    [--no-embed-font]
@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crisp_notation_cli/score_files.dart';
 import 'package:crisp_notation_cli/src/crispembed_omr.dart';
 import 'package:crisp_notation_cli/src/embedded_metadata_decoder.dart';
 import 'package:crisp_notation_core/crisp_notation_core.dart';
@@ -33,7 +34,7 @@ Commands:
   info      <in>                       Summarize a score (clef, meter, sizes)
   timeline  <in> [--bpm N] [--no-expand]
                                        Print the playback timeline
-  convert   <in> <out>                 Convert between MusicXML and MIDI
+  convert   <in> <out> [--single]      Convert files, keeping parts where supported
   render    <in> <out.(svg|png|pdf)> [options]
                                        Render a score (SVG pure-Dart; PNG via
                                        the Flutter SDK)
@@ -95,8 +96,8 @@ render options:
   --landscape                          PDF in Querformat (swaps paper width
                                        and height)
   --staff-pt <n>                       PDF points per staff space (default 5)
-  --font <path>                        Music font to embed in a PDF
-                                       (default: Bravura beside the metadata)
+  --font <path>                        Music font to use for rendering
+                                       (default: Bravura from the CLI bundle)
   --width <spaces>                     Max system width in staff spaces for
                                        multi-part scores (default 120)
   --justify-last                       Stretch the final system to the right
@@ -111,6 +112,7 @@ render options:
 timeline options:
   --bpm <n>                            Quarter-note tempo for seconds (default 120)
   --no-expand                          Keep document order (no repeats/jumps)
+  --score-tempo                        Use score tempo and measure changes
 ''';
 
 Future<void> main(List<String> argv) async {
@@ -156,6 +158,9 @@ const _booleanFlags = {
   'tab',
   'no-embed-font',
   'no-expand',
+  'score-tempo',
+  'square',
+  'mensural',
   'infer-rhythm',
   'single',
   'page',
@@ -168,11 +173,11 @@ const _booleanFlags = {
 int _info(List<String> args) {
   final (positional, options) = _parse(args);
   if (positional.isEmpty) throw _CliError('info needs an input file');
-  final score = _loadScore(positional.first, options);
+  final score = loadScoreFile(positional.first, options);
   final timeline = playbackTimeline(score);
   final elements = score.measures.fold<int>(0, (n, m) => n + m.elements.length);
   stdout.writeln('file:       ${positional.first}');
-  final format = options['from'] ?? _formatOf(positional.first);
+  final format = options['from'] ?? scoreFileFormat(positional.first);
   if (format == 'gp' || format == 'gpx' || format == 'gpif') {
     final gpif = switch (format) {
       'gp' => readGpifFromGp(File(positional.first).readAsBytesSync()),
@@ -195,13 +200,24 @@ int _info(List<String> args) {
 int _timeline(List<String> args) {
   final (positional, options) = _parse(args);
   if (positional.isEmpty) throw _CliError('timeline needs an input file');
-  final score = _loadScore(positional.first, options);
-  final bpm = double.tryParse(options['bpm'] ?? '120') ?? 120;
+  final score = loadScoreFile(positional.first, options);
+  final bpm = double.tryParse(options['bpm'] ?? '120');
+  if (bpm == null || !bpm.isFinite || bpm <= 0) {
+    throw _CliError('--bpm must be a positive number');
+  }
   final expand = !options.containsKey('no-expand');
-  final timeline = playbackTimeline(score, expandRepeats: expand);
-  stdout.writeln('# id\tstart\tdur\tseconds\tmeasure${' rest'}');
+  if (options.containsKey('score-tempo') && options.containsKey('bpm')) {
+    throw _CliError('use either --score-tempo or --bpm');
+  }
+  final (:timeline, :tempoMap) = options.containsKey('score-tempo')
+      ? playbackSchedule(score, expandRepeats: expand)
+      : (
+          timeline: playbackTimeline(score, expandRepeats: expand),
+          tempoMap: TempoMap.constant(bpm)
+        );
+  stdout.writeln('# id\tstart\tdur\tseconds\tmeasure rest');
   for (final n in timeline) {
-    final secs = secondsFor(n.start, quarterBpm: bpm).toStringAsFixed(3);
+    final secs = tempoMap.secondsAt(n.start).toStringAsFixed(3);
     stdout.writeln('${n.elementId}\t${n.start}\t${n.duration}\t$secs\t'
         'm${n.measureIndex}${n.isRest ? '\trest' : ''}');
   }
@@ -221,7 +237,7 @@ Future<int> _omr(List<String> args) async {
         'a known name (${omrModelRegistry.keys.toSet().join('/')}) '
         'auto-downloads');
   }
-  final outFormat = options['to'] ?? _formatOf(outPath);
+  final outFormat = options['to'] ?? scoreFileFormat(outPath);
   final threads = int.tryParse(options['threads'] ?? '') ?? 0;
 
   // Each recognized staff system's token string (one, unless `--page` splits a
@@ -296,10 +312,15 @@ Future<int> _omr(List<String> args) async {
     case 'png':
       // Rasterize via Flutter: write the recognized score to a temp MusicXML
       // and delegate to the PNG harness (a grand staff for SMT).
-      final tmp = File('${Directory.systemTemp.createTempSync('omr').path}'
-          '/score.musicxml')
-        ..writeAsStringSync(musicXml());
-      _renderPng(tmp.path, outPath, options, grand: score == null);
+      final temp = Directory.systemTemp.createTempSync('omr');
+      try {
+        final tmp = File('${temp.path}/score.musicxml')
+          ..writeAsStringSync(musicXml());
+        _renderPng(tmp.path, outPath, {...options, 'from': 'musicxml'},
+            grand: score == null);
+      } finally {
+        temp.deleteSync(recursive: true);
+      }
     default:
       throw _CliError(
           'omr can write musicxml, mxl, kern, svg or png (got "$outFormat")');
@@ -347,13 +368,7 @@ String _omrSvg(Score? score, GrandStaff? grand, Map<String, String> options) {
   final staffSpace = double.tryParse(options['staff-space'] ?? '12') ?? 12;
   final (metadata, metadataFile) = _resolveMetadata(options);
   final settings = _settings(options, metadata);
-  String? fontUri;
-  if (metadataFile != null && !options.containsKey('no-embed-font')) {
-    final font = _siblingFont(metadataFile);
-    if (font != null) {
-      fontUri = 'data:font/otf;base64,${base64Encode(font.readAsBytesSync())}';
-    }
-  }
+  final fontUri = _musicFontUri(options, metadataFile);
   if (score != null) {
     final layout = const LayoutEngine().layout(score, settings);
     return scoreToSvg(layout, staffSpace: staffSpace, fontFaceDataUri: fontUri);
@@ -377,8 +392,67 @@ int _convert(List<String> args) {
   }
   final inPath = positional[0];
   final outPath = positional[1];
-  final score = _loadScore(inPath, options);
-  final outFormat = options['to'] ?? _formatOf(outPath);
+  final outFormat = options['to'] ?? scoreFileFormat(outPath);
+  final useConcertPitch = switch (outFormat) {
+    'mei' ||
+    'mscx' ||
+    'mscz' ||
+    'kern' ||
+    'midi' ||
+    'abc' ||
+    'gp' ||
+    'gpif' =>
+      true,
+    _ => false,
+  };
+  final imported = options.containsKey('single') || options.containsKey('track')
+      ? null
+      : loadScoreDocument(inPath, options);
+  // These writers cannot preserve a written-to-sounding pitch offset.
+  final document = useConcertPitch ? imported?.atConcertPitch() : imported;
+  final keepPrintBreaks = (outFormat == 'musicxml' || outFormat == 'mxl') &&
+      document != null &&
+      (document.systemBreaks.isNotEmpty || document.pageBreaks.isNotEmpty);
+  if (document != null && (document.parts.length > 1 || keepPrintBreaks)) {
+    switch (outFormat) {
+      case 'musicxml':
+        File(outPath).writeAsStringSync(multiPartToMusicXml(document));
+      case 'mxl':
+        File(outPath).writeAsBytesSync(
+            writeMusicXmlToMxl(multiPartToMusicXml(document)));
+      case 'mei':
+        File(outPath).writeAsStringSync(multiPartToMei(document));
+      case 'kern':
+        File(outPath).writeAsStringSync(multiPartToKern(document));
+      case 'ly':
+        File(outPath).writeAsStringSync(multiPartToLilyPond(document));
+      case 'brl':
+        File(outPath).writeAsStringSync(multiPartToBraille(document));
+      case 'mscx':
+        File(outPath).writeAsStringSync(multiPartToMscx(document));
+      case 'mscz':
+        File(outPath)
+            .writeAsBytesSync(writeMsczFromMscx(multiPartToMscx(document)));
+      case 'gp':
+      case 'gpif':
+        final gpif = multiPartToGpif(document,
+            tunings: List.filled(
+                document.parts.length, scoreFileTuning(options['tuning'])));
+        if (outFormat == 'gp') {
+          File(outPath).writeAsBytesSync(writeGpFromGpif(gpif));
+        } else {
+          File(outPath).writeAsStringSync(gpif);
+        }
+      default:
+        throw _CliError('cannot write all parts as "$outFormat". Use --single '
+            'to export one score or choose a multipart output format');
+    }
+    stdout.writeln(
+        'wrote $outPath ($outFormat, ${document.parts.length} staves)');
+    return 0;
+  }
+  final staff = loadScoreFile(inPath, options);
+  final score = useConcertPitch ? staff.atConcertPitch() : staff;
   switch (outFormat) {
     case 'musicxml':
       File(outPath).writeAsStringSync(scoreToMusicXml(score));
@@ -403,10 +477,10 @@ int _convert(List<String> args) {
       File(outPath).writeAsBytesSync(writeMsczFromMscx(scoreToMscx(score)));
     case 'gpif':
       File(outPath).writeAsStringSync(
-          scoreToGpif(score, tuning: _tuningOf(options['tuning'])));
+          scoreToGpif(score, tuning: scoreFileTuning(options['tuning'])));
     case 'gp':
       File(outPath).writeAsBytesSync(writeGpFromGpif(
-          scoreToGpif(score, tuning: _tuningOf(options['tuning']))));
+          scoreToGpif(score, tuning: scoreFileTuning(options['tuning']))));
     default:
       throw _CliError('cannot write format "$outFormat"');
   }
@@ -420,30 +494,19 @@ int _render(List<String> args) {
     throw _CliError('render needs <in> <out.(svg|png|pdf)>');
   }
   final outPath = positional[1];
+  if (scoreFileFormat(outPath) == 'png') {
+    return _renderPng(positional[0], outPath, options);
+  }
   if (options.containsKey('square') &&
-      (options['from'] ?? _formatOf(positional[0])) == 'gabc') {
+      (options['from'] ?? scoreFileFormat(positional[0])) == 'gabc') {
     return _renderChant(positional[0], outPath, options);
   }
   if (options.containsKey('mensural') &&
-      (options['from'] ?? _formatOf(positional[0])) == 'mei') {
+      (options['from'] ?? scoreFileFormat(positional[0])) == 'mei') {
     return _renderChant(positional[0], outPath, options, mensural: true);
   }
-  if (_formatOf(outPath) == 'pdf') {
+  if (scoreFileFormat(outPath) == 'pdf') {
     return _renderPdf(positional[0], outPath, options);
-  }
-  if (_formatOf(outPath) == 'png') {
-    // A multi-part input (≥2 parts, non-tab) rasterizes every part stacked.
-    var multiPart = false;
-    if (!options.containsKey('tab')) {
-      try {
-        final system = _loadStaffSystem(positional[0], options);
-        multiPart = system != null && system.staves.length >= 2;
-      } on Object {
-        // A load failure here just falls back to the single-score PNG path,
-        // which reports the error as before.
-      }
-    }
-    return _renderPng(positional[0], outPath, options, multiPart: multiPart);
   }
   final staffSpace = double.tryParse(options['staff-space'] ?? '12') ?? 12;
   final (metadata, metadataFile) = _resolveMetadata(options);
@@ -451,52 +514,44 @@ int _render(List<String> args) {
   final settings = _settings(options, metadata, textFont: textFont?.metrics);
   final embeddedTextFont = _embeddedTextFont(textFont, options);
 
-  String? fontUri;
-  if (metadataFile != null && !options.containsKey('no-embed-font')) {
-    final font = _siblingFont(metadataFile);
-    if (font != null) {
-      fontUri = 'data:font/otf;base64,${base64Encode(font.readAsBytesSync())}';
-    }
-  }
+  final fontUri = _musicFontUri(options, metadataFile);
 
   // Multi-part input (string quartet, orchestral score, SATB): render *every*
   // part, line-broken into stacked systems, unless the user forced tablature or
   // a single staff (`--single`). Falls through to the single-Score path below
   // for single-part inputs and formats without a multi-part importer.
-  if (!options.containsKey('tab') && !options.containsKey('single')) {
-    final system = _loadStaffSystem(positional[0], options);
-    if (system != null && system.staves.length > 1) {
-      final maxWidth = double.tryParse(options['width'] ?? '') ?? 120.0;
-      final wrapped = layoutStaffSystemSystems(system, settings,
-          maxWidth: maxWidth,
-          justifyLast: options.containsKey('justify-last'),
-          hideEmptyStaves: options.containsKey('hide-empty'));
-      final systemContext = !options.containsKey('no-system-context');
-      final showTitle = !options.containsKey('no-title');
-      var svg = staffSystemSystemsToSvg(wrapped,
-          staffSpace: staffSpace,
-          fontFaceDataUri: fontUri,
-          embeddedTextFont: embeddedTextFont,
-          leftMargin: systemContext ? 10 : 0,
-          showInstrumentLabels: systemContext,
-          showSystemMeasureNumbers: systemContext,
-          showTitle: showTitle);
-      // Embedded fonts keep only the glyphs the document uses.
-      svg = subsetSvgFonts(svg);
-      File(outPath).writeAsStringSync(svg);
-      stdout.writeln('wrote $outPath (${svg.length} bytes, '
-          '${system.staves.length} staves'
-          '${fontUri == null ? '' : ', font embedded'}'
-          '${embeddedTextFont == null ? '' : ', text font embedded'})');
-      return 0;
-    }
+  final system = loadRenderDocument(positional[0], options)?.toStaffSystem();
+  if (system != null) {
+    final maxWidth = double.tryParse(options['width'] ?? '') ?? 120.0;
+    final wrapped = layoutStaffSystemSystems(system, settings,
+        maxWidth: maxWidth,
+        justifyLast: options.containsKey('justify-last'),
+        hideEmptyStaves: options.containsKey('hide-empty'));
+    final systemContext = !options.containsKey('no-system-context');
+    final showTitle = !options.containsKey('no-title');
+    var svg = staffSystemSystemsToSvg(wrapped,
+        staffSpace: staffSpace,
+        fontFaceDataUri: fontUri,
+        embeddedTextFont: embeddedTextFont,
+        leftMargin: systemContext ? 10 : 0,
+        showInstrumentLabels: systemContext,
+        showSystemMeasureNumbers: systemContext,
+        showTitle: showTitle);
+    // Embedded fonts keep only the glyphs the document uses.
+    svg = subsetSvgFonts(svg);
+    File(outPath).writeAsStringSync(svg);
+    stdout.writeln('wrote $outPath (${svg.length} bytes, '
+        '${system.staves.length} staves'
+        '${fontUri == null ? '' : ', font embedded'}'
+        '${embeddedTextFont == null ? '' : ', text font embedded'})');
+    return 0;
   }
 
-  final score = _loadScore(positional[0], options);
+  final score = loadScoreFile(positional[0], options);
   final ScoreLayout layout;
   if (options.containsKey('tab')) {
     layout = const TabLayoutEngine()
-        .layout(score, _tuningOf(options['tuning']), settings);
+        .layout(score, scoreFileTuning(options['tuning']), settings);
   } else {
     layout = const LayoutEngine().layout(score, settings);
   }
@@ -521,9 +576,9 @@ int _renderChant(String inPath, String outPath, Map<String, String> options,
     {bool mensural = false}) {
   final file = File(inPath);
   if (!file.existsSync()) throw _CliError('no such file: $inPath');
-  final gabc = _readText(file);
+  final gabc = readScoreText(file);
   final (metadata, metadataFile) = _resolveMetadata(options);
-  final forPdf = _formatOf(outPath) == 'pdf';
+  final forPdf = scoreFileFormat(outPath) == 'pdf';
   final textFont = _loadTextFont(options);
   final settings =
       _settings(options, metadata, forPdf: forPdf, textFont: textFont?.metrics);
@@ -534,7 +589,7 @@ int _renderChant(String inPath, String outPath, Map<String, String> options,
   final heading = options.containsKey('no-title') || name == null
       ? null
       : ScoreMetadata(title: name);
-  if (_formatOf(outPath) == 'pdf') {
+  if (scoreFileFormat(outPath) == 'pdf') {
     final font = _musicFontFor(options, metadataFile);
     final k = double.tryParse(options['staff-pt'] ?? '') ?? 5.0;
     final metrics = _pageMetrics(options, k);
@@ -554,13 +609,7 @@ int _renderChant(String inPath, String outPath, Map<String, String> options,
   final staffSpace = double.tryParse(options['staff-space'] ?? '12') ?? 12;
   final width = double.tryParse(options['width'] ?? '') ?? 100.0;
   final lines = linesOf(width);
-  String? fontUri;
-  if (metadataFile != null && !options.containsKey('no-embed-font')) {
-    final font = _siblingFont(metadataFile);
-    if (font != null) {
-      fontUri = 'data:font/otf;base64,${base64Encode(font.readAsBytesSync())}';
-    }
-  }
+  final fontUri = _musicFontUri(options, metadataFile);
   var svg = scoreLinesToSvg(lines,
       staffSpace: staffSpace,
       fontFaceDataUri: fontUri,
@@ -620,9 +669,7 @@ EmbeddedTextFont? _embeddedTextFont(
 
 /// The music font a PDF embeds: `--font`, else Bravura beside the metadata.
 List<int> _musicFontFor(Map<String, String> options, File? metadataFile) {
-  final fontFile = options['font'] != null
-      ? File(options['font']!)
-      : (metadataFile == null ? null : _siblingFont(metadataFile));
+  final fontFile = _resolveMusicFont(options, metadataFile);
   if (fontFile == null || !fontFile.existsSync()) {
     throw _CliError('PDF output embeds the music font: pass --font '
         '<Bravura.otf> (or --metadata next to assets/fonts/Bravura.otf)');
@@ -667,10 +714,9 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
   final Uint8List pdf;
   var pages = 1;
 
-  final system = options.containsKey('tab') || options.containsKey('single')
-      ? null
-      : _loadStaffSystem(inPath, options);
-  if (system != null && system.staves.length > 1) {
+  final document = loadRenderDocument(inPath, options);
+  if (document != null) {
+    final system = document.toStaffSystem();
     final context = !options.containsKey('no-system-context');
     // Room left of the staves for the names and the brackets.
     var names = 0.0;
@@ -690,12 +736,7 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
     final metrics =
         _pageMetrics(options, k, extraLeft: system.brackets.isEmpty ? 0 : 1.8);
     final meta = system.staves.first.metadata;
-    final paged = layoutMultiPartPages(
-        MultiPartScore(system.staves,
-            brackets: system.brackets,
-            barlineGroups: system.barlineGroups,
-            partialParts: system.partialStaves),
-        settings,
+    final paged = layoutMultiPartPages(document, settings,
         metrics: metrics,
         justifyLast: options.containsKey('justify-last'),
         hideEmptyStaves: options.containsKey('hide-empty'),
@@ -709,10 +750,10 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
         textFont: pdfTextFont);
     pages = paged.pages.length;
   } else {
-    final score = _loadScore(inPath, options);
+    final score = loadScoreFile(inPath, options);
     if (options.containsKey('tab')) {
       final layout = const TabLayoutEngine()
-          .layout(score, _tuningOf(options['tuning']), settings);
+          .layout(score, scoreFileTuning(options['tuning']), settings);
       pdf = scoreLayoutToPdf(layout,
           musicFont: font, pointsPerSpace: k, textFont: pdfTextFont);
     } else {
@@ -736,160 +777,11 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
   return 0;
 }
 
-/// Loads a multi-part [StaffSystem] (all parts / staves) for the formats that
-/// have a multi-part importer — MusicXML/`.mxl`, MEI, Humdrum `**kern`, ABC, LilyPond — or
-/// null for single-part formats. Lets `render` show every part of a quartet /
-/// orchestral score instead of only the first.
-StaffSystem? _loadStaffSystem(String path, Map<String, String> options) {
-  final file = File(path);
-  if (!file.existsSync()) throw _CliError('no such file: $path');
-  switch (options['from'] ?? _formatOf(path)) {
-    case 'musicxml':
-      return staffSystemFromMusicXml(_readText(file));
-    case 'mxl':
-      return staffSystemFromMusicXml(
-          readMusicXmlFromMxl(file.readAsBytesSync()));
-    case 'mei':
-      return staffSystemFromMei(_readText(file));
-    case 'kern':
-      return staffSystemFromKern(_readText(file));
-    case 'abc':
-      return staffSystemFromAbc(_readText(file));
-    case 'ly':
-      return multiPartFromLilyPond(_readText(file)).toStaffSystem();
-    default:
-      return null; // single-part formats (MIDI, MuseScore, GP, …)
-  }
-}
-
-/// Loads a [Score] from [path], detecting the format from the extension or
-/// the explicit `--from` override (`musicxml` / `midi` / `asciitab`).
-/// ASCII tab uses `--tuning` (default standard guitar).
-Score _loadScore(String path, Map<String, String> options) {
-  final file = File(path);
-  if (!file.existsSync()) throw _CliError('no such file: $path');
-  switch (options['from'] ?? _formatOf(path)) {
-    case 'musicxml':
-      return scoreFromMusicXml(_readText(file));
-    case 'mxl':
-      return scoreFromMusicXml(readMusicXmlFromMxl(file.readAsBytesSync()));
-    case 'mei':
-      return scoreFromMei(_readText(file));
-    case 'kern':
-      return scoreFromKern(_readText(file));
-    case 'midi':
-      return scoreFromMidi(file.readAsBytesSync());
-    case 'abc':
-      return scoreFromAbc(_readText(file));
-    case 'ly':
-      return scoreFromLilyPond(_readText(file));
-    case 'gabc':
-      return scoreFromGabc(_readText(file));
-    case 'mscx':
-      return scoreFromMscx(_readText(file));
-    case 'mscz':
-      return scoreFromMscx(readMscxFromMscz(file.readAsBytesSync()));
-    case 'asciitab':
-      return asciiTabToScore(
-        _readText(file),
-        tuning: _tuningOf(options['tuning']),
-        inferRhythm: options.containsKey('infer-rhythm'),
-      );
-    case 'gpif':
-      return scoreFromGpif(_readText(file),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    case 'gp':
-      return scoreFromGpif(readGpifFromGp(file.readAsBytesSync()),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    case 'gpx':
-      return scoreFromGpif(readGpifFromGpx(file.readAsBytesSync()),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    case 'gp5':
-      return gp5ToScore(file.readAsBytesSync(),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    case 'gp4':
-      return gp4ToScore(file.readAsBytesSync(),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    case 'gp3':
-      return gp3ToScore(file.readAsBytesSync(),
-          trackIndex: int.tryParse(options['track'] ?? '0') ?? 0);
-    default:
-      throw _CliError('unknown input format for $path (use --from)');
-  }
-}
-
-/// Reads a text score file, honouring a Unicode BOM. `File.readAsStringSync`
-/// assumes UTF-8 and throws on a UTF-16 file (real MusicXML is often exported
-/// UTF-16 LE with a BOM, and its XML prolog may declare `encoding="UTF-16"`).
-/// `dart:convert` ships no UTF-16 codec, so decode it by hand from the BOM.
-String _readText(File file) {
-  final bytes = file.readAsBytesSync();
-  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
-    // UTF-16 little-endian.
-    final units = <int>[];
-    for (var i = 2; i + 1 < bytes.length; i += 2) {
-      units.add(bytes[i] | (bytes[i + 1] << 8));
-    }
-    return String.fromCharCodes(units);
-  }
-  if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
-    // UTF-16 big-endian.
-    final units = <int>[];
-    for (var i = 2; i + 1 < bytes.length; i += 2) {
-      units.add((bytes[i] << 8) | bytes[i + 1]);
-    }
-    return String.fromCharCodes(units);
-  }
-  if (bytes.length >= 3 &&
-      bytes[0] == 0xEF &&
-      bytes[1] == 0xBB &&
-      bytes[2] == 0xBF) {
-    return utf8.decode(bytes.sublist(3)); // UTF-8 BOM
-  }
-  return utf8.decode(bytes, allowMalformed: true);
-}
-
-Tuning _tuningOf(String? name) => switch (name) {
-      'dropD' => Tuning.dropDGuitar,
-      'bass' => Tuning.standardBass,
-      _ => Tuning.standardGuitar,
-    };
-
-String _formatOf(String path) {
-  final lower = path.toLowerCase();
-  if (lower.endsWith('.mid') || lower.endsWith('.midi')) return 'midi';
-  if (lower.endsWith('.mxl')) return 'mxl';
-  if (lower.endsWith('.mei')) return 'mei';
-  if (lower.endsWith('.krn') || lower.endsWith('.kern')) return 'kern';
-  if (lower.endsWith('.ly')) return 'ly';
-  if (lower.endsWith('.xml') || lower.endsWith('.musicxml')) return 'musicxml';
-  if (lower.endsWith('.svg')) return 'svg';
-  if (lower.endsWith('.png')) return 'png';
-  if (lower.endsWith('.pdf')) return 'pdf';
-  if (lower.endsWith('.abc')) return 'abc';
-  if (lower.endsWith('.gabc')) return 'gabc';
-  if (lower.endsWith('.brl')) return 'brl';
-  if (lower.endsWith('.mscz')) return 'mscz';
-  if (lower.endsWith('.mscx')) return 'mscx';
-  if (lower.endsWith('.tab') ||
-      lower.endsWith('.crd') ||
-      lower.endsWith('.txt')) {
-    return 'asciitab';
-  }
-  if (lower.endsWith('.gpif')) return 'gpif';
-  if (lower.endsWith('.gpx')) return 'gpx';
-  if (lower.endsWith('.gp5')) return 'gp5';
-  if (lower.endsWith('.gp4')) return 'gp4';
-  if (lower.endsWith('.gp3')) return 'gp3';
-  if (lower.endsWith('.gp')) return 'gp';
-  return 'unknown';
-}
-
 /// Renders to PNG by delegating to the Flutter engine: runs the
 /// `render_png.dart` harness in the `crisp_notation` package via `flutter test`
 /// (the only way to reach `dart:ui` from the command line).
 int _renderPng(String inPath, String outPath, Map<String, String> options,
-    {bool grand = false, bool multiPart = false}) {
+    {bool grand = false}) {
   final pkg = _findCrispNotationDir();
   if (pkg == null) {
     throw _CliError('cannot locate the crisp_notation Flutter package for PNG');
@@ -897,26 +789,18 @@ int _renderPng(String inPath, String outPath, Map<String, String> options,
   final env = {
     'CRISP_NOTATION_IN': File(inPath).absolute.path,
     'CRISP_NOTATION_OUT': File(outPath).absolute.path,
-    'CRISP_NOTATION_TAB': options.containsKey('tab') ? '1' : '0',
+    'CRISP_NOTATION_RENDER_OPTIONS': jsonEncode({
+      ...options,
+      for (final key in ['metadata', 'style', 'text-font'])
+        if (options[key] case final path?) key: File(path).absolute.path,
+    }),
     if (grand) 'CRISP_NOTATION_GRAND': '1',
-    if (multiPart) 'CRISP_NOTATION_MULTIPART': '1',
-    if (multiPart && options['width'] != null)
-      'CRISP_NOTATION_WIDTH': options['width']!,
-    if (multiPart && options.containsKey('hide-empty'))
-      'CRISP_NOTATION_HIDE_EMPTY': '1',
-    if (multiPart && !options.containsKey('no-system-context'))
-      'CRISP_NOTATION_SYSTEM_CONTEXT': '1',
-    if (multiPart && !options.containsKey('no-title'))
-      'CRISP_NOTATION_TITLE': '1',
-    if (options['tuning'] != null) 'CRISP_NOTATION_TUNING': options['tuning']!,
-    if (options['staff-space'] != null)
-      'CRISP_NOTATION_STAFF_SPACE': options['staff-space']!,
   };
   final ProcessResult result;
   try {
     result = Process.runSync(
       'flutter',
-      ['test', '--reporter', 'compact', 'tool/render_png.dart'],
+      ['test', '--no-pub', '--reporter', 'compact', 'tool/render_png.dart'],
       workingDirectory: pkg.path,
       environment: env,
     );
@@ -962,28 +846,8 @@ Directory? _findCrispNotationDir() {
 /// PDF then prints, and an SVG keeps the wide default estimate.
 LayoutSettings _settings(Map<String, String> options, SmuflMetadata metadata,
     {bool forPdf = false, FontMetrics? textFont}) {
-  final textWidth = textFont?.widthOf ?? (forPdf ? timesTextWidth : null);
-  final path = options['style'];
-  if (path == null) {
-    return LayoutSettings(metadata: metadata, textWidth: textWidth);
-  }
-  final file = File(path);
-  if (!file.existsSync()) throw _CliError('no style sheet at $path');
-  final Object? json;
-  try {
-    json = jsonDecode(file.readAsStringSync());
-  } on FormatException catch (e) {
-    throw _CliError('style sheet $path is not JSON: ${e.message}');
-  }
-  if (json is! Map<String, Object?>) {
-    throw _CliError('style sheet $path: a JSON object of settings');
-  }
-  try {
-    return LayoutSettings.fromStyle(json,
-        metadata: metadata, textWidth: textWidth);
-  } on FormatException catch (e) {
-    throw _CliError('style sheet $path: ${e.message}');
-  }
+  return scoreLayoutSettings(options, metadata,
+      textWidth: textFont?.widthOf ?? (forPdf ? timesTextWidth : null));
 }
 
 /// Finds the SMuFL metadata JSON: the explicit [override], else by walking up
@@ -1017,11 +881,32 @@ File? _findMetadata(String? override) {
   return null;
 }
 
-/// The Bravura font next to a metadata file, if present (for embedding).
-File? _siblingFont(File metadata) {
-  final root = metadata.parent.parent.parent; // assets/smufl -> package root
-  final font = File('${root.path}/assets/fonts/Bravura.otf');
-  return font.existsSync() ? font : null;
+File? _resolveMusicFont(Map<String, String> options, File? metadata) {
+  if (options['font'] case final path?) {
+    final font = File(path);
+    if (!font.existsSync()) throw _CliError('no music font at $path');
+    return font;
+  }
+  if (metadata != null) {
+    final root = metadata.parent.parent.parent;
+    if (metadata.uri.pathSegments.last == 'bravura_metadata.json') {
+      final font = File('${root.path}/assets/fonts/Bravura.otf');
+      if (font.existsSync()) return font;
+    } else if (options.containsKey('metadata')) {
+      return null;
+    }
+  }
+  final executable = File(Platform.resolvedExecutable);
+  final bundled = File('${executable.parent.path}/Bravura.otf');
+  return bundled.existsSync() ? bundled : null;
+}
+
+String? _musicFontUri(Map<String, String> options, File? metadata) {
+  if (options.containsKey('no-embed-font')) return null;
+  final font = _resolveMusicFont(options, metadata);
+  if (font == null) return null;
+  final kind = font.path.toLowerCase().endsWith('.ttf') ? 'ttf' : 'otf';
+  return 'data:font/$kind;base64,${base64Encode(font.readAsBytesSync())}';
 }
 
 /// Splits [args] into positional values and `--key[ value]` options.

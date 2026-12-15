@@ -41,7 +41,7 @@ sounding pitches, and `withOssia` or `withDivisi` for temporary staves.
 Use a multipart reader when the input contains an ensemble or a
 keyboard part spanning multiple staves. Choose a matching multipart
 writer for the destination format. This example reads compressed MusicXML
-and produces editable MuseScore XML.
+and produces editable MuseScore XML at concert pitch.
 
 ```dart
 import 'dart:typed_data';
@@ -50,7 +50,7 @@ import 'package:crisp_notation_core/crisp_notation_core.dart';
 
 String mxlToMuseScore(Uint8List mxl) {
   final xml = readMusicXmlFromMxl(mxl);
-  return multiPartToMscx(multiPartScoreFromMusicXml(xml));
+  return multiPartToMscx(multiPartScoreFromMusicXml(xml).atConcertPitch());
 }
 ```
 
@@ -157,27 +157,27 @@ order, or pass `expandRepeats: false` for written order. Use
 `pitchesForElements` for the note pitches behind the IDs. The app supplies
 audio playback.
 
-For fixed tempo, use `secondsFor(time, quarterBpm: bpm)`. To respect written
-tempo changes, use `tempoMapOf(score)` and the timeline in written order.
-For performed order with tempo changes, construct `TempoSpan`s on the
-unfolded timeline as the measure tempo changes take effect, then create
-a `TempoMap`. For a live or recorded performance with measured anchors,
-use `SyncPoints` to map from score time to elapsed seconds and back.
+Use `playbackSchedule(score)` for a timeline and tempo map derived from the
+same repeat and navigation order. Its map accounts for the initial tempo and
+measure tempo changes, and places them at the same measure onsets used for
+the timeline. Set `expandRepeats: false` for written order. Use
+`TempoMap.constant(bpm)` or `secondsFor(time, quarterBpm: bpm)` for fixed
+tempo. For a live or recorded performance with measured anchors, use
+`SyncPoints` to map from score time to elapsed seconds and back.
 
 For example, find which elements are active at an elapsed time using the
-written timeline and the score's tempo map:
+same repeat-aware schedule used for playback.
 
 ```dart
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 
 Set<String> activeElementIds(Score score, double elapsedSeconds) {
-  final clock = tempoMapOf(score);
-  final events = playbackTimeline(score, expandRepeats: false);
+  final (:timeline, :tempoMap) = playbackSchedule(score);
   return {
-    for (final event in events)
+    for (final event in timeline)
       if (!event.isRest &&
-          clock.secondsAt(event.start) <= elapsedSeconds &&
-          elapsedSeconds < clock.secondsAt(event.end))
+          tempoMap.secondsAt(event.start) <= elapsedSeconds &&
+          elapsedSeconds < tempoMap.secondsAt(event.end))
         event.elementId,
   };
 }

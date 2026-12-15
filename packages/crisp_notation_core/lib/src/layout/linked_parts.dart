@@ -93,6 +93,8 @@ extension LinkedParts on MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialParts: partialParts,
+        systemBreaks: systemBreaks,
+        pageBreaks: pageBreaks,
         crossStaffChords: crossStaffChords);
   }
 }

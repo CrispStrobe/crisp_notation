@@ -55,15 +55,30 @@ jobs:
         shell: bash
         run: dart compile exe packages/crisp_notation_cli/bin/crisp_notation.dart -o "${{ matrix.asset }}"
 
-      - name: Smoke-test the binary
+      - name: Bundle and test standalone rendering
         shell: bash
-        run: ./"${{ matrix.asset }}" --help || true
+        run: |
+          cli_dir="$RUNNER_TEMP/crisp-notation-cli"
+          mkdir -p "$cli_dir"
+          cp "${{ matrix.asset }}" "$cli_dir/"
+          cp packages/crisp_notation/assets/fonts/Bravura.otf "$cli_dir/"
+          cp packages/crisp_notation/assets/fonts/OFL.txt "$cli_dir/"
+          score="$PWD/packages/crisp_notation_core/test/data/reference/quartet.musicxml"
+          cd "$cli_dir"
+          ./${{ matrix.asset }} render "$score" smoke.pdf
+          ./${{ matrix.asset }} render "$score" smoke.svg
+          test -s smoke.pdf
+          grep -q '@font-face' smoke.svg
+          tar -czf "$GITHUB_WORKSPACE/crisp_notation-${{ matrix.target }}.tar.gz" \
+            "${{ matrix.asset }}" Bravura.otf OFL.txt
 
       - name: Upload to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" --clobber
+        run: |
+          gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" \
+            "crisp_notation-${{ matrix.target }}.tar.gz" --clobber
 
   android:
     name: build android apk

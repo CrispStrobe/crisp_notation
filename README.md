@@ -52,7 +52,7 @@ repaint-only highlights for selection and playback cursors. See the
 
 ## Work with score files
 
-Install the CLI through Dart or download a native executable from
+Install the CLI through Dart or download a native archive or executable from
 [GitHub Releases](https://github.com/CrispStrobe/crisp_notation/releases).
 
 ```sh
@@ -67,8 +67,8 @@ crisp_notation render quartet.mxl quartet.pdf --landscape --justify-last --font 
 The core reads and writes MusicXML, MEI, Humdrum `**kern`, MIDI, MuseScore,
 GPIF, ABC, and LilyPond. It also reads legacy Guitar Pro files and GABC,
 and exports braille music. Conversion preserves the musical data the two
-formats share. Use the core's multi-part readers and writers when you need
-control over part and voice preservation. The
+formats share. The CLI keeps parts when both codecs support multipart scores. Use the core
+readers and writers for programmatic conversion. The
 [CLI guide](docs/CLI.md) covers the format matrix, font setup, and PNG
 rendering. To convert images of sheet music into editable notation, see the
 [recognition guide](docs/OMR.md).

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve multipart scores in conversion, share input handling across renderers, and add timeline output at notated tempos.
 - Document CLI conversion, vector and raster export, and native OMR workflows.
 
 ## 0.15.0 (2026-12-15)

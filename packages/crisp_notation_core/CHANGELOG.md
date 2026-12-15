@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a repeat-aware playback schedule, use it for MIDI tempo events, and retain MusicXML page and system breaks in multipart layout and export.
 - Document score interchange, engraving, playback, analysis, and Wasm workflows.
 
 ## 0.15.0 (2026-12-15)

@@ -107,8 +107,9 @@ CrispEmbed engine to recognize the image first. See the [OMR guide](OMR.md).
 
 `playbackTimeline` emits note and rest events with an element ID, start,
 duration, and measure. The timeline expands repeat passes and navigation by
-default. Set `expandRepeats: false` for document order. Use `TempoMap` for
-a score with tempo changes. The app supplies the audio engine and selects
+default. Set `expandRepeats: false` for document order. Use
+`playbackSchedule` to obtain the timeline and a tempo map with the same
+measure visits. The app supplies the audio engine and selects
 which events to highlight in the view.
 
 Load `Bravura.load()` before painting with the default music font in

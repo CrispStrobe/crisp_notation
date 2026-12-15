@@ -63,6 +63,33 @@ Future<Uint8List> renderLayoutToPng(
   }
 }
 
+/// Stacks score layouts, such as lines of chant, into one PNG image.
+Future<Uint8List> renderScoreLinesToPng(
+  List<ScoreLayout> lines, {
+  double staffSpace = 12,
+  double lineGap = 2,
+  CrispNotationTheme theme = CrispNotationTheme.standard,
+  Color background = const Color(0xFFFFFFFF),
+}) async {
+  var width = 0.0;
+  var height = 0.0;
+  for (final line in lines) {
+    if (line.width > width) width = line.width;
+    height += line.height + lineGap;
+  }
+  if (lines.isNotEmpty) height -= lineGap;
+  return _rasterize(
+      (width * staffSpace).ceil().clamp(1, 1 << 20),
+      (height * staffSpace).ceil().clamp(1, 1 << 20),
+      background, (canvas, painter) {
+    var y = 0.0;
+    for (final line in lines) {
+      painter.paintLayout(canvas, Offset(0, (y - line.top) * staffSpace), line);
+      y += line.height + lineGap;
+    }
+  }, theme, staffSpace, const {});
+}
+
 /// Rasterizes a laid-out [GrandStaffLayout] (two staves) to PNG bytes — the
 /// raster counterpart to `grandStaffToSvg`. The upper and lower staves are
 /// stacked [GrandStaffLayout.staffGap] spaces apart, sharing the same painter,

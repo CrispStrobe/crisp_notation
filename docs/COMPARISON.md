@@ -20,11 +20,10 @@ carries playback events. PDF and SVG carry the engraved page. See the
 [format guide](WORKFLOWS.md#inspect-convert-and-export-files) for which
 formats crisp_notation reads and writes and how it handles multiple parts.
 
-CLI `convert` uses one `Score`, such as the selected Guitar Pro track. For
-standard notation rendering, the CLI loads the full staff system for MusicXML,
-MEI, Humdrum `**kern`, ABC, and LilyPond when the input contains multiple
-staves. Use the core's multipart readers and writers for conversion that needs
-to keep the parts together. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart#L373) · [Staff-system loading](../packages/crisp_notation_cli/bin/crisp_notation.dart#L743)
+CLI `convert` keeps parts together when the input and output both have
+multipart codecs. Use `--single` or Guitar Pro's `--track` to export one
+staff or track. SVG, PDF, and PNG share the same score readers and staff
+selection. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart) · [File readers](../packages/crisp_notation_cli/lib/score_files.dart)
 
 ## Compare rendered scores
 
@@ -36,8 +35,7 @@ page.
 ## Set up the comparison
 
 Render your MusicXML score with a known paper size, staff size, and text
-font. Supply the music font separately so the command works outside a
-repository checkout.
+font. Use the font included in the native CLI archive or pass a font path explicitly.
 
 ```sh
 crisp_notation render score.musicxml score.pdf \
@@ -59,7 +57,7 @@ width.
 | Horizontal spacing | Clefs, accidentals, lyrics, dots, and chord symbols where the line is crowded. |
 | Vertical spacing | Slurs and dynamics near adjacent staves, lyric rows, and systems on a page. |
 | Line and page breaks | Instrument labels, indented first systems, explicit breaks, and the final system. `--justify-last` lets the final system stretch toward the margin. |
-| Follow-along playback | Use `timeline` for element IDs, exact onsets and durations, measure indices, and repeat order. For sounding pitches, match note IDs against the score with `pitchesForElements`. |
+| Follow-along playback | Use `timeline` for element IDs, exact onsets and durations, measure indices, and repeat order. Add `--score-tempo` for elapsed time at the notated tempo. For sounding pitches, match note IDs against the score with `pitchesForElements`. |
 
 A timing comparison and a visual comparison answer different questions.
 Two layouts can show the same notes and timings with different slopes,
@@ -67,6 +65,6 @@ spacing, or break choices. If a bar has a different rhythm or voice count,
 check the [reader and timing workflow](HARDENING.md#diagnose-a-score-that-looks-or-sounds-wrong)
 before comparing the drawings.
 
-For repeated checks over a corpus, use the [validation guide](HARDENING.md).
+The [workflow fixtures](HARDENING.md#check-the-reference-scores) compare a small set of scores against pinned Verovio output in CI. For repeated checks over a larger corpus, use the [validation guide](HARDENING.md).
 It links to tests that compare MusicXML onsets with Verovio and LilyPond
 input with MIDI produced by LilyPond.

@@ -79,6 +79,101 @@ void main() {
     expect(r.stdout, contains('elements:   6'));
   });
 
+  const references = '../crisp_notation_core/test/data/reference';
+
+  test('quartet retains parts through MEI, MuseScore and MusicXML conversion',
+      () async {
+    final input = File('$references/quartet.musicxml').absolute.path;
+    final original = multiPartScoreFromMusicXml(File(input).readAsStringSync());
+    var source = input;
+    for (final extension in ['mei', 'mscz', 'mxl']) {
+      final destination = '${tmp.path}/quartet.$extension';
+      final result = await run(['convert', source, destination]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      source = destination;
+    }
+    final back = multiPartScoreFromMusicXml(
+        readMusicXmlFromMxl(File(source).readAsBytesSync()));
+    expect(back.parts.map((part) => part.metadata.instrument),
+        original.parts.map((part) => part.metadata.instrument));
+    for (var index = 0; index < original.parts.length; index++) {
+      final expected = original.parts[index].atConcertPitch();
+      final actual = back.parts[index].atConcertPitch();
+      expect(
+        actual.measures
+            .expand((bar) => bar.elements)
+            .whereType<NoteElement>()
+            .expand((note) => note.pitches),
+        expected.measures
+            .expand((bar) => bar.elements)
+            .whereType<NoteElement>()
+            .expand((note) => note.pitches),
+      );
+    }
+    final midi = '${tmp.path}/quartet.mid';
+    final rejected = await run(['convert', input, midi]);
+    expect(rejected.exitCode, isNot(0));
+    expect(rejected.stderr, contains('--single'));
+    expect(File(midi).existsSync(), isFalse);
+    expect((await run(['convert', input, midi, '--single'])).exitCode, 0);
+  });
+
+  test('timeline --score-tempo follows tempo changes on the second pass',
+      () async {
+    final result = await run([
+      'timeline',
+      File('$references/repeat_tempo.musicxml').absolute.path,
+      '--score-tempo',
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final rows = (result.stdout as String).trim().split('\n').skip(1);
+    expect(rows.map((row) => row.split('\t')[3]),
+        ['0.000', '2.000', '6.000', '8.000']);
+  });
+
+  test('standalone CLI finds Bravura beside its executable', () async {
+    final font = File('../crisp_notation/assets/fonts/Bravura.otf')
+        .copySync('${tmp.path}/Bravura.otf');
+    try {
+      final pdf = '${tmp.path}/standalone.pdf';
+      final svg = '${tmp.path}/standalone.svg';
+      final pdfResult = await run(['render', samplePath, pdf]);
+      expect(pdfResult.exitCode, 0, reason: '${pdfResult.stderr}');
+      expect(
+          latin1.decode(File(pdf).readAsBytesSync()), contains('/FontFile3'));
+      final svgResult = await run(['render', samplePath, svg]);
+      expect(svgResult.exitCode, 0, reason: '${svgResult.stderr}');
+      expect(File(svg).readAsStringSync(), contains('@font-face'));
+    } finally {
+      font.deleteSync();
+    }
+  });
+
+  test('PNG and SVG select the same staves for an overridden input format',
+      () async {
+    if (!_hasFlutter()) {
+      markTestSkipped('flutter not on PATH');
+      return;
+    }
+    final score =
+        File('$references/quartet.musicxml').copySync('${tmp.path}/score.dat');
+    final png = '${tmp.path}/selected.png';
+    final svg = '${tmp.path}/selected.svg';
+    final options = ['--from', 'musicxml', '--single'];
+    final raster = await run(['render', score.path, png, ...options]);
+    expect(raster.exitCode, 0, reason: '${raster.stderr}');
+    final bytes = File(png).readAsBytesSync();
+    expect(bytes.take(8), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    final height =
+        (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+    // One staff and its ledger lines fit the same scale that the existing
+    // multipart PNG test uses to show two taller staves.
+    expect(height, lessThan(130));
+    final vector = await run(['render', score.path, svg, ...options]);
+    expect(vector.exitCode, 0, reason: '${vector.stderr}');
+    expect(vector.stdout, isNot(contains('4 staves')));
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
   test('LilyPond reads as input: info, convert and a multi-staff render',
       () async {
     final ly = '${tmp.path}/duo.ly';

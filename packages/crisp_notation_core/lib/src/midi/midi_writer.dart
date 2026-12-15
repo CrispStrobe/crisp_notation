@@ -71,7 +71,7 @@ Uint8List scoreToMidi(
   double? quarterBpm,
   int ticksPerQuarter = 480,
 }) {
-  final bpm = quarterBpm ?? score.tempo?.quarterBpm ?? 120;
+  final schedule = playbackSchedule(score, quarterBpm: quarterBpm);
   final byId = <String, NoteElement>{};
   for (final measure in score.measures) {
     for (final element in [
@@ -94,14 +94,17 @@ Uint8List scoreToMidi(
     events.add((tick, order, seq++, bytes));
   }
 
-  // Tempo meta: microseconds per quarter note.
-  final usPerQuarter = (60000000 / bpm).round();
-  add(0, 0, [
-    0xFF, 0x51, 0x03, //
-    (usPerQuarter >> 16) & 0xFF,
-    (usPerQuarter >> 8) & 0xFF,
-    usPerQuarter & 0xFF,
-  ]);
+  for (final span in schedule.tempoMap.spans) {
+    final us = (60000000 / span.quarterBpm).round();
+    add(_ticks(span.at, ticksPerQuarter), 0, [
+      0xFF,
+      0x51,
+      0x03,
+      (us >> 16) & 0xFF,
+      (us >> 8) & 0xFF,
+      us & 0xFF,
+    ]);
+  }
 
   // Time-signature meta (only when the score is metered).
   final ts = score.timeSignature;
@@ -135,33 +138,8 @@ Uint8List scoreToMidi(
   };
   var level = DynamicLevel.mf; // the default → _velocity
 
-  var maxTick = 0;
-  var lastMeasure = -1;
-  var currentUs = usPerQuarter; // µs/quarter currently in effect
-  for (final note in playbackTimeline(score)) {
-    // Mid-score tempo changes: on entering a measure whose `Measure.tempoChange`
-    // differs from the tempo currently in effect, emit a tempo meta at its
-    // (unfolded) start tick — so an accelerando/ritardando is exported, and a
-    // repeat's tempo carries forward like a performer would take it. Checked
-    // before the rest-skip because a measure can begin with a rest.
-    if (note.measureIndex != lastMeasure) {
-      lastMeasure = note.measureIndex;
-      final change = note.measureIndex < score.measures.length
-          ? score.measures[note.measureIndex].tempoChange
-          : null;
-      if (change != null) {
-        final us = (60000000 / change.quarterBpm).round();
-        if (us != currentUs) {
-          add(_ticks(note.start, ticksPerQuarter), 0, [
-            0xFF, 0x51, 0x03, //
-            (us >> 16) & 0xFF,
-            (us >> 8) & 0xFF,
-            us & 0xFF,
-          ]);
-          currentUs = us;
-        }
-      }
-    }
+  var maxTick = _ticks(schedule.tempoMap.spans.last.at, ticksPerQuarter);
+  for (final note in schedule.timeline) {
     if (note.isRest) continue;
     final element = byId[note.elementId];
     if (element == null) continue;

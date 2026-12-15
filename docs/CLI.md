@@ -1,7 +1,7 @@
 # Command-line workflows
 
 Install the CLI with `dart pub global activate crisp_notation_cli`, or
-download a native executable from
+download and unpack a native CLI archive or get an executable from
 [GitHub Releases](https://github.com/CrispStrobe/crisp_notation/releases).
 Run `crisp_notation --help` for the argument syntax. From a repository
 checkout, run `flutter pub get` at the root and use
@@ -13,6 +13,7 @@ the installed command.
 ```sh
 crisp_notation info score.mxl
 crisp_notation info guitar.gp --track 1
+crisp_notation timeline score.mxl --score-tempo
 crisp_notation timeline score.mxl --bpm 96
 crisp_notation timeline score.mxl --no-expand
 ```
@@ -22,26 +23,37 @@ timeline length. For GP, GPX, or GPIF it also prints track names. Track
 indices start at zero.
 
 `timeline` emits tab-separated element IDs, exact starts and durations
-in whole notes, seconds at the supplied quarter-note tempo, and measure
-indices. It expands repeats and navigation by default. Use `--no-expand`
-for written order. To map timing to pitches or follow score tempo changes,
-use the [Dart timing workflow](DART.md#schedule-playback-and-follow-a-performance).
+in whole notes, elapsed seconds, and measure indices. Use `--score-tempo`
+to apply the score's tempo changes on each pass or `--bpm` for a fixed practice
+tempo. The fixed default is 120 quarter notes per minute. The timeline expands
+repeats and navigation by default. Use `--no-expand` for written order.
+For pitch lookup use the [Dart timing workflow](DART.md#schedule-playback-and-follow-a-performance).
 
 ## Convert files and preserve parts
 
 ```sh
 crisp_notation convert tune.abc tune.musicxml
 crisp_notation convert tune.musicxml tune.mxl
-crisp_notation convert tune.musicxml tune.mid
+crisp_notation convert tune.musicxml tune.mid --single
+crisp_notation convert quartet.mxl quartet.mei
+crisp_notation convert quartet.mei quartet.mscz
 crisp_notation convert guitar.gp5 guitar.musicxml --track 1
 crisp_notation convert tune.musicxml tune.brl
 crisp_notation convert input.dat output.dat --from mei --to musicxml
 ```
 
 The extensions select the codecs unless you supply `--from` or `--to`.
-`convert`, `info`, and `timeline` operate on a single `Score`. To retain
-the parts of an ensemble when converting, use a multipart reader and
-writer in [the Dart guide](DART.md#import-and-convert-a-full-score).
+`convert` keeps all staves that a multipart reader loads when the target
+format has a multipart writer. The multipart outputs are MusicXML/MXL,
+MEI, kern, LilyPond, MuseScore, GP/GPIF, and braille. If the destination
+requires a single score, conversion reports an error for a multipart input
+and leaves the destination alone. Use `--single` to take the first staff
+or `--track N` to pick a Guitar Pro track. `info` and `timeline` inspect
+one score. MusicXML and LilyPond keep written instrument transpositions.
+When an output codec lacks a written-to-sounding pitch offset, the CLI
+exports pitches at concert pitch for formats such as MEI, MuseScore, and
+MIDI. Use the [Dart guide](DART.md#import-and-convert-a-full-score)
+for programmatic import and writing.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |
@@ -70,15 +82,15 @@ crisp_notation render choir.mxl choir.svg \
   --metadata /path/to/bravura_metadata.json --text-font /path/to/lyrics.ttf
 ```
 
-SVG uses built-in Bravura metrics when it cannot find a metadata file. In
-that case, the SVG references the music font by family. To embed Bravura,
-use the checkout's `assets/smufl/bravura_metadata.json` with
-`assets/fonts/Bravura.otf` in the same asset tree. `--text-font` supplies measurements
+The native CLI archive includes `Bravura.otf`. Keep it beside the
+executable to embed Bravura in SVG and PDF. A checkout can also find Bravura
+through its asset tree. When using a separate music font, pass the matching
+`--font` and `--metadata` files. An SVG produced with built-in metrics and
+no available font file references the music font by family. `--text-font` supplies measurements
 and an embedded font for lyrics and markings. `--no-embed-font` leaves font
 references in the SVG.
 
-A multipart MusicXML, MEI, kern, ABC, or LilyPond score uses a shared system
-width. `--width` measures that width in staff spaces. `--staff-space`
+A multipart score uses a shared system width across staves. `--width` measures that width in staff spaces. `--staff-space`
 scales the SVG output in pixels. `--hide-empty` drops empty staves on
 eligible systems, `--no-system-context` hides instrument labels and
 line-start bar numbers, and `--no-title` hides the imported title block.
@@ -92,8 +104,8 @@ crisp_notation render choir.mxl choir.pdf --font /path/to/Bravura.otf \
   --paper a4 --staff-pt 5 --landscape --justify-last
 ```
 
-PDF embeds the music font. Supply `--font` when you run outside a checkout
-or when the font cannot be found from `--metadata`. Choose `a4` or
+PDF embeds the music font. Supply `--font` if Bravura is unavailable or
+you want to use another music font. Choose `a4` or
 `letter`, set the physical staff space with `--staff-pt`, and use
 `--landscape` to swap page dimensions. `--justify-last` also applies to a
 single-staff notation PDF. Provide `--text-font` for lyrics and labels
@@ -110,17 +122,13 @@ export CRISP_NOTATION_PACKAGE="$PWD/packages/crisp_notation"
 crisp_notation render score.musicxml score.png
 ```
 
-For a single staff, pass plain MusicXML or MIDI. Multipart PNG accepts
-MusicXML, MXL, MEI, kern, or ABC when the CLI detects multiple staves.
-To render a LilyPond ensemble to PNG, read the full score with
-`multiPartFromLilyPond` and write it with `multiPartToMusicXml` first. For
-a single score or a selected Guitar Pro track, use CLI `convert` to
-MusicXML first. SVG/PDF font and house-style options belong to the vector
-renderers. PNG uses the Flutter harness's font setup. Use `--staff-space`
-to change image scale, or `--tab --tuning dropD` to rasterize a compatible
-single-staff input as tablature. For multipart PNG, `--width` controls
-system wrapping, and `--hide-empty`, `--no-system-context`, and
-`--no-title` control what appears around the staves.
+PNG uses the same score readers and selection options as SVG and PDF.
+Pass `--from` to override the file extension, `--single` to use the first
+staff, or `--track N` for a Guitar Pro track. Use `--staff-space` to change
+image scale, or `--tab --tuning dropD` for tablature. For multipart PNG,
+`--width` controls system wrapping. The `--justify-last`, `--style`,
+`--hide-empty`, `--no-system-context`, and `--no-title` options control
+the layout and surrounding text.
 
 ## Render tablature and historical notation
 
@@ -134,10 +142,10 @@ crisp_notation render manuscript.mei manuscript.pdf --mensural --font /path/to/B
 Tab rendering uses standard guitar, Drop D, or bass tuning through
 `--tuning std|dropD|bass`. Plain-text tab defaults to eighth-note durations.
 `--infer-rhythm` estimates durations from column spacing. The square and
-white mensural paths render GABC and MEI respectively, and write SVG or PDF.
+white mensural paths render GABC and MEI respectively, and write SVG, PDF, or PNG.
 
 For a house style, save this example as `style.json` and pass
-`--style style.json` to an SVG or PDF render.
+`--style style.json` to a render.
 
 ```json
 {"base": "spacious", "spacingBase": 3.5}

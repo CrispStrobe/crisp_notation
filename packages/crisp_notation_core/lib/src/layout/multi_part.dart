@@ -43,6 +43,12 @@ class MultiPartScore {
   /// on systems where they have any (see [StaffSystem.partialStaves]).
   final Set<int> partialParts;
 
+  /// Preferred source system breaks, by zero-based measure index.
+  final Set<int> systemBreaks;
+
+  /// Required page breaks, by zero-based measure index.
+  final Set<int> pageBreaks;
+
   /// Chords across two adjacent staves (a piano part) on one stem, by
   /// element id (see [StaffSystem.crossStaffChords]).
   final List<CrossStaffChord> crossStaffChords;
@@ -53,6 +59,8 @@ class MultiPartScore {
     this.brackets = const [],
     this.barlineGroups = const [],
     this.partialParts = const {},
+    this.systemBreaks = const {},
+    this.pageBreaks = const {},
     this.crossStaffChords = const [],
   }) : assert(parts.length > 0, 'a document needs at least one part');
 
@@ -74,6 +82,8 @@ class MultiPartScore {
                       BarlineGroup(i, i)
                   ],
         partialParts: system.partialStaves,
+        systemBreaks: system.systemBreaks,
+        pageBreaks: system.pageBreaks,
         crossStaffChords: system.crossStaffChords,
       );
 
@@ -94,6 +104,8 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialStaves: partialParts,
+        systemBreaks: systemBreaks,
+        pageBreaks: pageBreaks,
         crossStaffChords: crossStaffChords,
       );
 
@@ -104,6 +116,8 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialParts: partialParts,
+        systemBreaks: systemBreaks,
+        pageBreaks: pageBreaks,
         crossStaffChords: crossStaffChords,
       );
 
@@ -115,6 +129,10 @@ class MultiPartScore {
       listEquals(other.barlineGroups, barlineGroups) &&
       other.partialParts.length == partialParts.length &&
       other.partialParts.containsAll(partialParts) &&
+      other.systemBreaks.length == systemBreaks.length &&
+      other.systemBreaks.containsAll(systemBreaks) &&
+      other.pageBreaks.length == pageBreaks.length &&
+      other.pageBreaks.containsAll(pageBreaks) &&
       listEquals(other.crossStaffChords, crossStaffChords);
 
   @override
@@ -123,6 +141,8 @@ class MultiPartScore {
       Object.hashAll(brackets),
       Object.hashAll(barlineGroups),
       Object.hashAll(partialParts.toList()..sort()),
+      Object.hashAllUnordered(systemBreaks),
+      Object.hashAllUnordered(pageBreaks),
       Object.hashAll(crossStaffChords));
 
   @override
@@ -212,6 +232,7 @@ MultiPartPagedLayout layoutMultiPartPages(
     document.toStaffSystem(),
     settings,
     maxWidth: metrics.contentWidth,
+    systemBreaks: document.pageBreaks,
     staffGap: staffGap,
     justify: justify,
     justifyLast: justifyLast,
@@ -239,7 +260,11 @@ MultiPartPagedLayout layoutMultiPartPages(
       final systemHeight = wrapped.systems[i].layout.height;
       final needed =
           onPage.isEmpty ? systemHeight : used + packGap + systemHeight;
-      if (onPage.isNotEmpty && needed > room(ranges.length)) break;
+      if (onPage.isNotEmpty &&
+          (needed > room(ranges.length) ||
+              document.pageBreaks.contains(wrapped.systems[i].firstMeasure))) {
+        break;
+      }
       onPage.add(wrapped.systems[i]);
       used = needed;
       i++;
@@ -251,6 +276,7 @@ MultiPartPagedLayout layoutMultiPartPages(
     final previous = ranges[ranges.length - 2];
     if (last.length == 1 &&
         previous.length >= 3 &&
+        !document.pageBreaks.contains(last.first.firstMeasure) &&
         previous.last.layout.height + packGap + last.first.layout.height <=
             room(ranges.length - 1)) {
       last.insert(0, previous.removeLast());

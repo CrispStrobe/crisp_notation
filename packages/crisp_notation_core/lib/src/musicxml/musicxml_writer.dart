@@ -81,6 +81,20 @@ String multiPartToMusicXml(MultiPartScore score, {List<String>? partNames}) {
             '${xml.substring(cut)}';
       }
     }
+    if (u == 0 &&
+        (score.systemBreaks.isNotEmpty || score.pageBreaks.isNotEmpty)) {
+      var index = -1;
+      xml = xml.replaceAllMapped(RegExp(r'<measure(?=\s|>)[^>]*>'), (match) {
+        index++;
+        final directives = [
+          if (score.pageBreaks.contains(index)) 'new-page="yes"',
+          if (score.systemBreaks.contains(index)) 'new-system="yes"',
+        ];
+        return directives.isEmpty
+            ? match[0]!
+            : '${match[0]}\n      <print ${directives.join(' ')}/>';
+      });
+    }
     partXml.add(xml);
     final name = (partNames != null && i < partNames.length)
         ? partNames[i]

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Use the CLI score readers and render options in the Flutter PNG harness, including historical notation.
 - Document rendering, score editing, playback highlights, and export in Flutter.
 
 ## 0.15.0 (2026-12-15)

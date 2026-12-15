@@ -91,11 +91,12 @@ three package tags at the same release commit.
 | Order | Tag | Result |
 | --- | --- | --- |
 | 1 | `crisp_notation_core-v<version>` | Publishes the core to pub.dev |
-| 2 | `crisp_notation-v<version>` and `crisp_notation_cli-v<version>` | Publishes the packages that depend on the core |
-| 3 | `v<version>` | Triggers the GitHub release asset build |
+| 2 | `crisp_notation_cli-v<version>` | Publishes the CLI that depends on the core |
+| 3 | `crisp_notation-v<version>` | Publishes the Flutter package, whose PNG harness uses the CLI as a dev dependency |
+| 4 | `v<version>` | Triggers the GitHub release asset build |
 
-After the core publish, verify its version is available on pub.dev before
-pushing the dependent package tags. From the release commit, create the
+After publishing the core and then the CLI, verify each version is available
+on pub.dev before pushing the next package tag. From the release commit, create the
 GitHub Release and its tag together. Set `version` to the version from the
 package pubspecs and supply release notes in the file below.
 
@@ -105,6 +106,7 @@ gh release create "v$version" --target "$(git rev-parse HEAD)" \
 ```
 
 The [release workflow](../.github/workflows/release.yml) attaches the
-native CLI binaries, Android demo APK, and Wasm modules.
+native CLI binaries and their archives with Bravura, the Android demo APK,
+and the Wasm modules.
 Check all published packages and the hosted CometBeat run against the new
 versions before calling a release complete.

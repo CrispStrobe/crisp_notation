@@ -357,6 +357,7 @@ StaffSystem staffSystemFromMusicXml(String xml) {
   final partSpan = <int>[];
   var idBase = 0;
   final systemBreaks = <int>{};
+  final pageBreaks = <int>{};
   final partial = <int>{};
   final crossStaffChords = <List<CrossStaffChord>>[];
   for (final part in parts) {
@@ -375,7 +376,8 @@ StaffSystem staffSystemFromMusicXml(String xml) {
     partSpan.add(n);
     final first = staves.length;
     final metadata = _metadataOf(root, part);
-    systemBreaks.addAll(_systemBreaksOf(part));
+    systemBreaks.addAll(_printBreaksOf(part, 'new-system'));
+    pageBreaks.addAll(_printBreaksOf(part, 'new-page'));
     _PartReader? above;
     for (var s = 1; s <= n; s++) {
       final reader = _PartReader(
@@ -408,6 +410,7 @@ StaffSystem staffSystemFromMusicXml(String xml) {
     brackets: brackets,
     barlineGroups: _partGroupBarlines(root, partStart, partSpan),
     systemBreaks: systemBreaks,
+    pageBreaks: pageBreaks,
     partialStaves: partial,
     crossStaffChords: [for (final c in crossStaffChords) ...c],
   );
@@ -510,14 +513,14 @@ List<Score> _stretchLocalMeters(List<Score> staves) {
   ];
 }
 
-Set<int> _systemBreaksOf(XmlNode part) {
+Set<int> _printBreaksOf(XmlNode part, String attribute) {
   final breaks = <int>{};
   var index = 0;
   for (final measure in part.childrenNamed('measure')) {
     if (index > 0 &&
         measure
             .childrenNamed('print')
-            .any((node) => node.attributes['new-system'] == 'yes')) {
+            .any((node) => node.attributes[attribute] == 'yes')) {
       breaks.add(index);
     }
     index++;

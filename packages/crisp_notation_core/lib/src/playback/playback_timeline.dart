@@ -13,6 +13,7 @@ import '../model/score.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import 'tempo_map.dart';
 
 /// One entry of a [playbackTimeline]: an element and its exact time span.
 class PlaybackNote {
@@ -150,7 +151,41 @@ Set<int> pitchesForElements(Score score, Iterable<String> ids) {
 /// over until the next symbol (the last until the end). Those entries carry
 /// [PlaybackNote.chordPitches] and [PlaybackNote.voice] 4.
 List<PlaybackNote> playbackTimeline(Score score,
-    {bool expandRepeats = true, bool voiceChordSymbols = false}) {
+        {bool expandRepeats = true, bool voiceChordSymbols = false}) =>
+    _playbackTimeline(score, expandRepeats, voiceChordSymbols);
+
+/// Builds notes and a tempo map together using the same measure order and
+/// onsets. Explicit measure tempos take effect on every visit, including
+/// empty measures. [quarterBpm] overrides the score's starting tempo.
+({List<PlaybackNote> timeline, TempoMap tempoMap}) playbackSchedule(
+  Score score, {
+  bool expandRepeats = true,
+  bool voiceChordSymbols = false,
+  double? quarterBpm,
+}) {
+  final spans = [
+    TempoSpan(Fraction(0, 1), quarterBpm ?? score.tempo?.quarterBpm ?? 120)
+  ];
+  final timeline = _playbackTimeline(score, expandRepeats, voiceChordSymbols,
+      onMeasure: (index, start) {
+    final tempo = score.measures[index].tempoChange?.quarterBpm ??
+        (index == 0 ? quarterBpm ?? score.tempo?.quarterBpm : null);
+    if (tempo == null) return;
+    if (spans.last.at == start) {
+      spans[spans.length - 1] = TempoSpan(start, tempo);
+    } else if (spans.last.quarterBpm != tempo) {
+      spans.add(TempoSpan(start, tempo));
+    }
+  });
+  return (timeline: timeline, tempoMap: TempoMap(spans));
+}
+
+List<PlaybackNote> _playbackTimeline(
+  Score score,
+  bool expandRepeats,
+  bool voiceChordSymbols, {
+  void Function(int, Fraction)? onMeasure,
+}) {
   final measures = score.measures;
   final order = expandRepeats
       ? _navExpandedOrder(measures)
@@ -160,6 +195,7 @@ List<PlaybackNote> playbackTimeline(Score score,
   var measureStart = Fraction(0, 1);
   var meter = score.timeSignature;
   for (final index in order) {
+    onMeasure?.call(index, measureStart);
     // A measure-repeat bar (a simile sign) sounds the bar it repeats; with
     // repeats unexpanded it stays silent, as LilyPond's default MIDI plays a
     // percent repeat.

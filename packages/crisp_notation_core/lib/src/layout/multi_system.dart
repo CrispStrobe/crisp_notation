@@ -730,7 +730,7 @@ StaffSystemSystems layoutStaffSystemSystems(
       l.measureRegions.isEmpty ? l.width : l.measureRegions.first.startX;
   final leadEstimate = naturals.map(leadingOf).reduce(max);
   final states = [for (final p in parts) _stateArrays(p)];
-  final hardBreaks = systemBreaks;
+  final hardBreaks = {...systemBreaks, ...document.pageBreaks};
   final sourceBreaks = document.systemBreaks.difference(hardBreaks);
 
   // The parts to show on the system covering [start]..[end]: with hide-empty,

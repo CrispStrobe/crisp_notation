@@ -24,6 +24,26 @@ cd packages/crisp_notation_core
 CRISP_NOTATION_CORPUS=/path/to/scores dart test test/live_corpus_test.dart
 ```
 
+## Check the reference scores
+
+The [workflow fixtures](../packages/crisp_notation_core/test/data/reference)
+are small MusicXML scores for a transposing quartet, cross-staff piano,
+repeats with two tempos, and lyrics. CI compares written pitches and playback
+onsets with saved Verovio 6.3.0 results. The layout tests check aligned
+barlines, lyric spacing, and the quartet's explicit page break. Run them
+from the core package.
+
+```sh
+dart test test/reference_workflows_test.dart
+```
+
+To regenerate the reference data, use Python with `verovio==6.3.0`
+installed and run the [generator](../packages/crisp_notation_core/tool/verovio_oracle/make_workflow_reference.py).
+
+```sh
+python3 tool/verovio_oracle/make_workflow_reference.py
+```
+
 ## Diagnose a score that looks or sounds wrong
 
 1. Inspect the part and its measure with `crisp_notation info` or the matching
