@@ -1,7 +1,8 @@
 part of 'tab_layout.dart';
 
 typedef _TabEvent = ({int voice, MusicElement element, Fraction end});
-typedef _TabTone = ({int voice, int pitchIndex, int midi});
+typedef _TabTone = ({int voice, int pitchIndex, Pitch pitch});
+typedef _TabTieStart = ({int string, double right, double y});
 
 /// Assigns the tones of each rhythmic column together and tracks occupied
 /// strings until their notes end.
@@ -27,7 +28,14 @@ class _TabFretting {
     return 0 <= fret && fret <= 24;
   }
 
-  Map<int, List<(int, int)?>> place(List<_TabEvent> column, Fraction onset) {
+  void startMeasure() =>
+      _occupiedUntil.fillRange(0, _occupiedUntil.length, Fraction.zero);
+
+  Map<int, List<(int, int)?>> place(
+    List<_TabEvent> column,
+    Fraction onset,
+    List<Map<Pitch, _TabTieStart>> pendingTies,
+  ) {
     final placements = <int, List<(int, int)?>>{};
     final reserved = [
       for (final end in _occupiedUntil) onset < end,
@@ -49,32 +57,47 @@ class _TabFretting {
           positions[i] = (pinned, midi - _openStrings[pinned]);
           reserved[pinned] = true;
         } else {
-          unassigned.add((voice: voice, pitchIndex: i, midi: midi));
+          unassigned.add((voice: voice, pitchIndex: i, pitch: pitch));
         }
       }
+    }
+
+    // A tied pitch keeps its earlier string unless the destination already
+    // has an explicit assignment or another tone of that chord uses it.
+    final automatic = <_TabTone>[];
+    for (final tone in unassigned) {
+      final tie = pendingTies[tone.voice][tone.pitch];
+      final positions = placements[tone.voice]!;
+      if (tie == null || positions.nonNulls.any((p) => p.$1 == tie.string)) {
+        automatic.add(tone);
+        continue;
+      }
+      positions[tone.pitchIndex] =
+          (tie.string, tone.pitch.midiNumber - _openStrings[tie.string]);
+      reserved[tie.string] = true;
     }
 
     // Place higher tones first on the highest reachable open string. With
     // the same fret range on every string, that leaves lower strings available
     // for tones that cannot reach the higher ones.
-    unassigned.sort((a, b) {
-      final byPitch = b.midi.compareTo(a.midi);
+    automatic.sort((a, b) {
+      final byPitch = b.pitch.midiNumber.compareTo(a.pitch.midiNumber);
       if (byPitch != 0) return byPitch;
       final byVoice = a.voice.compareTo(b.voice);
       return byVoice != 0 ? byVoice : a.pitchIndex.compareTo(b.pitchIndex);
     });
     final remaining = <_TabTone>[];
-    for (final tone in unassigned) {
+    for (final tone in automatic) {
       final string = _stringOrder
-          .where(
-              (string) => !reserved[string] && _isPlayable(string, tone.midi))
+          .where((string) =>
+              !reserved[string] && _isPlayable(string, tone.pitch.midiNumber))
           .firstOrNull;
       if (string == null) {
         remaining.add(tone);
         continue;
       }
       placements[tone.voice]![tone.pitchIndex] =
-          (string, tone.midi - _openStrings[string]);
+          (string, tone.pitch.midiNumber - _openStrings[string]);
       reserved[string] = true;
     }
 
@@ -85,10 +108,12 @@ class _TabFretting {
       final used = {for (final (string, _) in positions.nonNulls) string};
       final string = _stringOrder
           .where((string) =>
-              !used.contains(string) && _isPlayable(string, tone.midi))
+              !used.contains(string) &&
+              _isPlayable(string, tone.pitch.midiNumber))
           .firstOrNull;
       if (string != null) {
-        positions[tone.pitchIndex] = (string, tone.midi - _openStrings[string]);
+        positions[tone.pitchIndex] =
+            (string, tone.pitch.midiNumber - _openStrings[string]);
       }
     }
     for (final (:voice, element: _, :end) in column) {

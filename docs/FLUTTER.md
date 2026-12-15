@@ -148,7 +148,8 @@ Pass a `Tuning` to `TabStaffView` or `NotationTabView`. Set `capo` and
 `showTuning` when the screen should show the capo and open strings.
 Keep `TabVoicing` for notes that must stay on the strings specified by
 the source file. Both views display the staff's voices with separate
-rhythms and shared columns for notes that start together.
+rhythms and shared columns for notes that start together. Ties connect the
+matching fret digits in the same voice.
 
 To change written pitch in an app, use `TranspositionController` and
 rebuild with its `score`. Call `showConcertPitch()` to show sounding

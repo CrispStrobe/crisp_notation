@@ -180,7 +180,9 @@ Tab rendering uses standard guitar, Drop D, or bass tuning through
 with separate rhythm stems and beams. Fret numbers at the same onset
 share a column. Automatic fretting keeps valid imported string assignments
 and prefers strings that are free at each onset. If voices must share a
-string, their simultaneous fret digits sit side by side.
+string, their simultaneous fret digits sit side by side. Ties connect fret
+digits within the same voice, including across barlines. Automatic fretting
+keeps tied pitches on their original strings where the destination allows it.
 Plain-text tab defaults to eighth-note durations.
 `--infer-rhythm` estimates durations from column spacing. The square and
 white mensural paths render GABC and MEI respectively, and write SVG, PDF, or PNG.

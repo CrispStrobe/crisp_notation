@@ -8,7 +8,8 @@
 /// never collide on one line — drawn as a digit centered on its string line
 /// (the line is broken behind the digit). Rhythm is shown with
 /// separate stems, flags and beams for each voice. Voices share columns at
-/// matching onsets. The first voice's rhythm sits below the staff.
+/// matching onsets. Ties connect shared pitches in the same voice, including
+/// across barlines. The first voice's rhythm sits below the staff.
 library;
 
 import 'dart:math';
@@ -145,6 +146,8 @@ class TabLayoutEngine {
       },
     );
 
+    final fretting = _TabFretting(effTuning, voicing);
+    final pendingTies = List.generate(4, (_) => <Pitch, _TabTieStart>{});
     var meter = score.timeSignature;
     for (var m = 0; m < score.measures.length; m++) {
       final measure = score.measures[m];
@@ -170,35 +173,44 @@ class TabLayoutEngine {
       }
       final severalVoices = voiceCount > 1;
       final onsets = events.keys.toList()..sort();
-      final fretting = _TabFretting(effTuning, voicing);
+      fretting.startMeasure();
       for (final (index, onset) in onsets.indexed) {
         final column = events[onset]!;
-        final placements = fretting.place(column, onset);
+        final placements = fretting.place(column, onset, pendingTies);
         final stringRightEdges = <int, double>{};
         var columnRight = x;
+        var shifted = false;
         for (final (:voice, :element, end: _) in column) {
+          final incomingTies = pendingTies[voice];
+          pendingTies[voice] = {};
           if (element is! NoteElement) {
             cols[voice].add(_Col(x, element.duration, onset, true));
             continue;
           }
           final digits = [
-            for (final (string, fret) in placements[voice]!.nonNulls)
-              (
-                string: string,
-                text: switch (noteStyle[element.id]) {
-                  TabNoteStyle.dead => 'x',
-                  TabNoteStyle.ghost => '($fret)',
-                  final style? when isHarmonicStyle(style) => '<$fret>',
-                  _ => '$fret',
-                }
-              ),
+            for (final (i, placement) in placements[voice]!.indexed)
+              if (placement case (final string, final fret))
+                (
+                  pitch: element.pitches[i],
+                  string: string,
+                  text: switch (noteStyle[element.id]) {
+                    TabNoteStyle.dead => 'x',
+                    TabNoteStyle.ghost => '($fret)',
+                    final style? when isHarmonicStyle(style) => '<$fret>',
+                    _ => '$fret',
+                  }
+                ),
           ];
           var noteX = x;
           for (final digit in digits) {
             if (stringRightEdges[digit.string] case final right?) {
               noteX = max(noteX, right + 0.3 + _digitHalfWidth(digit.text));
             }
+            if (incomingTies[digit.pitch] case final tie?) {
+              noteX = max(noteX, tie.right + 0.6 + _digitHalfWidth(digit.text));
+            }
           }
+          shifted |= noteX > x;
           cols[voice].add(_Col(noteX, element.duration, onset, false));
           var left = double.infinity;
           var right = -double.infinity;
@@ -212,7 +224,7 @@ class TabLayoutEngine {
               primitives, breaks, element, effTuning, noteX, yOfString, s);
           if (grace != null) left = min(left, grace.$1);
           double? mainY;
-          for (final (:string, :text) in digits) {
+          for (final (:pitch, :string, :text) in digits) {
             final halfW = _digitHalfWidth(text);
             final y = yOfString(string);
             mainY ??= y;
@@ -228,6 +240,13 @@ class TabLayoutEngine {
             right = max(right, noteX + halfW);
             top = min(top, y - 0.65);
             bottom = max(bottom, y + 0.65);
+            if (incomingTies[pitch] case final tie?) {
+              _layoutTie(primitives, tie, noteX - halfW, y, voice);
+            }
+            if (element.tieToNext) {
+              pendingTies[voice][pitch] =
+                  (string: string, right: noteX + halfW, y: y);
+            }
             if (element.id != null) {
               anchor.putIfAbsent(element.id!, () => (noteX, y));
             }
@@ -271,6 +290,7 @@ class TabLayoutEngine {
         } else {
           x += _advance(
               column.single.element.duration.toFraction().toDouble(), s);
+          if (shifted) x = max(x, columnRight + 1);
         }
       }
       measureCols.add((meter, cols));
@@ -711,6 +731,24 @@ class TabLayoutEngine {
       regions: List.unmodifiable(regions),
       measureRegions: List.unmodifiable(measureRegions),
     );
+  }
+
+  void _layoutTie(List<LayoutPrimitive> primitives, _TabTieStart start,
+      double left, double y, int voice) {
+    final x1 = start.right + 0.08;
+    final x2 = left - 0.08;
+    if (x2 <= x1) return;
+    final direction = voice.isOdd ? -1.0 : 1.0;
+    final y1 = start.y + direction * 0.45;
+    final y2 = y + direction * 0.45;
+    final depth = direction * min(0.65, (x2 - x1) * 0.24);
+    primitives.add(CurvePrimitive(
+      Point(x1, y1),
+      Point(x1 + (x2 - x1) / 3, y1 + (y2 - y1) / 3 + depth),
+      Point(x2 - (x2 - x1) / 3, y2 - (y2 - y1) / 3 + depth),
+      Point(x2, y2),
+      thickness: 0.12,
+    ));
   }
 
   /// Places [element]'s grace notes as small fret digits in the gap just left

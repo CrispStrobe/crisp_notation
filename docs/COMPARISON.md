@@ -29,7 +29,8 @@ selection. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart) 
 GP5 imports both voices per track for staff notation, tablature, MIDI playback,
 and conversion to MusicXML or GPIF. Tablature aligns shared onsets, draws
 rhythm separately for each voice, and uses free strings for unassigned notes
-when the tuning allows it.
+when the tuning allows it. Ties connect sustained pitches and carry
+their string assignments into the next chord when possible.
 [GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart) · [Automatic fretting](../packages/crisp_notation_core/lib/src/layout/tab_fretting.dart)
 
 ## Compare rendered scores

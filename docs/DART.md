@@ -167,7 +167,10 @@ Dart and the CLI. For a smaller self-contained SVG, run
 For tab, provide a preset or custom `Tuning` with open strings in top
 tab-line order. Preserve imported string assignments with `TabVoicing`.
 The layout reserves valid assignments and holds strings for the duration
-of earlier notes before placing unassigned pitches at each onset.
+of earlier notes before placing unassigned pitches at each onset. A
+`NoteElement.tieToNext` connects matching pitches in the same voice,
+including across barlines. The continuation keeps the earlier string if
+its chord and any explicit string assignment permit it.
 
 Tab voices share rhythmic columns at equal onsets and have separate stems
 and beams. `layoutNotationTab` keeps the barlines aligned and leaves space

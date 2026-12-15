@@ -205,6 +205,88 @@ void main() {
         closeTo(TabLayoutEngine.lineGap, 0.0001));
   });
 
+  test('a chord tone keeps its string when tied across a barline', () {
+    final source = Score.simple(notes: 'e4+g4:h~ | e4:h');
+    final layout = tabOf(source);
+    final digits = layout.primitives.whereType<TextPrimitive>().toList();
+    // G4 takes the high E string. The E4 must stay on the B string even
+    // after G4 ends, when the open E string would normally be chosen.
+    expect(digits.map((digit) => digit.text), ['5', '3', '5']);
+    expect(digits.first.position.y, digits.last.position.y);
+    final tie = layout.primitives.whereType<CurvePrimitive>().single;
+    expect(tie.start.y, tie.end.y);
+    expect(tie.start.x, greaterThan(digits.first.position.x));
+    expect(tie.end.x, lessThan(digits.last.position.x));
+  });
+
+  test('a tie in voice 2 reserves its string before automatic fretting', () {
+    final source = Score.simple(notes: 'e4:q a4 ; g4:q~ g4');
+    final layout = tabOf(source);
+    final sourceVoice = source.measures.single.voice2;
+    final digits = {
+      for (final digit in layout.primitives.whereType<TextPrimitive>())
+        digit.elementId: digit,
+    };
+    final from = digits[sourceVoice.first.id]!;
+    final to = digits[sourceVoice.last.id]!;
+    final other = digits[source.measures.single.elements.last.id]!;
+    expect(from.text, '3');
+    expect(to.text, '3');
+    expect(to.position.y, from.position.y);
+    expect(other.text, '10'); // The B string is free for A4.
+    expect(other.position.x, to.position.x);
+    final tie = layout.primitives.whereType<CurvePrimitive>().single;
+    expect(tie.start.y, lessThan(0));
+    expect(tie.end.y, tie.start.y);
+  });
+
+  test('written string assignments win at both ends of a tie', () {
+    final source = Score.simple(notes: 'e4:q~ e4').copyWith(
+      tabVoicings: const [
+        TabVoicing('e0', [1]),
+        TabVoicing('e1', [0])
+      ],
+    );
+    final layout = tabOf(source);
+    final digits = layout.primitives.whereType<TextPrimitive>();
+    expect(digits.map((digit) => digit.text), ['5', '0']);
+    final tie = layout.primitives.whereType<CurvePrimitive>().single;
+    expect(tie.start.y - tie.end.y, closeTo(TabLayoutEngine.lineGap, 0.0001));
+  });
+
+  test('rests and pitches in other voices do not complete a tie', () {
+    expect(
+      tabOf(Score.simple(notes: 'e4:q~ r:q e4'))
+          .primitives
+          .whereType<CurvePrimitive>(),
+      isEmpty,
+    );
+    expect(
+      tabOf(Score.simple(notes: 'e4:q~ f4 ; g4:e e4'))
+          .primitives
+          .whereType<CurvePrimitive>(),
+      isEmpty,
+    );
+  });
+
+  test('a dense tied passage leaves room for its curve and fret digits', () {
+    final source = Score.simple(notes: 'b4:s~ b4 b4').copyWith(
+      tabVoicings: const [
+        TabVoicing('e0', [1])
+      ],
+      tabNoteMarks: const [
+        TabNoteMark('e0', TabNoteStyle.ghost),
+        TabNoteMark('e1', TabNoteStyle.ghost),
+      ],
+    );
+    final layout = tabOf(source);
+    final regions = layout.regions;
+    final tie = layout.primitives.whereType<CurvePrimitive>().single;
+    expect(tie.start.x, greaterThan(regions[0].bounds.right));
+    expect(tie.end.x, lessThan(regions[1].bounds.left));
+    expect(regions[1].bounds.right, lessThan(regions[2].bounds.left));
+  });
+
   test('simultaneous notes pinned to one string have separate fret digits', () {
     final base = Score.simple(notes: 'e4:q e4');
     final other = Score.simple(notes: 'g4:q');
