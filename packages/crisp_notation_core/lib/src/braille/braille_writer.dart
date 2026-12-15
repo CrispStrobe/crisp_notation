@@ -1,4 +1,4 @@
-/// Unicode braille music export for notes, rests, chords, and ties.
+/// Unicode braille music export for notes, rests, chords, ties, and dynamics.
 ///
 /// The output includes key and time signatures, accidentals, octave signs,
 /// and measure separators. [multiPartToBraille] writes a section for each part.
@@ -25,8 +25,15 @@ String scoreToBraille(Score score) {
   if (header.isNotEmpty) buffer.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
   Pitch? previous; // last note, for the octave-mark interval rule
+  final dynamics = <String, List<DynamicLevel>>{};
+  for (final mark in score.dynamics) {
+    (dynamics[mark.elementId] ??= []).add(mark.level);
+  }
+  final pendingDynamics = <DynamicLevel>[];
+  final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   for (var m = 0; m < score.measures.length; m++) {
     if (m > 0) buffer.write(' '); // measure separator (blank cell)
+    var afterWordSign = false;
     final measure = score.measures[m];
     // Mid-score signature changes print their new sign(s) before the bar.
     if (measure.keyChange != null) {
@@ -41,6 +48,22 @@ String scoreToBraille(Score score) {
     final elements = measure.elements;
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
+      if (dynamics[element.id] case final levels?) {
+        pendingDynamics.addAll(levels);
+      }
+      if (element is NoteElement && pendingDynamics.isNotEmpty) {
+        for (final level in pendingDynamics) {
+          buffer.write(_dynamicCells(level));
+        }
+        pendingDynamics.clear();
+        afterWordSign = true;
+        previous = null;
+      }
+      if (hairpinStarts[element.id] case final start?) {
+        buffer.write(start);
+        afterWordSign = true;
+        previous = null;
+      }
       switch (element) {
         case NoteElement():
           final pitches = _pitchesDescending(element);
@@ -57,12 +80,12 @@ String scoreToBraille(Score score) {
           // shared pitch reattacks, mark each sustained pitch separately.
           final chordTie = tied.length > 1 && tied.length == matching.length;
           final ref = pitches.first;
-          final acc = _accidentalFor(ref, key);
-          if (acc != null) buffer.write(acc);
-          if (_needsOctaveMark(previous, ref)) {
-            buffer.write(_octaveMark(ref.octave));
-          }
-          buffer.write(_noteCell(ref.step, element.duration.base));
+          final acc = _accidentalFor(ref, key) ?? '';
+          final octave =
+              _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
+          _writeMusicCells(buffer,
+              '$acc$octave${_noteCell(ref.step, element.duration.base)}',
+              afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
           // Intervals are measured from the written note. Octave marks use
@@ -85,8 +108,15 @@ String scoreToBraille(Score score) {
           if (chordTie) buffer.write(_chordTie);
           previous = ref;
         case RestElement():
-          buffer.write(_restCell(element.duration.base));
+          _writeMusicCells(buffer, _restCell(element.duration.base),
+              afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
+      }
+      final end = hairpinEnds[element.id];
+      afterWordSign = end != null;
+      if (end != null) {
+        buffer.write(end);
+        previous = null;
       }
     }
   }
@@ -128,6 +158,46 @@ String _cell(List<int> dots) {
 
 final _noteTie = _cell([4]) + _cell([1, 4]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
+
+const _wordSign = '⠜';
+
+String _dynamicCells(DynamicLevel level) {
+  const letters = {'f': '⠋', 'm': '⠍', 'p': '⠏', 'r': '⠗', 's': '⠎', 'z': '⠵'};
+  return '$_wordSign${level.name.split('').map((letter) => letters[letter]!).join()}';
+}
+
+void _writeMusicCells(StringBuffer out, String cells,
+    {required bool afterWordSign}) {
+  // The word sign needs a dot-3 terminator if the next music sign uses any
+  // left-column dots. An intervening bar space already separates the signs.
+  if (afterWordSign && (cells.codeUnitAt(0) & 7) != 0) out.write(_cell([3]));
+  out.write(cells);
+}
+
+(Map<String, String>, Map<String, String>) _hairpinMarks(Score score) {
+  final starts = <String, String>{};
+  final ends = <String, String>{};
+  if (score.hairpins.isEmpty) return (starts, ends);
+  final ids = score.measures
+      .expand((measure) => measure.elements)
+      .map((element) => element.id)
+      .nonNulls;
+  final order = {for (final (index, id) in ids.indexed) id: index};
+  for (final hairpin in score.hairpins) {
+    final start = order[hairpin.startId];
+    final end = order[hairpin.endId];
+    if (start == null || end == null || start > end) continue;
+    final (open, close) = switch (hairpin.type) {
+      HairpinType.crescendo => ('⠉', '⠒'),
+      HairpinType.diminuendo => ('⠙', '⠲'),
+    };
+    starts.update(hairpin.startId, (cells) => '$cells$_wordSign$open',
+        ifAbsent: () => '$_wordSign$open');
+    ends.update(hairpin.endId, (cells) => '$cells$_wordSign$close',
+        ifAbsent: () => '$_wordSign$close');
+  }
+  return (starts, ends);
+}
 
 /// The top note is written outright, followed by its downward intervals.
 List<Pitch> _pitchesDescending(NoteElement note) =>

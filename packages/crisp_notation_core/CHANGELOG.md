@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write dynamic markings and crescendo and diminuendo hairpins in Unicode braille music.
 - Correct braille octave intervals and preserve chord unisons and piano-range octave marks.
 - Write single-note, selected-pitch, and chord ties in Unicode braille music.
 - Enter individual chord ties in `Score.simple`, for example `c4+e4~:h c4+e4:h`.

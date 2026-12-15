@@ -224,6 +224,53 @@ void main() {
       }
     });
 
+    test('dynamics reset octaves and separate an accidental from the letters',
+        () {
+      final score = Score.simple(notes: 'c4:q e4 f#4 r g4').copyWith(dynamics: [
+        const DynamicMarking('e1', DynamicLevel.mf),
+        const DynamicMarking('e2', DynamicLevel.sfz),
+        const DynamicMarking('e3', DynamicLevel.pp),
+      ]);
+      expect(scoreToBraille(score), '⠐⠹⠜⠍⠋⠐⠫⠜⠎⠋⠵⠄⠩⠐⠻⠧⠜⠏⠏⠐⠳');
+    });
+
+    test('hairpins start before notes and end after intervals and ties', () {
+      final score = Score.simple(
+        notes: 'c4:q~ c4 | c4+e4:q~ c4+e4 d4 r:q e4',
+      ).copyWith(hairpins: [
+        const Hairpin('e0', 'e2', HairpinType.crescendo),
+        const Hairpin('e3', 'e4', HairpinType.diminuendo),
+      ]);
+      expect(scoreToBraille(score), '⠜⠉⠐⠹⠈⠉⠹ ⠫⠬⠨⠉⠜⠒⠜⠙⠐⠫⠬⠱⠜⠲⠄⠧⠐⠫');
+    });
+
+    test('expression marks only follow anchors in the exported voice', () {
+      final plain = Score.simple(notes: 'c4:q d4 ; e3 f3');
+      final score = plain.copyWith(dynamics: [
+        const DynamicMarking('e2', DynamicLevel.f),
+      ], hairpins: [
+        const Hairpin('e2', 'e3', HairpinType.crescendo),
+        const Hairpin('e0', 'e3', HairpinType.diminuendo),
+        const Hairpin('e1', 'e0', HairpinType.crescendo),
+      ]);
+      expect(scoreToBraille(score), scoreToBraille(plain));
+    });
+
+    test('MusicXML dynamics and hairpin anchors convert to braille', () {
+      final score = Score.simple(
+        notes: 'c4:q d4 e4 f4',
+        timeSignature: TimeSignature.fourFour,
+      ).copyWith(
+        dynamics: const [
+          DynamicMarking('e0', DynamicLevel.p),
+          DynamicMarking('e2', DynamicLevel.f),
+        ],
+        hairpins: const [Hairpin('e0', 'e1', HairpinType.crescendo)],
+      );
+      final fromXml = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(scoreToBraille(fromXml), '⠼⠙⠲ ⠜⠏⠜⠉⠐⠹⠱⠜⠒⠜⠋⠐⠫⠻');
+    });
+
     test('a mid-score key change prints its new signature (7.5)', () {
       final score = Score(
         clef: Clef.treble,

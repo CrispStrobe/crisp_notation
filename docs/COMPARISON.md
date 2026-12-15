@@ -52,6 +52,10 @@ Both writers use octave marks to distinguish wide intervals and unisons
 and use the doubled end signs for octaves 0 and 8.
 [crisp_notation interval tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore interval logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1898) · [MuseScore octave signs](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L457)
 
+Both writers emit independent dynamics with the word sign and place the
+hairpin closing sign after the final affected note and its ties.
+[crisp_notation expression tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore hairpin logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2873)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or
