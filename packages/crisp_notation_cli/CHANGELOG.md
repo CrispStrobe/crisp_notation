@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve meter changes when converting between MIDI and score formats.
 - Keep overlapping durations when converting a MIDI track to notation.
 - Keep format-1 MIDI tracks in conversion and rendering, and select individual tracks with `--track`.
 - Export multipart scores to ABC or MIDI. Use `--single` for one staff.

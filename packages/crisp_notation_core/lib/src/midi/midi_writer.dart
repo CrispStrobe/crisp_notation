@@ -16,6 +16,7 @@ import '../model/score.dart';
 import '../playback/playback_timeline.dart';
 import '../playback/tempo_map.dart';
 import '../theory/fraction.dart';
+import '../theory/time_signature.dart';
 
 /// Default note-on velocity — used for a note with no dynamic in force. Equal
 /// to mezzo-forte, so a score that carries no dynamics exports byte-for-byte as
@@ -57,14 +58,15 @@ const Set<DynamicLevel> _momentary = {
 
 /// Serializes [score] to Standard MIDI File (format 0) bytes.
 ///
-/// [quarterBpm] sets the single tempo (quarter-note beats per minute). When
+/// [quarterBpm] sets the initial tempo (quarter-note beats per minute). When
 /// omitted it falls back to the score's own [Score.tempo] (normalized to
 /// quarter-notes-per-minute), then to 120 — so an exported file plays at the
 /// notated tempo instead of a fixed default. [ticksPerQuarter] is the file's
 /// timing resolution (480 divides the common tuplets cleanly). Each voice is
 /// written on its own channel (voice 1→0 … voice 4→3). Chords emit one note per
 /// pitch. The timeline is unfolded ([playbackTimeline]), so a two-bar repeat
-/// exports as four bars of notes. Grace notes carry no time and are omitted.
+/// exports as four bars of notes. Measure meter and tempo changes follow that
+/// same timeline. Grace notes carry no time and are omitted.
 /// When [Score.metadata] carries a General-MIDI [ScoreMetadata.midiProgram]
 /// (e.g. from a MusicXML `<midi-program>` or a tab track's instrument), a
 /// program change is emitted on the voice channels at tick 0 so the file plays
@@ -74,7 +76,11 @@ Uint8List scoreToMidi(
   double? quarterBpm,
   int ticksPerQuarter = 480,
 }) {
-  final schedule = playbackSchedule(score, quarterBpm: quarterBpm);
+  final meters = _initialMeter(score);
+  final schedule = playbackSchedule(score, quarterBpm: quarterBpm,
+      onMeasure: (_, onset, meter) {
+    if (meter != null) meters[onset] = meter;
+  });
   final track = _scoreTrack(
     score,
     schedule.timeline,
@@ -82,7 +88,7 @@ Uint8List scoreToMidi(
     channels: score.metadata.isPercussion
         ? const {0: 9, 1: 9, 2: 9, 3: 9}
         : const {0: 0, 1: 1, 2: 2, 3: 3},
-    clock: _clockEvents(score, schedule.tempoMap, ticksPerQuarter),
+    clock: _clockEvents(meters, schedule.tempoMap, ticksPerQuarter),
   );
   return _midiFile(0, ticksPerQuarter, [track]);
 }
@@ -102,9 +108,13 @@ Uint8List multiPartScoreToMidi(
   if (ticksPerQuarter < 1 || ticksPerQuarter > 0x7fff) {
     throw ArgumentError.value(ticksPerQuarter, 'ticksPerQuarter');
   }
-  final schedule = ensemblePlaybackSchedule(parts, quarterBpm: quarterBpm);
+  final meters = _initialMeter(parts.first);
+  final schedule = ensemblePlaybackSchedule(parts, quarterBpm: quarterBpm,
+      onMeasure: (_, onset, meter) {
+    if (meter != null) meters[onset] = meter;
+  });
   final tracks = [
-    _encodeTrack(_clockEvents(parts.first, schedule.tempoMap, ticksPerQuarter)),
+    _encodeTrack(_clockEvents(meters, schedule.tempoMap, ticksPerQuarter)),
   ];
   final pitched = [
     for (var ch = 0; ch < 16; ch++)
@@ -141,8 +151,12 @@ Uint8List multiPartScoreToMidi(
 // followed by note-off and note-on so repeated notes reattack cleanly.
 typedef _MidiEvent = (int, int, List<int>);
 
-List<_MidiEvent> _clockEvents(
-    Score score, TempoMap tempoMap, int ticksPerQuarter) {
+Map<Fraction, TimeSignature> _initialMeter(Score score) => {
+      if (score.timeSignature case final meter?) Fraction.zero: meter,
+    };
+
+List<_MidiEvent> _clockEvents(Map<Fraction, TimeSignature> meters,
+    TempoMap tempoMap, int ticksPerQuarter) {
   final events = <_MidiEvent>[];
   for (final span in tempoMap.spans) {
     final us = (60000000 / span.quarterBpm).round();
@@ -159,9 +173,15 @@ List<_MidiEvent> _clockEvents(
       ]
     ));
   }
-  final ts = score.timeSignature;
-  if (ts != null) {
-    events.add((0, 0, [0xFF, 0x58, 0x04, ts.beats, _log2(ts.beatUnit), 24, 8]));
+  TimeSignature? previous;
+  for (final MapEntry(key: onset, value: meter) in meters.entries) {
+    if (meter == previous) continue;
+    events.add((
+      _ticks(onset, ticksPerQuarter),
+      0,
+      [0xFF, 0x58, 0x04, meter.beats, _log2(meter.beatUnit), 24, 8]
+    ));
+    previous = meter;
   }
   return events;
 }

@@ -163,6 +163,27 @@ void main() {
         [NoteDuration.quarter, NoteDuration.quarter, NoteDuration.half]);
   });
 
+  test('MIDI conversion writes meter changes on the right MusicXML bars',
+      () async {
+    final source = Score.simple(
+        notes: 'c4:w | d4:h. | e4:w', timeSignature: TimeSignature.fourFour);
+    final score = source.copyWith(measures: [
+      source.measures[0],
+      source.measures[1].copyWith(timeChange: const TimeSignature(3, 4)),
+      source.measures[2].copyWith(timeChange: TimeSignature.fourFour),
+    ]);
+    final midi = '${tmp.path}/meter.mid';
+    File(midi).writeAsBytesSync(scoreToMidi(score));
+    final xml = '${tmp.path}/meter.musicxml';
+    final result = await run(['convert', midi, xml]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final back = scoreFromMusicXml(File(xml).readAsStringSync());
+    expect(back.measures.map((bar) => bar.timeChange),
+        [null, const TimeSignature(3, 4), TimeSignature.fourFour]);
+    expect(playbackTimeline(back).map((event) => event.start),
+        [Fraction.zero, Fraction(1, 1), Fraction(7, 4)]);
+  });
+
   test('timeline --score-tempo follows tempo changes on the second pass',
       () async {
     final result = await run([

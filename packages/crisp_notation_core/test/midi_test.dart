@@ -479,6 +479,78 @@ void main() {
     });
   });
 
+  test('mid-bar MIDI meter change closes the preceding bar and keeps its tempo',
+      () {
+    final track = <int>[
+      0, 0xFF, 0x58, 4, 4, 2, 24, 8, // 4/4 at tick zero
+      0, 0x90, 60, 80,
+      32, 0x80, 60, 64, // C lasts two quarters at 16 ppq
+      0, 0xFF, 0x58, 4, 3, 2, 24, 8, // 3/4 starts halfway through 4/4
+      0, 0xFF, 0x51, 3, 0x0F, 0x42, 0x40, // 60 bpm
+      0, 0x90, 62, 80,
+      48, 0x80, 62, 64,
+      0, 0xFF, 0x2F, 0,
+    ];
+    final bytes = Uint8List.fromList([
+      ...'MThd'.codeUnits,
+      0,
+      0,
+      0,
+      6,
+      0,
+      0,
+      0,
+      1,
+      0,
+      16,
+      ...'MTrk'.codeUnits,
+      0,
+      0,
+      0,
+      track.length,
+      ...track,
+    ]);
+    final source = scoreFromMidi(bytes);
+    for (final score in [source, scoreFromMidi(scoreToMidi(source))]) {
+      expect(score.timeSignature, TimeSignature.fourFour);
+      expect(score.measures, hasLength(2));
+      expect(score.measures.first.actualDuration, Fraction(1, 2));
+      expect(score.measures.last.timeChange, const TimeSignature(3, 4));
+      final schedule = playbackSchedule(score);
+      expect(schedule.timeline.map((event) => event.start),
+          [Fraction.zero, Fraction(1, 2)]);
+      expect(schedule.tempoMap.secondsAt(schedule.timeline.last.start), 1);
+      expect(schedule.tempoMap.secondsAt(schedule.timeline.last.end), 4);
+    }
+  });
+
+  test('ensemble MIDI restores the opening meter on each repeated pass', () {
+    final theme = Score.simple(
+        notes: '!repeat r:w | d4:h. !endrepeat',
+        timeSignature: TimeSignature.fourFour);
+    final lead = theme.copyWith(measures: [
+      theme.measures.first,
+      theme.measures.last.copyWith(timeChange: const TimeSignature(3, 4)),
+    ]);
+    final bass = Score.simple(notes: 'c3:w | d3:h.');
+    final midi = multiPartScoreToMidi(MultiPartScore([lead, bass]));
+    final back = multiPartScoreFromMidi(midi);
+    expect(back.parts, hasLength(2));
+    for (final part in back.parts) {
+      expect(part.measures.map((bar) => bar.timeChange), [
+        null,
+        const TimeSignature(3, 4),
+        TimeSignature.fourFour,
+        const TimeSignature(3, 4)
+      ]);
+    }
+    final notes =
+        playbackTimeline(back.parts.last).where((note) => !note.isRest);
+    expect(notes.map((note) => note.start),
+        [Fraction.zero, Fraction(1, 1), Fraction(7, 4), Fraction(11, 4)]);
+    expect(notes.last.end, Fraction(7, 2));
+  });
+
   test('simultaneous notes with different releases keep separate durations',
       () {
     final score = Score.simple(

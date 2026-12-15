@@ -13,6 +13,7 @@ import '../model/score.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import '../theory/time_signature.dart';
 import 'tempo_map.dart';
 
 /// One entry of a [playbackTimeline]: an element and its exact time span.
@@ -157,19 +158,23 @@ List<PlaybackNote> playbackTimeline(Score score,
 /// Builds notes and a tempo map together using the same measure order and
 /// onsets. Explicit measure tempos take effect on every visit, including
 /// empty measures. [quarterBpm] overrides the score's starting tempo.
+/// [onMeasure] receives each visit's written index, performed onset and meter.
 ({List<PlaybackNote> timeline, TempoMap tempoMap}) playbackSchedule(
   Score score, {
   bool expandRepeats = true,
   bool voiceChordSymbols = false,
   double? quarterBpm,
+  void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
 }) =>
-    _playbackSchedule(score, expandRepeats, voiceChordSymbols, quarterBpm);
+    _playbackSchedule(score, expandRepeats, voiceChordSymbols, quarterBpm,
+        onMeasure: onMeasure);
 
 /// Schedules aligned staves on the first staff's repeat order, bar onsets and
 /// tempo map. Parts must have the same number of measures.
 ({List<List<PlaybackNote>> tracks, TempoMap tempoMap}) ensemblePlaybackSchedule(
   List<Score> parts, {
   double? quarterBpm,
+  void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
 }) {
   if (parts.isEmpty) throw const FormatException('an ensemble needs a staff');
   final leader = parts.first;
@@ -177,7 +182,11 @@ List<PlaybackNote> playbackTimeline(Score score,
     throw const FormatException('ensemble staves need the same measure count');
   }
   final visits = <_MeasureVisit>[];
-  final schedule = _playbackSchedule(leader, true, false, quarterBpm, visits);
+  final schedule = _playbackSchedule(leader, true, false, quarterBpm,
+      onMeasure: (index, onset, meter) {
+    visits.add((index, onset));
+    onMeasure?.call(index, onset, meter);
+  });
   return (
     tracks: [
       schedule.timeline,
@@ -194,15 +203,15 @@ typedef _MeasureVisit = (int index, Fraction onset);
   Score score,
   bool expandRepeats,
   bool voiceChordSymbols,
-  double? quarterBpm, [
-  List<_MeasureVisit>? visits,
-]) {
+  double? quarterBpm, {
+  void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
+}) {
   final spans = [
     TempoSpan(Fraction(0, 1), quarterBpm ?? score.tempo?.quarterBpm ?? 120)
   ];
   final timeline = _playbackTimeline(score, expandRepeats, voiceChordSymbols,
-      onMeasure: (index, start) {
-    visits?.add((index, start));
+      onMeasure: (index, start, meter) {
+    onMeasure?.call(index, start, meter);
     final tempo = score.measures[index].tempoChange?.quarterBpm ??
         (index == 0 ? quarterBpm ?? score.tempo?.quarterBpm : null);
     if (tempo == null) return;
@@ -219,7 +228,7 @@ List<PlaybackNote> _playbackTimeline(
   Score score,
   bool expandRepeats,
   bool voiceChordSymbols, {
-  void Function(int, Fraction)? onMeasure,
+  void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
   List<_MeasureVisit>? visits,
 }) {
   final measures = score.measures;
@@ -230,17 +239,22 @@ List<PlaybackNote> _playbackTimeline(
 
   final result = <PlaybackNote>[];
   var measureStart = Fraction(0, 1);
-  var meter = score.timeSignature;
+  var writtenMeter = score.timeSignature;
+  final meters = <TimeSignature?>[];
+  for (final measure in measures) {
+    writtenMeter = measure.timeChange ?? writtenMeter;
+    meters.add(writtenMeter);
+  }
   var visitIndex = 0;
   for (final index in order) {
     if (visits != null) measureStart = visits[visitIndex++].$2;
-    onMeasure?.call(index, measureStart);
+    final meter = meters[index];
+    onMeasure?.call(index, measureStart, meter);
     // A measure-repeat bar (a simile sign) sounds the bar it repeats; with
     // repeats unexpanded it stays silent, as LilyPond's default MIDI plays a
     // percent repeat.
     final measure =
         measures[expandRepeats ? _measureRepeatSource(measures, index) : index];
-    meter = measures[index].timeChange ?? meter;
 
     // A voice that is one whole rest rests the whole bar, whatever the meter
     // (a whole rest in 9/8 or 3/8 is a bar rest, by convention).
@@ -315,9 +329,8 @@ List<PlaybackNote> _playbackTimeline(
       // A multi-measure rest lasts its N bars, whatever anchor rest it keeps.
       measureEnd = measureStart +
           Fraction(meter.beats * measure.multiRest!, meter.beatUnit);
-    } else if (measureEnd == measureStart && meter != null) {
-      // Empty measure: advance by the current meter.
-      measureEnd = measureStart + Fraction(meter.beats, meter.beatUnit);
+    } else if (measureEnd == measureStart && bar != null) {
+      measureEnd = measureStart + bar;
     }
     measureStart = measureEnd;
   }

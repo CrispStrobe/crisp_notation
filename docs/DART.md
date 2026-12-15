@@ -71,7 +71,8 @@ select one piece from a file of several scores. In a tunebook,
 `scoreFromAbc(abc, tune: index)` selects a tune by zero-based index.
 Use `scoreFromMidi` to merge tracks into one imported staff, or pass
 `trackIndex` to select one musical track. The MIDI reader quantizes rhythm to
-sixteenth notes and imports the initial meter and tempos on bar boundaries.
+sixteenth notes and imports meter changes and tempos at barlines. A meter
+change between barlines closes the preceding bar at the quantized position.
 Within each track, it assigns overlapping notes to up to four notation
 voices. A track needing more voices uses a single-voice approximation.
 Export sustains a tied pitch through its following notes.

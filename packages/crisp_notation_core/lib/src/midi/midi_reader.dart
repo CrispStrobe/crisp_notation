@@ -13,6 +13,7 @@ import '../model/measure.dart';
 import '../model/score.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
+import '../theory/fraction.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
@@ -33,7 +34,7 @@ class _Track {
   final notes = <_Note>[];
   final tempos = <int, Tempo>{};
   String? name;
-  TimeSignature? meter;
+  final meters = <int, TimeSignature>{};
 
   ScoreMetadata metadata(int index, {bool fallbackName = true}) {
     final percussion =
@@ -61,11 +62,11 @@ class _MidiFile {
 
   // The format-1 conductor is normally the first track. Some files put the
   // global metadata on the first instrument track instead.
-  TimeSignature get meter {
+  Map<int, TimeSignature> get meters {
     for (final track in tracks) {
-      if (track.meter case final value?) return value;
+      if (track.meters.isNotEmpty) return track.meters;
     }
-    return TimeSignature.fourFour;
+    return const {};
   }
 
   Map<int, Tempo> get tempos {
@@ -110,8 +111,8 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
     final metadata = tracks.length == 1
         ? tracks.single.metadata(0, fallbackName: false)
         : const ScoreMetadata();
-    return _buildScore(
-        tracks.expand((track) => track.notes), file.ticksPerQuarter, file.meter,
+    return _buildScore(tracks.expand((track) => track.notes),
+        file.ticksPerQuarter, file.meters,
         metadata: metadata,
         tempos: file.tempos,
         separateVoices: tracks.length <= 1);
@@ -121,7 +122,7 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
   }
   final track = tracks[trackIndex];
   return _buildScore(track.notes, file.ticksPerQuarter,
-      file.format == 2 ? track.meter ?? TimeSignature.fourFour : file.meter,
+      file.format == 2 ? track.meters : file.meters,
       metadata: track.metadata(trackIndex),
       tempos: file.format == 2 ? track.tempos : file.tempos,
       separateVoices: true);
@@ -138,18 +139,18 @@ List<String> midiTrackNames(Uint8List bytes) {
 }
 
 /// Imports a format-0 or format-1 MIDI file as aligned staves, one per musical
-/// track. The shared meter and tempo come from the conductor. Initial tempo
-/// and changes at measure boundaries are preserved in the score model.
+/// track. All parts use the conductor's meter changes and barline tempos.
+/// A meter change within a bar closes it at the nearest sixteenth note.
 /// A track with more than four independent overlaps uses a single-voice
 /// approximation.
 MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
   final file = _readMidi(bytes)..checkSharedTimeline();
   final tracks = file.musicalTracks;
   final tpq = file.ticksPerQuarter;
-  final meter = file.meter;
+  final meters = file.meters;
   final tempos = file.tempos;
   if (tracks.isEmpty) {
-    return MultiPartScore([_buildScore(const [], tpq, meter, tempos: tempos)]);
+    return MultiPartScore([_buildScore(const [], tpq, meters, tempos: tempos)]);
   }
 
   var end = 0;
@@ -161,19 +162,19 @@ MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
       if (noteEnd > end) end = noteEnd;
     }
   }
-  final capacity = _measureUnits(meter);
-  final bars = (end + capacity - 1) ~/ capacity;
-  // A sparse file may have many short tracks and one very late note. Bound
-  // the total number of padded measures before constructing the score.
-  if (end > _maxMidiUnits || bars * tracks.length > _maxMidiUnits) {
+  if (end > _maxMidiUnits) {
     throw const FormatException('MIDI parts extend beyond supported range');
   }
+  // A sparse file may have many short tracks and one very late note. Bound
+  // the total number of padded measures before constructing the score.
+  final grid = _measureGrid(end, tpq, meters, tempos,
+      maxBars: _maxMidiUnits ~/ tracks.length);
   return MultiPartScore([
     for (final (index, track) in tracks.indexed)
-      _buildScore(track.notes, tpq, meter,
+      _buildScore(track.notes, tpq, meters,
           metadata: track.metadata(index),
           tempos: tempos,
-          totalUnits: bars * capacity,
+          sharedGrid: grid,
           idPrefix: 'p${index}e',
           separateVoices: true),
   ]);
@@ -244,8 +245,9 @@ _Track _readTrack(_ByteReader r) {
       if (type == 0x2F) break;
       if (type == 0x58 && data.length >= 2) {
         // Reject out-of-range meter fields before the measure packing loop.
-        track.meter ??=
+        final meter =
             TimeSignature.tryParse(data[0], data[1] < 31 ? 1 << data[1] : 0);
+        if (meter != null) track.meters[tick] = meter;
       } else if (type == 0x51 && data.length == 3) {
         final microseconds = (data[0] << 16) | (data[1] << 8) | data[2];
         if (microseconds > 0) {
@@ -298,13 +300,84 @@ const _maxMidiUnits = 1 << 20;
 int _sixteenthUnits(int ticks, int tpq) => (ticks / (tpq / 4)).round();
 int _measureUnits(TimeSignature meter) => meter.beats * 16 ~/ meter.beatUnit;
 
+typedef _MidiBar = ({
+  int start,
+  int end,
+  TimeSignature? timeChange,
+  Tempo? tempoChange,
+  Fraction? actualDuration,
+});
+typedef _MidiGrid = ({TimeSignature initial, List<_MidiBar> bars});
+
+_MidiGrid _measureGrid(
+  int end,
+  int tpq,
+  Map<int, TimeSignature> meters,
+  Map<int, Tempo> tempos, {
+  int maxBars = _maxMidiUnits,
+}) {
+  final atUnit = <int, ({int tick, TimeSignature meter})>{};
+  for (final MapEntry(key: tick, value: meter) in meters.entries) {
+    final unit = _sixteenthUnits(tick, tpq);
+    if (unit == 0 || unit < end) atUnit[unit] = (tick: tick, meter: meter);
+  }
+  final initial = atUnit[0]?.meter ?? TimeSignature.fourFour;
+  var previous = initial;
+  final changes = <MapEntry<int, ({int tick, TimeSignature meter})>>[];
+  final sorted = atUnit.entries.toList()
+    ..sort((a, b) => a.key.compareTo(b.key));
+  for (final change in sorted) {
+    if (change.value.meter != previous) {
+      changes.add(change);
+      previous = change.value.meter;
+    }
+  }
+
+  final bars = <_MidiBar>[];
+  var cursor = 0;
+  var index = 0;
+  var meter = initial;
+  do {
+    if (bars.length == maxBars) {
+      throw const FormatException('MIDI parts extend beyond supported range');
+    }
+    TimeSignature? timeChange;
+    int? changeTick;
+    if (index < changes.length && changes[index].key == cursor) {
+      final change = changes[index++].value;
+      meter = timeChange = change.meter;
+      changeTick = change.tick;
+    }
+
+    final regularEnd = cursor + _measureUnits(meter);
+    final stop = index < changes.length && changes[index].key < regularEnd
+        ? changes[index].key
+        : regularEnd;
+    // A tempo sharing the original meter event belongs to this bar even
+    // when the meter event was rounded to the sixteenth-note grid.
+    final scaledTick = cursor * tpq;
+    final tempoChange = changeTick == null ? null : tempos[changeTick];
+    final atBarline = scaledTick % 4 == 0 ? tempos[scaledTick ~/ 4] : null;
+    bars.add((
+      start: cursor,
+      end: stop,
+      timeChange: timeChange,
+      tempoChange: cursor == 0 ? null : tempoChange ?? atBarline,
+      actualDuration: stop < regularEnd ? Fraction(stop - cursor, 16) : null,
+    ));
+    cursor = stop;
+  } while (cursor < end);
+
+  return (initial: initial, bars: bars);
+}
+
 Score _buildScore(
   Iterable<_Note> notes,
   int tpq,
-  TimeSignature ts, {
+  Map<int, TimeSignature> meters, {
   ScoreMetadata metadata = const ScoreMetadata(),
   Map<int, Tempo> tempos = const {},
-  int? totalUnits,
+  _MidiGrid? sharedGrid,
   String idPrefix = 'e',
   bool separateVoices = false,
 }) {
@@ -312,45 +385,33 @@ Score _buildScore(
           ? _separateVoices(_chordSpans(notes, tpq, keepReleases: true))
           : null) ??
       [_chordSpans(notes, tpq, keepReleases: false)];
-  var end = totalUnits ?? 0;
+  var end = sharedGrid?.bars.last.end ?? 0;
   for (final voice in voices) {
     if (voice.isNotEmpty && voice.last.end > end) end = voice.last.end;
   }
 
-  final cap = _measureUnits(ts);
+  final grid = sharedGrid ?? _measureGrid(end, tpq, meters, tempos);
   var idCounter = 0;
   String id() => '$idPrefix${idCounter++}';
   final packed = [
     for (final (index, voice) in voices.indexed)
-      _packVoice(voice, cap, end, id, primary: index == 0),
+      _packVoice(voice, grid.bars, end, id, primary: index == 0),
   ];
-  final count = (end + cap - 1) ~/ cap;
   final measures = <Measure>[
-    for (var index = 0; index < count; index++)
+    for (final (index, bar) in grid.bars.indexed)
       Measure(
-        packed[0][index] ?? const [],
+        packed[0][index] ?? [RestElement(NoteDuration.whole, id: id())],
         voice2: packed.length > 1 ? packed[1][index] ?? const [] : const [],
         voice3: packed.length > 2 ? packed[2][index] ?? const [] : const [],
         voice4: packed.length > 3 ? packed[3][index] ?? const [] : const [],
+        timeChange: bar.timeChange,
+        tempoChange: bar.tempoChange,
+        actualDuration: bar.actualDuration,
       ),
   ];
-  if (measures.isEmpty) {
-    measures.add(Measure([RestElement(NoteDuration.whole, id: id())]));
-  }
-
-  for (final MapEntry(key: ticks, value: tempo) in tempos.entries) {
-    // A sixteenth is tpq/4 ticks. Preserve only actual barline changes,
-    // instead of rounding a mid-bar tempo to a different musical position.
-    final scaled = ticks * 4;
-    final bar = tpq * cap;
-    final index = scaled ~/ bar;
-    if (index > 0 && index < measures.length && scaled % bar == 0) {
-      measures[index] = measures[index].copyWith(tempoChange: tempo);
-    }
-  }
   return Score(
     clef: metadata.isPercussion ? Clef.percussion : Clef.treble,
-    timeSignature: ts,
+    timeSignature: grid.initial,
     tempo: tempos[0],
     measures: measures,
     metadata: metadata,
@@ -417,20 +478,27 @@ List<List<_ChordSpan>>? _separateVoices(List<_ChordSpan> chords) {
 /// transparent leading rests inside bars where they actually play.
 Map<int, List<MusicElement>> _packVoice(
   List<_ChordSpan> chords,
-  int cap,
+  List<_MidiBar> grid,
   int end,
   String Function() id, {
   required bool primary,
 }) {
   final bars = <int, List<MusicElement>>{};
+  var barIndex = 0;
+  void advanceTo(int position) {
+    while (position >= grid[barIndex].end) {
+      barIndex++;
+    }
+  }
+
   void write(int start, int end, [_ChordSpan? chord]) {
     final pitches = chord?.keys.map(_pitchFromMidi).toList();
     var position = start;
     while (position < end) {
-      final bar = position ~/ cap;
-      final boundary = (bar + 1) * cap;
+      advanceTo(position);
+      final boundary = grid[barIndex].end;
       final stop = end < boundary ? end : boundary;
-      final elements = bars.putIfAbsent(bar, () => []);
+      final elements = bars.putIfAbsent(barIndex, () => []);
       for (final units in _decomposeUnits(stop - position)) {
         position += units;
         final duration = _durationOfUnits(units);
@@ -449,9 +517,9 @@ Map<int, List<MusicElement>> _packVoice(
 
   var cursor = 0;
   for (final chord in chords) {
-    final nextBarStart = (chord.start ~/ cap) * cap;
-    final restFrom = primary || cursor > nextBarStart ? cursor : nextBarStart;
-    write(restFrom, chord.start);
+    if (!primary) advanceTo(chord.start);
+    final barStart = grid[barIndex].start;
+    write(primary || cursor > barStart ? cursor : barStart, chord.start);
     write(chord.start, chord.end, chord);
     cursor = chord.end;
   }
