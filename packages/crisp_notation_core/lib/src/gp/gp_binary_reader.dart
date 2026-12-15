@@ -11,7 +11,8 @@
 /// particular decoder's source code.
 ///
 /// The reader decodes the version header, the (skipped-but-aligned) score-info,
-/// notice, lyric, RSE, page-setup and mix-table blocks, per-track tunings, the
+/// notice, lyric, RSE and page-setup blocks, shared tempo events from mix-table
+/// changes, per-track tunings, the
 /// master-bar table (time signatures and repeats) and, per beat, notes as
 /// **string + fret → pitch** through each track's tuning — with durations,
 /// rests, chords and the common playing techniques (bend, slide → glissando,
@@ -25,14 +26,18 @@ library;
 
 import 'dart:typed_data';
 
+import '../internal/staff_tempos.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
+import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import 'gp_tuplets.dart';
 
 /// Parses a `.gp5` file (version tag `v5.x`) into a [Score], reading the
 /// [trackIndex]-th track (default 0).
@@ -205,7 +210,7 @@ class _BeatFx {
   const _BeatFx(this.vibrato, this.harmonic);
 }
 
-/// A single-pass decoder for one GPIF binary file.
+/// A single-pass decoder for one legacy Guitar Pro file.
 class _GpReader {
   final _Cursor c;
   final int trackIndex;
@@ -217,6 +222,7 @@ class _GpReader {
 
   int measureCount = 0;
   int trackCount = 0;
+  Tempo? _initialTempo;
   final List<TimeSignature?> _measureTime = [];
 
   // Per-track tunings (MIDI, tuning order: index 0 = highest string).
@@ -263,6 +269,7 @@ class _GpReader {
         : _measures;
     return Score(
       clef: Clef.treble,
+      tempo: _initialTempo,
       timeSignature: _measureTime.isNotEmpty && _measureTime.first != null
           ? _measureTime.first
           : TimeSignature.fourFour,
@@ -330,8 +337,9 @@ class _GpReader {
       c.intByteString(); // tempo name
     }
 
-    c.i32(); // tempo
-    if (v510) c.u8(); // hide-tempo flag
+    final bpm = c.i32();
+    final hideTempo = v510 && c.u8() != 0;
+    if (bpm > 0) _initialTempo = Tempo(bpm.toDouble(), printed: !hideTempo);
 
     if (v3) {
       c.i32(); // key signature
@@ -457,43 +465,50 @@ class _GpReader {
     final voices = v5 ? 2 : 1;
     for (var m = 0; m < measureCount; m++) {
       final elements = <MusicElement>[];
-      final voice2 = <MusicElement>[];
+      final ratios = <(int, int)?>[];
+      final tempos = <Fraction, Tempo>{};
       for (var t = 0; t < trackCount; t++) {
         for (var v = 0; v < voices; v++) {
-          final primary = t == trackIndex && v == 0;
-          final target = primary ? elements : (v == 1 ? voice2 : null);
+          final target = t == trackIndex && v == 0 ? elements : null;
           final beats = c.i32();
+          var onset = Fraction.zero;
           for (var b = 0; b < beats; b++) {
-            _readBeat(target, primary);
+            final (duration, ratio, tempo) = _readBeat(target);
+            if (tempo != null) tempos.putIfAbsent(onset, () => tempo);
+            if (duration != Fraction.zero && target != null) ratios.add(ratio);
+            onset += duration;
           }
         }
         if (v5 && !c.atEnd) c.u8(); // per-measure/track separator
       }
-      _measures.add(
-        Measure(
-          elements,
-          voice2: voice2,
-          timeChange: m < _measureTime.length ? _measureTime[m] : null,
-        ),
+      final measure = Measure(
+        elements,
+        tuplets: groupGpTuplets(ratios, 0),
+        timeChange: m < _measureTime.length ? _measureTime[m] : null,
       );
+      _measures.add(
+          tempos.isEmpty ? measure : withMeasureTempoChanges(measure, tempos));
     }
   }
 
-  void _readBeat(List<MusicElement>? target, bool primary) {
+  /// Reads timing on all tracks, adding notation for the selected voice.
+  (Fraction, (int, int)?, Tempo?) _readBeat(List<MusicElement>? target) {
     final flags = c.u8();
-    var rest = false;
-    if (flags & 0x40 != 0) {
-      c.u8(); // rest / empty status
-      rest = true;
-    }
+    final status = flags & 0x40 != 0 ? c.u8() : 1;
     final durCode = c.s8();
-    if (flags & 0x20 != 0) c.i32(); // tuplet
+    final actual = flags & 0x20 != 0 ? c.i32() : 0;
+    final normal = switch (actual) {
+      3 => 2,
+      5 || 6 || 7 => 4,
+      9 || 10 || 11 || 12 || 13 => 8,
+      _ => null,
+    };
     if (flags & 0x02 != 0) _skipChord();
     if (flags & 0x04 != 0) c.intByteString(); // beat text
 
     var beatFx = const _BeatFx(false, false);
     if (flags & 0x08 != 0) beatFx = _readBeatEffects();
-    if (flags & 0x10 != 0) _skipMixTable();
+    final tempo = flags & 0x10 != 0 ? _readMixTableTempo() : null;
 
     final mask = c.u8();
     final notes = <_Note>[];
@@ -508,20 +523,29 @@ class _GpReader {
       if (beatFlags2 & 0x0800 != 0) c.u8();
     }
 
-    if (!primary || target == null) return;
-
+    if (status == 0) return (Fraction.zero, null, tempo);
     final duration = NoteDuration(
       _durationBase(durCode),
       dots: flags & 0x01 != 0 ? 1 : 0,
     );
-
-    if (rest || notes.isEmpty) {
-      final id = _newId();
-      target.add(RestElement(duration, id: id));
-      _advanceSpans(id, false, false);
-      return;
+    final written = duration.toFraction();
+    final ratio = normal == null ? null : (actual, normal);
+    final sounding =
+        normal == null ? written : written * Fraction(normal, actual);
+    if (target != null) {
+      if (status == 2 || notes.isEmpty) {
+        final id = _newId();
+        target.add(RestElement(duration, id: id));
+        _advanceSpans(id, false, false);
+      } else {
+        _addBeatNotes(target, duration, notes, beatFx);
+      }
     }
+    return (sounding, ratio, tempo);
+  }
 
+  void _addBeatNotes(List<MusicElement> target, NoteDuration duration,
+      List<_Note> notes, _BeatFx beatFx) {
     // Keep (pitch, string) paired through the by-pitch sort so the string
     // assignment can be recorded as a TabVoicing (preserves the file's fingering).
     final placed = [
@@ -749,7 +773,7 @@ class _GpReader {
     return _BeatFx(b1 & 0x03 != 0, false);
   }
 
-  void _skipMixTable() {
+  Tempo? _readMixTableTempo() {
     c.s8(); // instrument
     if (v5) c.skip(16); // RSE volume/pan/... ints
     final vol = c.s8();
@@ -763,18 +787,20 @@ class _GpReader {
     for (final ch in [vol, pan, chorus, reverb, phaser, tremolo]) {
       if (ch >= 0) c.u8();
     }
+    var hideTempo = false;
     if (tempo >= 0) {
-      c.u8(); // tempo transition
-      if (v5) c.u8(); // hide tempo
+      c.u8(); // transition duration; the score uses discrete tempo events
+      hideTempo = v510 && c.u8() != 0;
     }
     if (v4 || v5) c.u8(); // applied-tracks bitmask
     if (v5) {
-      c.u8(); // padding
+      c.u8(); // wah effect
       if (v510) {
         c.intByteString();
         c.intByteString();
       }
     }
+    return tempo > 0 ? Tempo(tempo.toDouble(), printed: !hideTempo) : null;
   }
 
   void _skipChord() {

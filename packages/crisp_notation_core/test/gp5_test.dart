@@ -3,64 +3,158 @@ import 'dart:typed_data';
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
 
-/// The .gp5 reader's positive path is validated against real binaries in
-/// `crisp_notation_cli/test/gp_fixtures_test.dart`; this guards the entry point and
-/// the header-only edge cases (which need no full file).
 void main() {
   test('rejects a file that is not .gp5', () {
-    // A byte-size string "hello" — not a "v5." version tag.
     final bytes =
         Uint8List.fromList([5, ...'hello'.codeUnits, ...List.filled(25, 0)]);
     expect(() => gp5ToScore(bytes), throwsFormatException);
   });
 
-  test('reads a hand-built minimal .gp5 header without a track', () {
-    // Enough of a header to reach measureCount=0/trackCount=0 and return an
-    // empty (whole-rest) score, exercising the header parse path.
-    final b = BytesBuilder();
-    void intByteString(String s) {
-      b.add(_le32(s.length + 1));
-      b.addByte(s.length);
-      b.add(s.codeUnits);
-    }
-
-    // version: byte-size string in a 30-byte field
-    const version = 'FICHIER GUITAR PRO v5.00';
-    b.addByte(version.length);
-    b.add(version.codeUnits);
-    b.add(List.filled(30 - version.length, 0));
-    for (var i = 0; i < 9; i++) {
-      intByteString(''); // info strings
-    }
-    b.add(_le32(0)); // notice count
-    b.add(_le32(0)); // lyric track
-    for (var i = 0; i < 5; i++) {
-      b.add(_le32(0)); // measure
-      b.add(_le32(0)); // string length
-    }
-    // page setup
-    b.add(List.filled(4 * 2 + 4 * 4, 0));
-    b.add(_le32(0)); // proportion
-    b.add(_le16(0)); // header/footer
-    for (var i = 0; i < 10; i++) {
-      intByteString('');
-    }
-    intByteString(''); // tempo name
-    b.add(_le32(120)); // tempo
-    b.addByte(0); // key
-    b.add(_le32(0)); // octave
-    b.add(List.filled(64 * (4 + 6 + 2), 0)); // midi channels
-    b.add(List.filled(19 * 2, 0)); // directions
-    b.add(_le32(0)); // master reverb
-    b.add(_le32(0)); // measure count
-    b.add(_le32(0)); // track count
-    b.addByte(0); // trailing
-
-    final score = gp5ToScore(b.toBytes());
+  test('reads the opening tempo even when there are no tracks', () {
+    final bytes = _gp5Header(minor: 0, bars: 0, tracks: 0).takeBytes();
+    final score = gp5ToScore(bytes);
+    expect(score.tempo, const Tempo(132));
     expect(score.measures.single.elements.single, isA<RestElement>());
   });
+
+  for (final minor in [0, 10]) {
+    test('GP5.$minor shares tempo changes using each voice’s beat positions',
+        () {
+      final bytes = _gp5WithTempoChanges(minor);
+      final scores = gpToMultiPart(bytes).parts;
+      expect(scores, hasLength(2));
+      for (final score in scores) {
+        expect(score.tempo, Tempo(132, printed: minor == 0));
+        expect(score.measures.first.tuplets,
+            [const TupletSpan(0, 2, actual: 3, normal: 2)]);
+        expect(score.measures.first.inlineTempos, [
+          InlineTempoChange(Fraction(1, 6), Tempo(86, printed: minor == 0)),
+        ]);
+        expect(
+            score.measures.last.tempoChange, Tempo(108, printed: minor == 0));
+        expect(playbackSchedule(score).tempoMap.spans.map((span) => span.at), [
+          Fraction.zero,
+          Fraction(1, 6),
+          Fraction(1, 1),
+        ]);
+      }
+      expect(gp5ToScore(bytes, trackIndex: 1).measures.first.inlineTempos,
+          scores.first.measures.first.inlineTempos);
+    });
+  }
 }
 
-List<int> _le16(int v) => [v & 0xFF, (v >> 8) & 0xFF];
+BytesBuilder _gp5Header({
+  required int minor,
+  required int bars,
+  required int tracks,
+}) {
+  final b = BytesBuilder();
+  final version = 'FICHIER GUITAR PRO v5.${minor.toString().padLeft(2, '0')}';
+  b.addByte(version.length);
+  b.add(version.codeUnits);
+  b.add(List.filled(30 - version.length, 0));
+  for (var i = 0; i < 9; i++) {
+    _emptyString(b); // score information
+  }
+  b.add(_le32(0)); // notice count
+  b.add(_le32(0)); // lyric track
+  for (var i = 0; i < 5; i++) {
+    b.add(_le32(0)); // lyric measure
+    b.add(_le32(0)); // lyric byte length
+  }
+  if (minor == 10) b.add(List.filled(19, 0)); // RSE master effect
+  b.add(List.filled(24, 0)); // page setup
+  b.add(_le32(0)); // page proportion
+  b.add([0, 0]); // header/footer flags
+  for (var i = 0; i < 11; i++) {
+    _emptyString(b); // page strings and tempo name
+  }
+  b.add(_le32(132));
+  if (minor == 10) b.addByte(1); // hide opening tempo
+  b.addByte(0); // key
+  b.add(_le32(0)); // octave
+  b.add(List.filled(64 * 12, 0)); // MIDI channels
+  b.add(List.filled(19 * 2, 0)); // directions
+  b.add(_le32(0)); // master reverb
+  b.add(_le32(bars));
+  b.add(_le32(tracks));
+  return b;
+}
+
+Uint8List _gp5WithTempoChanges(int minor) {
+  final b = _gp5Header(minor: minor, bars: 2, tracks: 2);
+  b.add([3, 4, 4, 0, 0, 0, 0, 0, 0]); // 4/4 master bar
+  b.add([0, 0, 0, 0]); // separator, then unchanged master bar
+  for (var track = 0; track < 2; track++) {
+    if (track == 0 || minor == 0) b.addByte(0);
+    b.addByte(0); // track flags
+    b.add(List.filled(41, 0)); // track name and padding
+    b.add(_le32(6)); // string count
+    for (final pitch in [64, 59, 55, 50, 45, 40, 0]) {
+      b.add(_le32(pitch));
+    }
+    b.add(List.filled(24, 0)); // MIDI routing, fret count, capo, colour
+    b.add(List.filled(minor == 10 ? 49 : 44, 0)); // track properties
+    if (minor == 10) {
+      _emptyString(b);
+      _emptyString(b);
+    }
+  }
+  b.add(List.filled(minor == 10 ? 1 : 2, 0)); // track list padding
+
+  void beat({required int code, int? status, bool triplet = false, int? bpm}) {
+    b.addByte((status == null ? 0 : 0x40) |
+        (triplet ? 0x20 : 0) |
+        (bpm == null ? 0 : 0x10));
+    if (status != null) b.addByte(status);
+    b.addByte(code & 0xFF);
+    if (triplet) b.add(_le32(3));
+    if (bpm != null) {
+      b.addByte(0xFF); // unchanged instrument
+      b.add(List.filled(16, 0)); // RSE bank
+      b.add(List.filled(6, 0xFF)); // unchanged mix controls
+      _emptyString(b); // tempo name
+      b.add(_le32(bpm));
+      b.addByte(0); // immediate transition
+      if (minor == 10) b.addByte(1); // hide this tempo
+      b.add([0, 0xFF]); // track flags and wah
+      if (minor == 10) {
+        _emptyString(b);
+        _emptyString(b);
+      }
+    }
+    b.add([0, 0, 0]); // no notes and no display flags
+  }
+
+  for (var bar = 0; bar < 2; bar++) {
+    for (var track = 0; track < 2; track++) {
+      if (bar == 0) {
+        b.add(_le32(4)); // three quarter-note triplets and a half rest
+        for (var index = 0; index < 3; index++) {
+          beat(code: 0, status: 2, triplet: true);
+        }
+        beat(code: -1, status: 2);
+      } else {
+        b.add(_le32(1));
+        beat(code: -2, status: 2, bpm: track == 1 ? 108 : null);
+      }
+
+      if (bar == 0 && track == 1) {
+        b.add(_le32(3)); // second voice, on the other track
+        beat(code: -2, status: 0); // empty beat must not advance the clock
+        beat(code: 0, status: 2, triplet: true);
+        beat(code: 0, status: 2, triplet: true, bpm: 86);
+      } else {
+        b.add(_le32(0)); // empty second voice
+      }
+      b.addByte(0); // separator between tracks and measures
+    }
+  }
+  return b.takeBytes();
+}
+
+void _emptyString(BytesBuilder b) => b.add([1, 0, 0, 0, 0]);
+
 List<int> _le32(int v) =>
     [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];

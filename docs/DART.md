@@ -83,6 +83,9 @@ a tempo change needs its own row during a sustained note.
 GPIF tempo automation is shared across tracks. `scoreFromGpif` makes it
 available on the selected track, and `multiPartToGpif` writes it to the
 master track. Use `writeGpFromGpif` to package the result as a `.gp` file.
+For legacy `.gp3`, `.gp4`, and `.gp5`, use `gpToMultiPart` or the
+version-specific `gp3ToScore`, `gp4ToScore`, or `gp5ToScore` with
+`trackIndex`. Each track uses the file's shared tempo changes.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.

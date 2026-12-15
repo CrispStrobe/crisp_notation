@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import the opening tempo and beat-level tempo changes from Guitar Pro 3, 4, and 5, with GP 5.1 mark visibility.
 - Preserve Guitar Pro GPIF tempo automation points and mark visibility across tracks.
 - Preserve Humdrum tempo changes across staves, including changes during a sustained note.
 - Preserve MuseScore tempo changes within a measure, including positions during held notes and playback-only marks.

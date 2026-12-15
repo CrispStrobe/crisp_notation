@@ -44,6 +44,7 @@ import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 import '../theory/tuning.dart';
+import 'gp_tuplets.dart';
 
 const _noteValues = {
   DurationBase.whole: 'Whole',
@@ -1170,7 +1171,7 @@ Score _readGpifScore(
         if (vibrato) vibratos.add(Vibrato(noteId, wide: vibratoWide));
       }
       laneElements.add(elements);
-      measureTuplets.addAll(_groupTuplets(tupRatios, lane));
+      measureTuplets.addAll(groupGpTuplets(tupRatios, lane));
     }
     final measure = Measure(
       laneElements.isNotEmpty ? laneElements[0] : const <MusicElement>[],
@@ -1302,38 +1303,6 @@ NoteDuration? _durationOf(XmlNode? rhythm) {
 /// maximal run of consecutive same-ratio elements, addressing [voice]. Timing is
 /// preserved for any grouping; back-to-back tuplets of the same ratio merge into
 /// one span (a visual-only difference, not a timing one).
-List<TupletSpan> _groupTuplets(List<(int, int)?> ratios, int voice) {
-  final spans = <TupletSpan>[];
-  var start = -1;
-  (int, int)? cur;
-  void close(int end) {
-    final c = cur;
-    if (start >= 0 && c != null && end >= start) {
-      spans.add(
-        TupletSpan(start, end, actual: c.$1, normal: c.$2, voice: voice),
-      );
-    }
-    start = -1;
-    cur = null;
-  }
-
-  for (var i = 0; i < ratios.length; i++) {
-    final r = ratios[i];
-    if (r == null) {
-      close(i - 1);
-    } else if (cur == null) {
-      start = i;
-      cur = r;
-    } else if (r != cur) {
-      close(i - 1);
-      start = i;
-      cur = r;
-    }
-  }
-  close(ratios.length - 1);
-  return spans;
-}
-
 TimeSignature _parseTime(String text) {
   // GUARD:gpif-time-sig >>> a malformed <Time> (no '/', non-numeric, or a
   // denominator that isn't a power of two in 1..16) would RangeError on parts[1]

@@ -111,9 +111,10 @@ default. Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
 measure visits. The map applies `Measure.tempoChange` at each barline and
 `Measure.inlineTempos` at their offsets in whole notes from the start of
-the measure. MusicXML, MEI, LilyPond, ABC, MuseScore, Humdrum, and GPIF interchange
-and MIDI playback use these offsets. MEI uses decimal beat positions and can reference
-a note to preserve an exact tuplet onset. When an onset has a recurring decimal
+the measure. MusicXML, MEI, LilyPond, ABC, MuseScore, Humdrum, and Guitar Pro
+interchange and MIDI playback use these offsets. MEI uses decimal beat
+positions and can reference a note to preserve an exact tuplet onset. When an
+onset has a recurring decimal
 and no note to reference, MEI export writes it to eight decimal places
 in beats. LilyPond export uses delayed tempo commands for changes within a
 measure and rounds beat counts to whole numbers, including playback-only tempos.
@@ -130,7 +131,10 @@ Guitar Pro GPIF stores master-track tempo positions as fractions of the
 meter's full bar length, including in pickups. Import retains each automation
 point and its visibility. Export uses discrete changes and expresses beat
 units outside GPIF's eighth, quarter, dotted-quarter, half, and dotted-half
-values as equivalent quarter-note tempos.
+values as equivalent quarter-note tempos. Legacy Guitar Pro stores changes
+on beats. Import computes their offsets from dotted and tuplet durations
+and applies them across tracks. A gradual transition is imported as a
+discrete change at its written beat.
 Engraving places printed metronome marks at these offsets, including when a
 change falls between notes. A printed MusicXML mark with a separate
 playback offset uses the playback position. A staff system draws marks

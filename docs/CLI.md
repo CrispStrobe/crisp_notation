@@ -44,6 +44,7 @@ crisp_notation convert quartet.mei quartet.mscz
 crisp_notation convert quartet.mxl quartet.krn
 crisp_notation timeline quartet.krn --score-tempo
 crisp_notation convert guitar.gp5 guitar.musicxml --track 1
+crisp_notation timeline guitar.gp5 --score-tempo --track 1
 crisp_notation timeline guitar.gp --score-tempo --track 1
 crisp_notation convert guitar.gp guitar.mid
 crisp_notation convert tune.musicxml tune.brl
@@ -95,7 +96,10 @@ voice. Humdrum writes `*MM` in quarter notes per minute and adds a `**recip`
 timing spine when a change falls between existing rhythmic rows. Guitar Pro
 `.gp`, `.gpx`, and `.gpif` import shared tempo automation points, including
 hidden marks and changes during held notes. Export to `.gp` or `.gpif`
-writes those points as discrete tempo changes.
+writes those points as discrete tempo changes. Legacy Guitar Pro
+`.gp3`, `.gp4`, and `.gp5` also import the opening tempo and shared changes
+placed on beats, including hidden marks from GP 5.1. Use `--score-tempo`
+for the timeline or convert to MIDI to hear the changes.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 
