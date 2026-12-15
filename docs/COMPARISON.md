@@ -60,6 +60,12 @@ Both writers use single slur marks for short phrases, bracket marks for
 longer phrases, and convergence signs when consecutive phrases meet on a note.
 [crisp_notation slur tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore slur logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2956)
 
+Braille key changes cancel the outgoing sharps or flats with natural signs,
+as in music21's key signature conversion. Within a measure, an accidental
+carries at its written octave, and a tied continuation keeps its alteration
+through the tie.
+[crisp_notation accidental tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [music21 key signatures](https://github.com/cuthbertLab/music21/blob/564085f367b599afea761a41ebe2e3766aeab8c5/music21/braille/basic.py#L432)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

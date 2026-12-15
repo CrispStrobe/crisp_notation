@@ -112,6 +112,10 @@ Braille uses single slur marks for short phrases and brackets for longer
 phrases. It counts rests within the phrase and distinguishes successive
 phrases that share an endpoint. An enclosing phrase uses brackets around
 its inner phrase.
+Braille accidentals carry within the measure at the same written step
+and octave. A tied continuation can inherit an alteration without setting
+the accidental for later attacks. Standard key changes cancel outgoing
+accidentals with natural signs. Custom key alterations appear on the notes.
 
 ## Read and write complete scores
 

@@ -94,6 +94,55 @@ void main() {
           isTrue);
     });
 
+    test('accidentals carry through rests at the same written pitch', () {
+      final score = Score.simple(notes: 'f#4:q f#4 r f4 | f4 f#4');
+      expect(scoreToBraille(score), '⠩⠐⠻⠻⠧⠡⠻ ⠻⠩⠻');
+      final octaves = Score.simple(notes: 'f#4:q f5 f#4');
+      expect(scoreToBraille(octaves), '⠩⠐⠻⠨⠻⠐⠻');
+      expect(scoreToBraille(Score.simple(notes: 'fn4:q f4')), '⠡⠐⠻⠻');
+    });
+
+    test('chord intervals carry and cancel their own accidentals', () {
+      final score = Score.simple(notes: 'f#4+g4:q f#4+g4 f4+g4');
+      expect(scoreToBraille(score), '⠐⠳⠩⠌⠳⠌⠳⠡⠌');
+    });
+
+    test('a tied accidental carries along the tie until the pitch reattacks',
+        () {
+      final score = Score.simple(notes: 'c#4~+e4:q | c#4~+e4:q c#4+e4 c#4+e4');
+      expect(scoreToBraille(score), '⠐⠫⠩⠬⠈⠉ ⠫⠬⠈⠉⠫⠬⠫⠩⠬');
+      final explicit = Score.simple(notes: 'f#4:q~ | f#4:q f#4:q');
+      final last = explicit.measures.last;
+      final tied = last.elements.first as NoteElement;
+      expect(
+        scoreToBraille(explicit.copyWith(measures: [
+          explicit.measures.first,
+          last.copyWith(elements: [
+            tied.copyWith(showAccidental: true),
+            last.elements.last,
+          ]),
+        ])),
+        '⠩⠐⠻⠈⠉ ⠩⠻⠻',
+      );
+    });
+
+    test('ABC tied accidentals and the following natural convert to braille',
+        () {
+      final score = scoreFromAbc('X:1\nM:2/4\nL:1/4\nK:C\n^F2- | F F |]\n');
+      expect(scoreToBraille(score), '⠼⠃⠲ ⠩⠐⠟⠈⠉ ⠻⠻');
+    });
+
+    test('custom keys write their alterations on the pitches', () {
+      final score = Score.simple(
+        keySignature: const KeySignature.custom([
+          KeyAccidental(Step.f, 1),
+          KeyAccidental(Step.b, -1),
+        ]),
+        notes: 'f#4:q f#4 bb4 | bb4 b4',
+      );
+      expect(scoreToBraille(score), '⠩⠐⠻⠻⠣⠺ ⠣⠺⠡⠺');
+    });
+
     test('dotted notes add an augmentation-dot cell', () {
       // c4:q. → octave + quarter C (value dot 6) + one aug dot (dot 3).
       expect(
@@ -338,9 +387,20 @@ void main() {
           ], keyChange: const KeySignature(1)), // → G major, one sharp
         ],
       );
-      final parts = scoreToBraille(score).split(' ');
-      expect(parts, hasLength(2));
-      expect(parts[1], startsWith(cell([1, 4, 6]))); // ♯ leads measure 2
+      expect(scoreToBraille(score), '⠐⠹ ⠩ ⠐⠹');
+    });
+
+    test('a key change cancels the outgoing sharps or flats', () {
+      final reduced = Score.simple(
+        keySignature: const KeySignature(3),
+        notes: 'f#4:q | !key=1 c4:q | !key=0 f4:q',
+      );
+      expect(scoreToBraille(reduced), '⠩⠩⠩ ⠐⠻ ⠡⠡⠩ ⠐⠹ ⠡ ⠐⠻');
+      final opposite = Score.simple(
+        keySignature: const KeySignature(4),
+        notes: 'f#4:q | !key=-1 bb4:q',
+      );
+      expect(scoreToBraille(opposite), '⠼⠙⠩ ⠐⠻ ⠼⠙⠡⠣ ⠐⠺');
     });
 
     test('a mid-score time change prints its new signature (7.5)', () {
@@ -356,15 +416,7 @@ void main() {
           ], timeChange: const TimeSignature(3, 4)),
         ],
       );
-      // Measure 2 (after the leading 4/4 header + m1) opens with 3/4.
-      final parts = scoreToBraille(score).split(' ');
-      expect(
-          parts.last,
-          startsWith(cells([
-            [3, 4, 5, 6],
-            [1, 4],
-            [2, 5, 6]
-          ]))); // ⠼ 3 4
+      expect(scoreToBraille(score), '⠼⠙⠲ ⠐⠝ ⠼⠉⠲ ⠐⠝');
     });
 
     test('measures are separated by a braille space', () {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve braille accidental carry and cancellation within bars, across ties, and at key changes.
 - Export braille slurs across barlines, with bracket signs for longer and enclosing phrases.
 - Write dynamic markings and crescendo and diminuendo hairpins in Unicode braille music.
 - Correct braille octave intervals and preserve chord unisons and piano-range octave marks.

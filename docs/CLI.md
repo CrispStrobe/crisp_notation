@@ -121,6 +121,8 @@ beginning and end of crescendo and diminuendo hairpins. Chords read downward
 from their highest written note, with octave marks to distinguish wide
 intervals and unisons. Within each section, spaces separate measures on a
 continuous line.
+An accidental applies to its written pitch until the next bar or a
+cancellation. A tied pitch keeps its alteration through the tie.
 
 ## Render an image or a page
 

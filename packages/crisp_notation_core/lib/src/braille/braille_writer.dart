@@ -25,6 +25,7 @@ String scoreToBraille(Score score) {
   if (header.isNotEmpty) buffer.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
   Pitch? previous; // last note, for the octave-mark interval rule
+  var incomingTies = const <Pitch>{};
   final dynamics = <String, List<DynamicLevel>>{};
   for (final mark in score.dynamics) {
     (dynamics[mark.elementId] ??= []).add(mark.level);
@@ -36,15 +37,19 @@ String scoreToBraille(Score score) {
   for (var m = 0; m < score.measures.length; m++) {
     if (m > 0) buffer.write(' '); // measure separator (blank cell)
     var afterWordSign = false;
+    final accidentals = <int, int>{};
     final measure = score.measures[m];
-    // Mid-score signature changes print their new sign(s) before the bar.
-    if (measure.keyChange != null) {
-      key = measure.keyChange!;
-      buffer.write(_keySignatureCells(key));
-      previous = null; // an octave mark follows a signature change
+    // Keep an inline signature separate from the music cells that follow.
+    final signature = StringBuffer();
+    if (measure.keyChange case final newKey?) {
+      signature.write(_keyChangeCells(key, newKey));
+      key = newKey;
     }
-    if (measure.timeChange != null) {
-      buffer.write(_timeSignatureCells(measure.timeChange!));
+    if (measure.timeChange case final time?) {
+      signature.write(_timeSignatureCells(time));
+    }
+    if (signature.isNotEmpty) {
+      buffer.write('$signature ');
       previous = null;
     }
     final elements = measure.elements;
@@ -86,8 +91,15 @@ String scoreToBraille(Score score) {
           // A chord tie holds every pitch that appears in both chords. When a
           // shared pitch reattacks, mark each sustained pitch separately.
           final chordTie = tied.length > 1 && tied.length == matching.length;
+          String accidentalFor(Pitch pitch) => _accidentalFor(
+                pitch,
+                key,
+                accidentals,
+                forced: element.showAccidental == true,
+                tiedFromPrevious: incomingTies.contains(pitch),
+              );
           final ref = pitches.first;
-          final acc = _accidentalFor(ref, key) ?? '';
+          final acc = accidentalFor(ref);
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
           _writeMusicCells(buffer,
@@ -104,9 +116,7 @@ String scoreToBraille(Score score) {
           for (final (index, lower) in pitches.skip(1).indexed) {
             final position = _diatonic(lower);
             final gap = _diatonic(previousTone) - position;
-            final lacc = _accidentalFor(lower, key,
-                precedingAlter: gap == 0 ? previousTone.alter : null);
-            if (lacc != null) buffer.write(lacc);
+            buffer.write(accidentalFor(lower));
             if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
               buffer.write(_octaveMark(lower.octave));
             }
@@ -125,11 +135,13 @@ String scoreToBraille(Score score) {
             buffer.write(_noteTie);
           }
           previous = ref;
+          incomingTies = tied;
         case RestElement():
           _writeMusicCells(buffer, _restCell(element.duration.base),
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           buffer.write(slurAfter);
+          incomingTies = const {};
       }
       final end = hairpinEnds[element.id];
       afterWordSign = end != null;
@@ -350,18 +362,24 @@ String _restCell(DurationBase base) => switch (base) {
 /// One augmentation-dot cell (dot 3) per notated dot.
 String _augmentationDots(int dots) => _cell([3]) * dots;
 
-/// The accidental cell to print before [pitch]. A preceding unison can set
-/// the alteration that this tone must cancel. Sharp ⠩, flat ⠣, natural ⠡.
-String? _accidentalFor(Pitch pitch, KeySignature key, {int? precedingAlter}) {
-  if (pitch.alter == (precedingAlter ?? key.alterFor(pitch.step))) return null;
-  return switch (pitch.alter) {
-    2 => _cell([1, 4, 6]) * 2, // double sharp = two sharp signs
-    1 => _cell([1, 4, 6]), // sharp
-    0 => _cell([1, 6]), // natural
-    -1 => _cell([1, 2, 6]), // flat
-    -2 => _cell([1, 2, 6]) * 2, // double flat
-    _ => null,
+/// Accidentals carry at the same written pitch within the measure. A tied
+/// continuation keeps its alteration without changing the measure's state.
+String _accidentalFor(Pitch pitch, KeySignature key, Map<int, int> accidentals,
+    {required bool forced, required bool tiedFromPrevious}) {
+  final position = _diatonic(pitch);
+  final keyAlter = key.isStandard ? key.alterFor(pitch.step) : 0;
+  final current = accidentals[position] ?? keyAlter;
+  if (!forced && (tiedFromPrevious || pitch.alter == current)) return '';
+  final sign = switch (pitch.alter) {
+    2 => '⠩⠩',
+    1 => '⠩',
+    0 => '⠡',
+    -1 => '⠣',
+    -2 => '⠣⠣',
+    _ => '',
   };
+  if (sign.isNotEmpty) accidentals[position] = pitch.alter;
+  return sign;
 }
 
 /// The octave sign for [octave], with doubled cells for octaves 0 and 8.
@@ -416,11 +434,18 @@ String _signatureHeader(Score score) =>
         : _timeSignatureCells(score.timeSignature!));
 
 /// The braille cells for a standard key signature (empty for C major / atonal).
-String _keySignatureCells(KeySignature key) {
-  if (!key.isStandard || key.fifths == 0) return '';
-  final sign = key.fifths > 0 ? _cell([1, 4, 6]) : _cell([1, 2, 6]); // ♯ / ♭
-  final count = key.fifths.abs();
-  // Up to three: repeat the sign; more: number sign + digit + sign.
+String _keySignatureCells(KeySignature key) =>
+    _signatureAccidentals(key.fifths.abs(), key.fifths > 0 ? '⠩' : '⠣');
+
+String _keyChangeCells(KeySignature previous, KeySignature next) {
+  if (previous.fifths == next.fifths) return '';
+  final kept = previous.fifths.sign == next.fifths.sign ? next.fifths.abs() : 0;
+  final cancelled = previous.fifths.abs() - kept;
+  return '${_signatureAccidentals(cancelled, '⠡')}${_keySignatureCells(next)}';
+}
+
+String _signatureAccidentals(int count, String sign) {
+  if (count <= 0) return '';
   return count <= 3 ? sign * count : _numberSign + _upperDigits(count) + sign;
 }
 
