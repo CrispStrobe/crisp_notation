@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Enter individual chord ties in `Score.simple`, for example `c4+e4~:h c4+e4:h`.
 - Preserve individual ABC chord ties across barlines, overlays, and tempo changes.
 - Preserve individual chord ties when importing and exporting LilyPond.
 - Preserve individual chord ties across barlines and voices in Humdrum `**kern`.

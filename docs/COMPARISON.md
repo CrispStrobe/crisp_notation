@@ -33,7 +33,8 @@ when the tuning allows it. Ties connect sustained pitches and carry
 their string assignments into the next chord when possible. The legacy
 Guitar Pro reader recovers the originating fret for a tie continuation.
 MusicXML, MEI, MuseScore, Humdrum `**kern`, LilyPond, ABC, and GPIF preserve
-individual chord ties. MIDI sustains the selected pitches.
+individual chord ties. Enter them in Dart with `Score.simple` using
+`c4+e4~:h c4+e4:h`. MIDI sustains the selected pitches.
 [GP5 reader](../packages/crisp_notation_core/lib/src/gp/gp_binary_reader.dart) · [Tab layout](../packages/crisp_notation_core/lib/src/layout/tab_layout.dart) · [Automatic fretting](../packages/crisp_notation_core/lib/src/layout/tab_fretting.dart) · [Humdrum conversion](../packages/crisp_notation_core/test/kern_test.dart) · [LilyPond conversion](../packages/crisp_notation_core/test/lilypond_test.dart) · [ABC conversion](../packages/crisp_notation_core/test/abc_test.dart)
 
 For the ABC passage `[CE-]2 | [CE-]2 | [CE]2`, abcjs 6.7.3 sustains E4

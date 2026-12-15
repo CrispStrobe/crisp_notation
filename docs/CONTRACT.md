@@ -87,6 +87,7 @@ optional string assignments. For tablature, set a `Tuning` and preserve
 `TabVoicing` when you need the exact strings from an imported score.
 `NoteElement.tieToNext` ties all matching pitches on consecutive notes in
 the same voice. Use `withTiedPitches` to select which chord tones continue.
+In `Score.simple`, `c4+e4~:h c4+e4:h` ties E4 and reattacks C4.
 Staff layout, tablature, and MIDI use that selection. MusicXML, MEI,
 MuseScore, Humdrum `**kern`, LilyPond, ABC, and GPIF read and write individual
 chord ties.

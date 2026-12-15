@@ -239,7 +239,8 @@ class Score {
   /// notes    := measure ('|' measure)*
   /// token    := rest | chord
   /// rest     := 'r' (':' duration)?
-  /// chord    := pitch ('+' pitch)* (':' duration)?
+  /// chord    := tone ('+' tone)* (':' duration)? '~'?
+  /// tone     := pitch '~'?
   /// pitch    := stepLetter accidental? octaveDigit(s)     // see Pitch.parse
   /// duration := ('w'|'h'|'q'|'e'|'s'|'t'|'x'|'b') ('.' | '..')?
   /// ```
@@ -248,8 +249,11 @@ class Score {
   ///   token's duration (initially quarter). `w h q e s t x` are whole
   ///   down to sixty-fourth and `b` is a breve; dots follow the letter
   ///   (`q.` = dotted quarter).
-  /// - A trailing `~` ties the note/chord to the next note element
-  ///   (`c4:q~ c4:q`), also across a barline.
+  /// - A trailing `~` ties all matching pitches to the next note element
+  ///   in the same voice, including across barlines (`c4:q~ c4:q`).
+  ///   Write `~` immediately after an individual pitch to tie just that pitch
+  ///   (`c4+e4~:h c4+e4:h`). If the last pitch is the one tied, include
+  ///   the duration so its marker is inside the chord token.
   /// - A trailing `(` opens a slur on this note and a trailing `)` closes
   ///   it (`c4:q( d4 e4)`); slurs may cross barlines but not nest.
   /// - A `{pitch,pitch}` prefix attaches grace notes (acciaccatura),
@@ -525,21 +529,30 @@ class Score {
             target.add(RestElement(duration, id: id));
           } else {
             final sources = parts[0].split('+');
-            final pitches = sources.map(Pitch.parse).toList();
-            final forced = sources.any(_hasExplicitNatural);
-            target.add(
-              NoteElement(
-                pitches: pitches,
-                duration: duration,
-                showAccidental: forced ? true : null,
-                tieToNext: tied,
-                articulations: articulations,
-                graceNotes: graceNotes,
-                ornament: ornament,
-                fingerings: fingerings,
-                id: id,
-              ),
+            final pitches = <Pitch>[];
+            final tiedPitches = <Pitch>{};
+            for (final source in sources) {
+              final tiesPitch = source.endsWith('~');
+              final pitch = Pitch.parse(
+                tiesPitch ? source.substring(0, source.length - 1) : source,
+              );
+              pitches.add(pitch);
+              if (tiesPitch) tiedPitches.add(pitch);
+            }
+            final note = NoteElement(
+              pitches: pitches,
+              duration: duration,
+              showAccidental: sources.any(_hasExplicitNatural) ? true : null,
+              tieToNext: tied,
+              articulations: articulations,
+              graceNotes: graceNotes,
+              ornament: ornament,
+              fingerings: fingerings,
+              id: id,
             );
+            target.add(tied || tiedPitches.isEmpty
+                ? note
+                : note.withTiedPitches(tiedPitches));
             if (closesSlur) {
               if (openSlurStart == null) {
                 throw FormatException('")" without an open slur: "$token)"');

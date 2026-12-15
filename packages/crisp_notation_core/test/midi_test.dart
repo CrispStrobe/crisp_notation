@@ -616,6 +616,20 @@ void main() {
         everyElement(NoteDuration.quarter));
   });
 
+  test('a selected chord tie in Score.simple only sustains that pitch', () {
+    final score = Score.simple(
+        notes: 'c4+e4~:h c4+e4:h', timeSignature: TimeSignature.fourFour);
+    final measure = scoreFromMidi(scoreToMidi(score)).measures.single;
+    final held = measure.elements.whereType<NoteElement>().single;
+    expect(held.pitches, [Pitch.parse('e4')]);
+    expect(held.duration, NoteDuration.whole);
+    final struck = measure.voice2.whereType<NoteElement>();
+    expect(struck.map((note) => note.pitches.single),
+        [Pitch.parse('c4'), Pitch.parse('c4')]);
+    expect(
+        struck.map((note) => note.duration), everyElement(NoteDuration.half));
+  });
+
   test('a barline tie stays sustained beside the moving voice', () {
     final score = Score.simple(
         notes: 'c3:w~ ; e4:q f4 g4 a4 | c3:h r:h ; b4:w',

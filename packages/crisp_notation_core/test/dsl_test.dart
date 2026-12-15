@@ -62,6 +62,39 @@ void main() {
       expect(durations, List.filled(3, NoteDuration.half));
     });
 
+    test('a chord tone can tie alongside grace notes and other note marks', () {
+      final score = Score.simple(
+        notes: '{d4}c4+en4~:h=1,3>( | c4+e4:h)',
+      );
+      final first = score.measures.first.elements.single as NoteElement;
+      final second = score.measures.last.elements.single as NoteElement;
+      expect(first.duration, NoteDuration.half);
+      expect(first.tiedPitches, {Pitch.parse('e4')});
+      expect(first.tieToNext, isFalse);
+      expect(first.showAccidental, isTrue);
+      expect(first.graceNotes, [Pitch.parse('d4')]);
+      expect(first.fingerings, [1, 3]);
+      expect(first.articulations, {Articulation.accent});
+      expect(score.slurs.single, Slur(first.id!, second.id!));
+    });
+
+    test(
+        'sticky durations keep both individual ties and the whole chord suffix',
+        () {
+      final score = Score.simple(notes: 'c4:h ; c3~+e3 c3+e3~ c3+e3');
+      final voice = score.measures.single.voice2.cast<NoteElement>();
+      expect(voice.map((chord) => chord.duration),
+          everyElement(NoteDuration.half));
+      expect(voice.first.tiedPitches, {Pitch.parse('c3')});
+      expect(voice.map((chord) => chord.tieToNext), [false, true, false]);
+    });
+
+    test('marking every pitch produces a whole chord tie', () {
+      final selected = Score.simple(notes: 'c4~+e4~:h c4+e4:h');
+      final whole = Score.simple(notes: 'c4+e4:h~ c4+e4:h');
+      expect(selected, whole);
+    });
+
     test('multi-digit and negative octaves', () {
       expect(
         (Score.simple(notes: 'c10:q').measures.single.elements.single
@@ -83,6 +116,8 @@ void main() {
         'c4::q': 'c4::q',
         'c#:q': 'c#',
         'c4+r:q': 'r',
+        'c4+r~:q': 'r',
+        'c4~~+e4:q': 'c4~',
         '+c4:q': '',
         'c4:.': 'c4:.',
       };

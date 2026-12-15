@@ -22,6 +22,11 @@ final score = Score.simple(
 );
 ```
 
+To sustain E4 while reattacking C4, write `c4+e4~:h c4+e4:h`. Put `~`
+immediately after the tied pitch. Include the duration when marking the
+last pitch, as a `~` at the end of the token ties all matching pitches.
+For example, `c4+e4:h~ c4+e4:h` sustains both pitches.
+
 For editing, construct `Score`, `Measure`, `NoteElement`, and
 `RestElement` values directly, or update them with `copyWith`. Give new
 elements unique IDs and keep IDs on existing elements so references such
