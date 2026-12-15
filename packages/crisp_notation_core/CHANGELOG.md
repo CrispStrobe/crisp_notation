@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve overlapping MIDI durations in up to four notation voices and sustain written ties during MIDI export.
 - Import named MIDI tracks as aligned staves and carry over stable instrument programs and barline tempos.
 - Write named multipart ABC voices and format-1 MIDI with a conductor track.
 - Add a repeat-aware playback schedule, use it for MIDI tempo events, and retain MusicXML page and system breaks in multipart layout and export.

@@ -146,6 +146,23 @@ void main() {
     expect(File(midi).readAsBytesSync().sublist(8, 12), [0, 0, 0, 1]);
   });
 
+  test('single-track MIDI conversion retains overlapping note durations',
+      () async {
+    final midi = '${tmp.path}/overlap.mid';
+    final input = Score.simple(
+        notes: 'c4:w ; e4:q f4:q g4:h', timeSignature: TimeSignature.fourFour);
+    File(midi).writeAsBytesSync(scoreToMidi(input));
+    final xml = '${tmp.path}/overlap.musicxml';
+    final result = await run(['convert', midi, xml]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final back = scoreFromMusicXml(File(xml).readAsStringSync());
+    final measure = back.measures.single;
+    expect(measure.elements.whereType<NoteElement>().single.duration,
+        NoteDuration.whole);
+    expect(measure.voice2.whereType<NoteElement>().map((note) => note.duration),
+        [NoteDuration.quarter, NoteDuration.quarter, NoteDuration.half]);
+  });
+
   test('timeline --score-tempo follows tempo changes on the second pass',
       () async {
     final result = await run([

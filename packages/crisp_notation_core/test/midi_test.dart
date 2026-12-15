@@ -416,12 +416,16 @@ void main() {
         ...track,
       ];
       final score = scoreFromMidi(Uint8List.fromList(bytes));
-      final names = score.measures
-          .expand((m) => m.elements)
-          .whereType<NoteElement>()
-          .map((n) => n.pitches.single.toString())
-          .toList();
-      expect(names, containsAll(['C4', 'D4']));
+      final measure = score.measures.single;
+      final held = measure.elements.whereType<NoteElement>().single;
+      final later = measure.voice2.whereType<NoteElement>().single;
+      expect(held.pitches, [Pitch.parse('c4')]);
+      expect(held.duration, NoteDuration.half);
+      expect(later.pitches, [Pitch.parse('d4')]);
+      expect(later.duration, NoteDuration.quarter);
+      final spacer = measure.voice2.first as RestElement;
+      expect(spacer.duration, NoteDuration.quarter);
+      expect(spacer.hidden, isTrue);
     });
 
     test('an empty MIDI yields one empty (whole-rest) measure', () {
@@ -473,6 +477,116 @@ void main() {
       // And specifically not a raw RangeError / allocation blow-up.
       expect(() => scoreFromMidi(input), throwsA(isNot(isA<RangeError>())));
     });
+  });
+
+  test('simultaneous notes with different releases keep separate durations',
+      () {
+    final score = Score.simple(
+        notes: 'c4:w ; e4:q f4:q g4:h', timeSignature: TimeSignature.fourFour);
+    final back = scoreFromMidi(scoreToMidi(score));
+    final measure = back.measures.single;
+    final bass = measure.elements.whereType<NoteElement>().single;
+    expect(bass.pitches, [Pitch.parse('c4')]);
+    expect(bass.duration, NoteDuration.whole);
+    expect(measure.voice2.whereType<NoteElement>().map((note) => note.duration),
+        [NoteDuration.quarter, NoteDuration.quarter, NoteDuration.half]);
+  });
+
+  test('ties sustain only matching pitches when chords change', () {
+    final score = Score.simple(
+        notes: 'c4+e4:q~ c4+g4:q g4:h', timeSignature: TimeSignature.fourFour);
+    final back = scoreFromMidi(scoreToMidi(score));
+    final measure = back.measures.single;
+    final held = measure.elements.whereType<NoteElement>().first;
+    expect(held.pitches, [Pitch.parse('c4')]);
+    expect(held.duration, NoteDuration.half);
+    final changing = measure.voice2.whereType<NoteElement>();
+    expect(changing.map((note) => note.pitches.single),
+        [Pitch.parse('e4'), Pitch.parse('g4')]);
+    expect(changing.map((note) => note.duration),
+        everyElement(NoteDuration.quarter));
+  });
+
+  test('a barline tie stays sustained beside the moving voice', () {
+    final score = Score.simple(
+        notes: 'c3:w~ ; e4:q f4 g4 a4 | c3:h r:h ; b4:w',
+        timeSignature: TimeSignature.fourFour);
+    final midi = scoreToMidi(score);
+    final back = multiPartScoreFromMidi(midi).parts.single;
+    final first = back.measures.first.elements.whereType<NoteElement>().single;
+    final second = back.measures.last.voice2.whereType<NoteElement>().single;
+    // The longest note at each simultaneous onset takes the first free lane.
+    // The tied note retains its original lane while the long B enters beside it.
+    final tied = [
+      for (final m in back.measures)
+        for (final voice in m.voices)
+          for (final n in voice.whereType<NoteElement>())
+            if (n.pitches.single == Pitch.parse('c3')) n,
+    ];
+    expect(first, tied.first);
+    expect(first.tieToNext, isTrue);
+    expect(tied.map((note) => note.duration),
+        [NoteDuration.whole, NoteDuration.half]);
+    expect(tied.last.tieToNext, isFalse);
+    expect(second.pitches, [Pitch.parse('b4')]);
+    expect(second.duration, NoteDuration.whole);
+  });
+
+  test('a tie follows the written successor after a repeat', () {
+    final score = Score.simple(
+        notes: '!repeat c4:w | c4:w~ !endrepeat | c4:w',
+        timeSignature: TimeSignature.fourFour);
+    final midi = scoreToMidi(score);
+    final attacks = [
+      for (var i = 0; i + 2 < midi.length; i++)
+        if (midi[i] == 0x90 && midi[i + 1] == 60) midi[i + 2],
+    ];
+    expect(attacks, hasLength(4));
+    final back = scoreFromMidi(midi);
+    expect(back.measures[1].elements.whereType<NoteElement>().single.tieToNext,
+        isFalse);
+    expect(back.measures[3].elements.whereType<NoteElement>().single.tieToNext,
+        isTrue);
+  });
+
+  test('more than four releases falls back without dropping chord pitches', () {
+    final track = <int>[
+      for (var key = 60; key < 65; key++) ...[0, 0x90, key, 64],
+      for (var key = 60; key < 65; key++) ...[4, 0x80, key, 64],
+      0,
+      0xFF,
+      0x2F,
+      0,
+    ];
+    final bytes = Uint8List.fromList([
+      ...'MThd'.codeUnits,
+      0,
+      0,
+      0,
+      6,
+      0,
+      0,
+      0,
+      1,
+      0,
+      16,
+      ...'MTrk'.codeUnits,
+      0,
+      0,
+      0,
+      track.length,
+      ...track,
+    ]);
+    final back = scoreFromMidi(bytes);
+    expect(back.measures.single.voice2, isEmpty);
+    expect(
+      back.measures.single.elements
+          .whereType<NoteElement>()
+          .first
+          .pitches
+          .map((p) => p.midiNumber),
+      [60, 61, 62, 63, 64],
+    );
   });
 
   group('dotted durations round-trip (a whole note-value, not a tied split)',

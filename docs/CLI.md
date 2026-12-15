@@ -78,10 +78,12 @@ Format-1 MIDI import keeps musical tracks as separate staves and skips
 the conductor in track numbering. Use `info` to see the track names and
 `--track N` to select one. Use `--single` to combine the MIDI tracks onto one
 staff. Import preserves the shared initial meter, track labels, stable
-track-local instrument programs, and tempos at barlines. MIDI carries sounding
-events and cannot preserve written
-enharmonics, slur shapes, or page breaks. For visual delivery, render the
-score instead of converting it.
+track-local instrument programs, and tempos at barlines. A single MIDI
+track can use up to four notation voices to keep overlapping note lengths.
+If a track needs more voices, the importer uses a single-voice approximation.
+Export sustains written ties across notes and barlines. Use a notation
+format to preserve enharmonic spelling, slurs, and page breaks. For visual
+delivery, render the score.
 
 ## Render an image or a page
 

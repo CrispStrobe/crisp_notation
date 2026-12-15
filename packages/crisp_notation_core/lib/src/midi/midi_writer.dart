@@ -175,15 +175,27 @@ List<int> _scoreTrack(
   String? name,
 }) {
   final byId = <String, NoteElement>{};
+  final targets = <String, String>{};
+  final previous = List<NoteElement?>.filled(4, null);
   for (final measure in score.measures) {
-    for (final element in [
-      ...measure.elements,
-      ...measure.voice2,
-      ...measure.voice3,
-      ...measure.voice4,
-    ]) {
-      if (element is NoteElement && element.id != null) {
-        byId[element.id!] = element;
+    final voices = [
+      measure.elements,
+      measure.voice2,
+      measure.voice3,
+      measure.voice4,
+    ];
+    for (final (voice, elements) in voices.indexed) {
+      if (elements.isEmpty) previous[voice] = null;
+      for (final element in elements) {
+        final note = element is NoteElement ? element : null;
+        final before = previous[voice];
+        if (note?.id case final id?) {
+          byId[id] = note!;
+          if (before != null && before.tieToNext && before.id != null) {
+            targets[before.id!] = id;
+          }
+        }
+        previous[voice] = note;
       }
     }
   }
@@ -220,6 +232,10 @@ List<int> _scoreTrack(
   };
   var level = DynamicLevel.mf; // the default → _velocity
 
+  // Defer note-off while a written tie might continue this pitch. Match the
+  // next written element and exact onset so a jump cannot extend a tie to a
+  // different occurrence just because it has the same pitch.
+  final releases = <(int, int), ({String target, Fraction onset, int tick})>{};
   for (final note in timeline) {
     if (note.isRest) continue;
     final element = byId[note.elementId];
@@ -256,11 +272,27 @@ List<int> _scoreTrack(
     final offTick = onTick + (durTicks < 1 ? 1 : durTicks);
     for (final pitch in element.pitches) {
       final key = pitch.midiNumber.clamp(0, 127);
-      add(onTick, 2, [0x90 | channel, key, velocity]);
-      add(offTick, 1, [0x80 | channel, key, 0x40]);
+      final identity = (note.voice, key);
+      final pending = releases.remove(identity);
+      final continues = pending != null &&
+          pending.target == note.elementId &&
+          pending.onset == note.start;
+      if (!continues) {
+        if (pending != null) add(pending.tick, 1, [0x80 | channel, key, 0x40]);
+        add(onTick, 2, [0x90 | channel, key, velocity]);
+      }
+      if (targets[note.elementId] case final next?) {
+        releases[identity] = (target: next, onset: note.end, tick: offTick);
+      } else {
+        add(offTick, 1, [0x80 | channel, key, 0x40]);
+      }
     }
   }
 
+  for (final MapEntry(key: (voice, pitch), value: release)
+      in releases.entries) {
+    add(release.tick, 1, [0x80 | channels[voice]!, pitch, 0x40]);
+  }
   return _encodeTrack(events);
 }
 

@@ -72,6 +72,9 @@ select one piece from a file of several scores. In a tunebook,
 Use `scoreFromMidi` to merge tracks into one imported staff, or pass
 `trackIndex` to select one musical track. The MIDI reader quantizes rhythm to
 sixteenth notes and imports the initial meter and tempos on bar boundaries.
+Within each track, it assigns overlapping notes to up to four notation
+voices. A track needing more voices uses a single-voice approximation.
+Export sustains a tied pitch through its following notes.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.

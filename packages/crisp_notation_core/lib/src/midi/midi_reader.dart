@@ -82,19 +82,27 @@ class _MidiFile {
   }
 }
 
-/// One reconstructed event: a chord (or rest) of a whole number of
-/// sixteenth-note units.
-class _Ev {
-  final bool isRest;
-  final int units;
-  final List<int> keys; // sorted MIDI keys (empty for a rest)
-  final int velocity; // note-on velocity for the group (0 for a rest)
-  _Ev(this.isRest, this.units, this.keys, [this.velocity = 0]);
+/// Notes with a shared onset and release on a sixteenth-note grid.
+class _ChordSpan {
+  final int start;
+  int end;
+  final List<int> keys;
+  int velocity;
+
+  _ChordSpan(this.start, this.end, int key, this.velocity) : keys = [key];
+
+  void include(int key, int release, int attack) {
+    keys.add(key);
+    if (release > end) end = release;
+    if (attack > velocity) velocity = attack;
+  }
 }
 
 /// Parses MIDI into a [Score]. The default merges tracks into one staff.
 /// Specify a zero-based [trackIndex] to select a musical track, skipping
-/// tracks that contain no notes. See [multiPartScoreFromMidi] for an ensemble.
+/// tracks that contain no notes. Single tracks use up to four notation voices
+/// to retain overlapping note lengths. See [multiPartScoreFromMidi] for an
+/// ensemble.
 Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
   final file = _readMidi(bytes);
   final tracks = file.musicalTracks;
@@ -104,7 +112,9 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
         : const ScoreMetadata();
     return _buildScore(
         tracks.expand((track) => track.notes), file.ticksPerQuarter, file.meter,
-        metadata: metadata, tempos: file.tempos);
+        metadata: metadata,
+        tempos: file.tempos,
+        separateVoices: tracks.length <= 1);
   }
   if (trackIndex < 0 || trackIndex >= tracks.length) {
     throw FormatException('no MIDI musical track at index $trackIndex');
@@ -113,7 +123,8 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
   return _buildScore(track.notes, file.ticksPerQuarter,
       file.format == 2 ? track.meter ?? TimeSignature.fourFour : file.meter,
       metadata: track.metadata(trackIndex),
-      tempos: file.format == 2 ? track.tempos : file.tempos);
+      tempos: file.format == 2 ? track.tempos : file.tempos,
+      separateVoices: true);
 }
 
 /// Lists musical tracks in the same order used by [scoreFromMidi] and
@@ -129,6 +140,8 @@ List<String> midiTrackNames(Uint8List bytes) {
 /// Imports a format-0 or format-1 MIDI file as aligned staves, one per musical
 /// track. The shared meter and tempo come from the conductor. Initial tempo
 /// and changes at measure boundaries are preserved in the score model.
+/// A track with more than four independent overlaps uses a single-voice
+/// approximation.
 MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
   final file = _readMidi(bytes)..checkSharedTimeline();
   final tracks = file.musicalTracks;
@@ -161,7 +174,8 @@ MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
           metadata: track.metadata(index),
           tempos: tempos,
           totalUnits: bars * capacity,
-          idPrefix: 'p${index}e'),
+          idPrefix: 'p${index}e',
+          separateVoices: true),
   ]);
 }
 
@@ -292,112 +306,36 @@ Score _buildScore(
   Map<int, Tempo> tempos = const {},
   int? totalUnits,
   String idPrefix = 'e',
+  bool separateVoices = false,
 }) {
-  int toUnits(int ticks) => _sixteenthUnits(ticks, tpq);
-
-  // GUARD:midibomb >>>
-  // A note whose grid position or duration is astronomically large — reachable
-  // from a *tiny* file via a max-length delta (a 4-byte VLQ is up to
-  // 268,435,455 ticks) divided by a small `division` — would make the packing
-  // loop below emit one measure per `cap` grid units, allocating and looping
-  // over tens of millions of objects (an effectively unbounded hang from a
-  // ~40-byte input). Reject such a file instead of building (or hanging on)
-  // it. The ceiling is generous: 1<<20 sixteenth-units is ~65k measures of
-  // 4/4, far beyond any real score. Bounding `toUnits(note.end)` bounds every
-  // onset, every duration, and thus the packing loop's total iterations.
-  for (final note in notes) {
-    if (toUnits(note.end) > _maxMidiUnits) {
-      throw const FormatException('MIDI note extends beyond supported range');
-    }
-  }
-  // GUARD:midibomb <<<
-
-  // Group notes that start on the same grid unit into a chord; the group's
-  // duration is its longest member.
-  final groupKeys = <int, List<int>>{};
-  final groupDur = <int, int>{};
-  final groupVel = <int, int>{}; // loudest note-on velocity in the group
-  for (final note in notes) {
-    final startUnit = toUnits(note.start);
-    final dur = toUnits(note.end) - startUnit;
-    final d = dur < 1 ? 1 : dur;
-    (groupKeys[startUnit] ??= <int>[]).add(note.key);
-    final existing = groupDur[startUnit];
-    groupDur[startUnit] = existing == null || d > existing ? d : existing;
-    final vExisting = groupVel[startUnit];
-    groupVel[startUnit] = vExisting == null || note.velocity > vExisting
-        ? note.velocity
-        : vExisting;
-  }
-
-  final onsets = groupKeys.keys.toList()..sort();
-  final events = <_Ev>[];
-  var cursor = 0;
-  for (var i = 0; i < onsets.length; i++) {
-    final u = onsets[i];
-    if (u > cursor) {
-      events.add(_Ev(true, u - cursor, const []));
-      cursor = u;
-    }
-    final next = i + 1 < onsets.length ? onsets[i + 1] : u + groupDur[u]!;
-    var dur = groupDur[u]!;
-    if (dur > next - u) dur = next - u;
-    if (dur < 1) dur = 1;
-    events.add(_Ev(false, dur, groupKeys[u]!..sort(), groupVel[u]!));
-    cursor = u + dur;
-  }
-
-  if (totalUnits != null && cursor < totalUnits) {
-    events.add(_Ev(true, totalUnits - cursor, const []));
+  final voices = (separateVoices
+          ? _separateVoices(_chordSpans(notes, tpq, keepReleases: true))
+          : null) ??
+      [_chordSpans(notes, tpq, keepReleases: false)];
+  var end = totalUnits ?? 0;
+  for (final voice in voices) {
+    if (voice.isNotEmpty && voice.last.end > end) end = voice.last.end;
   }
 
   final cap = _measureUnits(ts);
-  final measures = <Measure>[];
-  var current = <MusicElement>[];
-  var filled = 0;
   var idCounter = 0;
-
-  for (final ev in events) {
-    // Split the event across barlines and into binary note values, so ties
-    // can bind the fragments of one sounding note.
-    final fragments = <int>[]; // each a power-of-two unit count
-    var remaining = ev.units;
-    var probe = filled;
-    while (remaining > 0) {
-      final space = cap - probe;
-      final take = remaining < space ? remaining : space;
-      fragments.addAll(_decomposeUnits(take));
-      remaining -= take;
-      probe += take;
-      if (probe == cap) probe = 0;
-    }
-
-    for (var k = 0; k < fragments.length; k++) {
-      final duration = _durationOfUnits(fragments[k]);
-      final id = '$idPrefix${idCounter++}';
-      if (ev.isRest) {
-        current.add(RestElement(duration, id: id));
-      } else {
-        current.add(NoteElement(
-          pitches: [for (final key in ev.keys) _pitchFromMidi(key)],
-          duration: duration,
-          tieToNext: k != fragments.length - 1,
-          velocity: ev.velocity,
-          id: id,
-        ));
-      }
-      filled += fragments[k];
-      if (filled == cap) {
-        measures.add(Measure(current));
-        current = <MusicElement>[];
-        filled = 0;
-      }
-    }
-  }
-  if (current.isNotEmpty) measures.add(Measure(current));
+  String id() => '$idPrefix${idCounter++}';
+  final packed = [
+    for (final (index, voice) in voices.indexed)
+      _packVoice(voice, cap, end, id, primary: index == 0),
+  ];
+  final count = (end + cap - 1) ~/ cap;
+  final measures = <Measure>[
+    for (var index = 0; index < count; index++)
+      Measure(
+        packed[0][index] ?? const [],
+        voice2: packed.length > 1 ? packed[1][index] ?? const [] : const [],
+        voice3: packed.length > 2 ? packed[2][index] ?? const [] : const [],
+        voice4: packed.length > 3 ? packed[3][index] ?? const [] : const [],
+      ),
+  ];
   if (measures.isEmpty) {
-    measures
-        .add(Measure([RestElement(NoteDuration.whole, id: '${idPrefix}0')]));
+    measures.add(Measure([RestElement(NoteDuration.whole, id: id())]));
   }
 
   for (final MapEntry(key: ticks, value: tempo) in tempos.entries) {
@@ -417,6 +355,108 @@ Score _buildScore(
     measures: measures,
     metadata: metadata,
   );
+}
+
+List<_ChordSpan> _chordSpans(
+  Iterable<_Note> notes,
+  int tpq, {
+  required bool keepReleases,
+}) {
+  final groups = <(int, int), _ChordSpan>{};
+  for (final note in notes) {
+    final start = _sixteenthUnits(note.start, tpq);
+    final release = _sixteenthUnits(note.end, tpq);
+    final end = release > start ? release : start + 1;
+    // Bound the score's quantized length before allocating any measures.
+    if (end > _maxMidiUnits) {
+      throw const FormatException('MIDI note extends beyond supported range');
+    }
+    final key = (start, keepReleases ? end : 0);
+    if (groups[key] case final chord?) {
+      chord.include(note.key, end, note.velocity);
+    } else {
+      groups[key] = _ChordSpan(start, end, note.key, note.velocity);
+    }
+  }
+
+  final ordered = groups.values.toList()
+    ..sort((a, b) {
+      final onset = a.start.compareTo(b.start);
+      return onset != 0 ? onset : b.end.compareTo(a.end);
+    });
+  for (final (index, chord) in ordered.indexed) {
+    chord.keys.sort();
+    if (!keepReleases && index + 1 < ordered.length) {
+      final next = ordered[index + 1].start;
+      if (chord.end > next) chord.end = next;
+    }
+  }
+  return ordered;
+}
+
+/// Assigns intervals to the first free lane. With chords sorted by onset,
+/// a fifth occupied lane means the staff's four voices cannot fit them.
+List<List<_ChordSpan>>? _separateVoices(List<_ChordSpan> chords) {
+  final voices = <List<_ChordSpan>>[[]];
+  for (final chord in chords) {
+    final available = voices
+        .indexWhere((voice) => voice.isEmpty || voice.last.end <= chord.start);
+    if (available >= 0) {
+      voices[available].add(chord);
+    } else if (voices.length < 4) {
+      voices.add([chord]);
+    } else {
+      return null;
+    }
+  }
+  return voices;
+}
+
+/// Places one lane into bars, splitting notes with ties where necessary.
+/// The primary voice supplies the bar duration. Other voices only get
+/// transparent leading rests inside bars where they actually play.
+Map<int, List<MusicElement>> _packVoice(
+  List<_ChordSpan> chords,
+  int cap,
+  int end,
+  String Function() id, {
+  required bool primary,
+}) {
+  final bars = <int, List<MusicElement>>{};
+  void write(int start, int end, [_ChordSpan? chord]) {
+    final pitches = chord?.keys.map(_pitchFromMidi).toList();
+    var position = start;
+    while (position < end) {
+      final bar = position ~/ cap;
+      final boundary = (bar + 1) * cap;
+      final stop = end < boundary ? end : boundary;
+      final elements = bars.putIfAbsent(bar, () => []);
+      for (final units in _decomposeUnits(stop - position)) {
+        position += units;
+        final duration = _durationOfUnits(units);
+        elements.add(chord == null
+            ? RestElement(duration, id: id(), hidden: !primary)
+            : NoteElement(
+                pitches: pitches!,
+                duration: duration,
+                tieToNext: position < end,
+                velocity: chord.velocity,
+                id: id(),
+              ));
+      }
+    }
+  }
+
+  var cursor = 0;
+  for (final chord in chords) {
+    final nextBarStart = (chord.start ~/ cap) * cap;
+    final restFrom = primary || cursor > nextBarStart ? cursor : nextBarStart;
+    write(restFrom, chord.start);
+    write(chord.start, chord.end, chord);
+    cursor = chord.end;
+  }
+  if (primary) write(cursor, end);
+  return bars;
 }
 
 /// Decomposes [units] sixteenth-note units into a descending list of writable
