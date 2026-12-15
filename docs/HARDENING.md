@@ -29,8 +29,9 @@ CRISP_NOTATION_CORPUS=/path/to/scores dart test test/live_corpus_test.dart
 1. Inspect the part and its measure with `crisp_notation info` or the matching
    core reader. Use a multi-part reader if the passage relies on more than one
    staff.
-2. Run `crisp_notation timeline` when pitches or durations differ. Try
-   `--no-expand` to check document order before repeats and jumps are applied.
+2. Run `crisp_notation timeline` when onsets, durations, or repeat order differ.
+   Try `--no-expand` to check document order before repeats and jumps are
+   applied. Check the pitches on the model elements identified by the timeline.
 3. Render to SVG or PDF to inspect the engraved output. If timing agrees and
    the drawing differs, check the text font, available system width, and any
    explicit breaks in the source.

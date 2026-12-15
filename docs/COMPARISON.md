@@ -1,24 +1,30 @@
 # Compare notation tools
 
-Choose a tool by the workflow you need. The table covers how you enter or
-load scores and what each tool is designed to produce.
+Choose a tool by what you want to do with a score. Each row links to the
+code that implements the workflow.
 
-| Tool | Workflow | Reference |
+| Tool | Workflow | Implementation |
 | --- | --- | --- |
-| crisp_notation | Add notation to a Flutter app or process score files in Dart. The library provides score models, hit regions, playback timing, and engraving. The CLI handles conversion and SVG, PDF, and PNG export. | [crisp_notation workflows](WORKFLOWS.md) |
-| CometBeat | Practice music or edit a score with a touch interface. Its score and tablature workshops build on crisp_notation and provide app-level playback and editing. | [CometBeat](https://github.com/CrispStrobe/cometbeat) |
-| LilyPond | Compile text-based scores into engraved pages and optionally generate MIDI from the same source. | [LilyPond manuals](https://lilypond.org/manuals) |
-| MuseScore Studio | Enter and edit notation in a desktop score editor, then export to print, image, interchange, or playback formats. | [Note entry](https://handbook.musescore.org/basics/entering-notes-and-rests) and [file export](https://handbook.musescore.org/file-management/file-export) |
-| Verovio | Embed engraving from MEI and other score formats using a toolkit with SVG, MIDI, and a timing map. | [Verovio toolkit options](https://book.verovio.org/toolkit-reference/toolkit-options.html) |
-| Frescobaldi | Edit LilyPond source with completion, a score preview with point-and-click navigation, and MIDI audition. | [Frescobaldi features](https://www.frescobaldi.org/) |
-| Denemo | Enter notation with a graphical editor, computer keyboard, or MIDI controller and typeset it through LilyPond. | [Denemo](https://www.denemo.org/) |
-| abcm2ps | Typeset ABC tunebooks from the command line as SVG or PostScript. | [abcm2ps manual](https://github.com/lewdlime/abcm2ps/blob/master/abcm2ps.rst) |
+| crisp_notation | Embed score and tab views in Flutter, or use Dart to lay out and convert scores and compute playback timing. The CLI renders SVG and PDF in Dart and uses Flutter for PNG. | [Flutter API](../packages/crisp_notation/lib/crisp_notation.dart), [core API](../packages/crisp_notation_core/lib/crisp_notation_core.dart), [CLI](../packages/crisp_notation_cli/bin/crisp_notation.dart) |
+| CometBeat | Enter and drag notes in the score workshop, edit fingering in the tab workshop, and play a score from the app. Its score export paginates music with crisp_notation and writes vector PDF. | [Score workshop](https://github.com/CrispStrobe/cometbeat/blob/3f7680b141f576f377ecc1b4a0fbaca0072036b1/lib/features/workshop/screens/composition_workshop_screen.dart), [tab workshop](https://github.com/CrispStrobe/cometbeat/blob/3f7680b141f576f377ecc1b4a0fbaca0072036b1/lib/features/games/composition/tab_workshop_screen.dart), [PDF export](https://github.com/CrispStrobe/cometbeat/blob/3f7680b141f576f377ecc1b4a0fbaca0072036b1/lib/features/workshop/export/score_pdf.dart#L260) |
+| LilyPond | Compile `.ly` scores for engraving and produce PDF or MIDI from the score. | [Compiler entry point](https://github.com/lilypond/lilypond/blob/c6db2df7e735dff31140bac09ebd447aefcf962e/scm/lily.scm#L1114), [PDF output](https://github.com/lilypond/lilypond/blob/c6db2df7e735dff31140bac09ebd447aefcf962e/scm/framework-ps.scm#L876), [MIDI output](https://github.com/lilypond/lilypond/blob/c6db2df7e735dff31140bac09ebd447aefcf962e/lily/midi-stream.cc#L73) |
+| MuseScore Studio | Enter notes in a desktop score editor and export the edited score as PDF, MusicXML, or MIDI. | [Note-entry actions](https://github.com/musescore/MuseScore/blob/2554844ee1f72c358dee177d2afc27e5bd822c7b/src/notation/internal/notationactioncontroller.cpp#L278), [export code](https://github.com/musescore/MuseScore/tree/2554844ee1f72c358dee177d2afc27e5bd822c7b/src/importexport) |
+| Verovio | Embed a toolkit that reads MEI, MusicXML, or Humdrum and returns engraved SVG, MIDI, or a score timing map. | [Input dispatch](https://github.com/rism-digital/verovio/blob/268a5834793dfe7fa8d62ec8af56ee7bf936ce3b/src/toolkit.cpp#L691), [SVG and timing output](https://github.com/rism-digital/verovio/blob/268a5834793dfe7fa8d62ec8af56ee7bf936ce3b/src/toolkit.cpp#L1830) |
+| Frescobaldi | Edit LilyPond text with completion, navigate between a score preview and the source, and audition MIDI. | [Completion](https://github.com/frescobaldi/frescobaldi/blob/7008bbbe1d798373c712df639d1a8d028565585c/frescobaldi/completionmodel.py), [preview links](https://github.com/frescobaldi/frescobaldi/blob/7008bbbe1d798373c712df639d1a8d028565585c/frescobaldi/musicview/pointandclick.py), [MIDI player](https://github.com/frescobaldi/frescobaldi/blob/7008bbbe1d798373c712df639d1a8d028565585c/frescobaldi/miditool/player.py) |
+| Denemo | Enter music in a graphical editor, including MIDI input, and run LilyPond to produce PDF or SVG. | [Upstream Git repository](https://git.savannah.gnu.org/git/denemo.git), revision `ceed2022`, in `src/audio/midirecord.c` and `src/export/print.c` |
+| abcm2ps | Run a command-line engraver for ABC tunes, with PostScript and per-tune or paged SVG output. | [Format dispatch](https://github.com/lewdlime/abcm2ps/blob/4b7651586efbbd70fe757e64fbcff635c3e6530a/abcm2ps.c#L586) |
 
 For interchange, use a format that carries the features you need. MusicXML
 is a practical exchange format for a score you want to keep editable. MIDI
 carries playback events. PDF and SVG carry the engraved page. See the
 [format guide](WORKFLOWS.md#inspect-convert-and-export-files) for which
 formats crisp_notation reads and writes and how it handles multiple parts.
+
+CLI `convert` uses one `Score`, such as the selected Guitar Pro track. For
+standard notation rendering, the CLI loads the full staff system for MusicXML,
+MEI, Humdrum `**kern`, ABC, and LilyPond when the input contains multiple
+staves. Use the core's multipart readers and writers for conversion that needs
+to keep the parts together. [Conversion](../packages/crisp_notation_cli/bin/crisp_notation.dart#L373) · [Staff-system loading](../packages/crisp_notation_cli/bin/crisp_notation.dart#L743)
 
 ## Compare rendered scores
 
@@ -53,7 +59,7 @@ width.
 | Horizontal spacing | Clefs, accidentals, lyrics, dots, and chord symbols where the line is crowded. |
 | Vertical spacing | Slurs and dynamics near adjacent staves, lyric rows, and systems on a page. |
 | Line and page breaks | Instrument labels, indented first systems, explicit breaks, and the final system. `--justify-last` lets the final system stretch toward the margin. |
-| Follow-along playback | Note pitch, onset, duration, and the order of repeat passes. Use `timeline` for this check. |
+| Follow-along playback | Use `timeline` for element IDs, exact onsets and durations, measure indices, and repeat order. For sounding pitches, match note IDs against the score with `pitchesForElements`. |
 
 A timing comparison and a visual comparison answer different questions.
 Two layouts can show the same notes and timings with different slopes,

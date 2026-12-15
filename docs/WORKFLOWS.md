@@ -80,9 +80,10 @@ Roman numerals, voice-leading checks, and exact rational durations. The
 
 `dart pub global activate crisp_notation_cli` installs the
 `crisp_notation` command. Run `crisp_notation --help` for flags.
-Use `info` to check what the reader found and `timeline` to inspect its
-playback order. `convert` infers the codecs from file extensions. Use
-`--from` or `--to` if a filename has an ambiguous extension.
+Use `info` to check what the reader found and `timeline` to inspect the element
+IDs, onsets, and durations in playback order. The seconds column uses the
+quarter-note tempo supplied with `--bpm`. `convert` infers the codecs from
+file extensions. Use `--from` or `--to` if a filename has an ambiguous extension.
 
 | Format | Read | Write |
 | --- | --- | --- |
