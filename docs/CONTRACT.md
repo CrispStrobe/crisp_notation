@@ -269,10 +269,10 @@ for cross-staff gridding) and `staffLineCount` (= 5).
   `BeamPrimitive` = end-edge midpoints + thickness,
   `CurvePrimitive` = cubic Bézier for ties/slurs,
   `TextPrimitive` = plain text anchored center-baseline with an em size
-  in staff spaces — core estimates text widths at 0.5 em/char, painters
-  center the real text on the anchor), per-element
-  `regions` (hit boxes for every id-tagged element) and `measureRegions`
-  (x-extents per measure; empty measures are zero-width).
+  in staff spaces), per-element `regions` (hit boxes for id-tagged elements),
+  and `measureRegions` (horizontal extents of the bars). Bar layout reserves
+  space for empty measures too. Text clearance uses a per-character estimate
+  or a font measurement supplied through `LayoutSettings.textWidth`.
 - Primitives tagged with an `elementId` are that element's ink;
   untagged glyph/line primitives are staff furniture; beams are untagged
   shared note ink.
@@ -484,10 +484,10 @@ a title block. `systemBreaks` and `pageBreaks` take measure indices.
   **from the content-box top** (add `PageMetrics.marginTop` for the
   page-relative position).
 
-With `justifyVertically` (the default) every page except the last spreads its
-systems to fill the content height, surplus shared equally across the
-inter-system gaps; the last page and any single-system page keep the natural
-`systemGap`. `justify: false` disables horizontal justification of the
+With `justifyVertically` (the default), each non-final page with multiple
+systems spreads them to fill the content height. The last page uses the
+natural `systemGap` where it fits and can tighten that gap toward
+`minSystemGap`. `justify: false` disables horizontal justification of the
 systems. `justifyLast: true` stretches the final system toward the content
 margin when horizontal justification is enabled. `layoutSystems`,
 `layoutStaffSystemSystems`, and `layoutMultiPartPages` accept the same flag.
