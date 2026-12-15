@@ -38,6 +38,8 @@ crisp_notation convert tune.musicxml tune.mid --single
 crisp_notation convert quartet.mxl quartet.mei
 crisp_notation convert quartet.mxl quartet.abc
 crisp_notation convert quartet.mxl quartet.mid
+crisp_notation convert quartet.mid quartet.musicxml
+crisp_notation convert quartet.mid viola.musicxml --track 2
 crisp_notation convert quartet.mei quartet.mscz
 crisp_notation convert guitar.gp5 guitar.musicxml --track 1
 crisp_notation convert tune.musicxml tune.brl
@@ -49,8 +51,8 @@ The extensions select the codecs unless you supply `--from` or `--to`.
 format has a multipart writer. The multipart outputs are MusicXML/MXL,
 MEI, kern, ABC, LilyPond, MuseScore, GP/GPIF, MIDI, and braille. If the destination
 requires a single score, conversion reports an error for a multipart input
-and leaves the destination alone. Use `--single` to take the first staff
-or `--track N` to pick a Guitar Pro track. `info` and `timeline` inspect
+and leaves the destination alone. Use `--single` for a one-staff import
+or `--track N` to pick a Guitar Pro or MIDI track. `info` and `timeline` inspect
 one score. MusicXML and LilyPond keep written instrument transpositions.
 When an output codec lacks a written-to-sounding pitch offset, the CLI
 exports pitches at concert pitch for formats such as MEI, MuseScore, and
@@ -72,7 +74,11 @@ for programmatic import and writing.
 For notation exchange, choose a format that represents the information
 you need. For a multipart export, MIDI writes one track per staff plus a
 conductor track, with up to 15 independent pitched voices per MIDI port.
-MIDI import combines tracks into a single score. MIDI carries sounding
+Format-1 MIDI import keeps musical tracks as separate staves and skips
+the conductor in track numbering. Use `info` to see the track names and
+`--track N` to select one. Use `--single` to combine the MIDI tracks onto one
+staff. Import preserves the shared initial meter, track labels, stable
+track-local instrument programs, and tempos at barlines. MIDI carries sounding
 events and cannot preserve written
 enharmonics, slur shapes, or page breaks. For visual delivery, render the
 score instead of converting it.
@@ -129,7 +135,7 @@ crisp_notation render score.musicxml score.png
 
 PNG uses the same score readers and selection options as SVG and PDF.
 Pass `--from` to override the file extension, `--single` to use the first
-staff, or `--track N` for a Guitar Pro track. Use `--staff-space` to change
+staff, or `--track N` for a Guitar Pro or MIDI track. Use `--staff-space` to change
 image scale, or `--tab --tuning dropD` for tablature. For multipart PNG,
 `--width` controls system wrapping. The `--justify-last`, `--style`,
 `--hide-empty`, `--no-system-context`, and `--no-title` options control

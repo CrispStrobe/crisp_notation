@@ -54,6 +54,73 @@ void main() {
     expect(_contains(tracks[3], [0x99, 36, 80]), isTrue);
   });
 
+  test('multipart MIDI import rebuilds named staves on the conductor grid', () {
+    final lead = Score.simple(
+        notes: 'c5:w | d5:w | e5:w',
+        timeSignature: TimeSignature.fourFour,
+        tempo: const Tempo(120));
+    final flute = lead.copyWith(
+      metadata: const ScoreMetadata(instrument: 'Flute', midiProgram: 73),
+      measures: [
+        lead.measures[0],
+        lead.measures[1].copyWith(tempoChange: const Tempo(60)),
+        lead.measures[2],
+      ],
+    );
+    final bass = Score.simple(
+            notes: 'r:w | c3:h r:h | r:w',
+            timeSignature: TimeSignature.fourFour)
+        .copyWith(
+            metadata: const ScoreMetadata(instrument: 'Bass', midiProgram: 32));
+    final drums = Score.simple(
+            notes: 'c2:q r:q r:h | r:w | r:w',
+            timeSignature: TimeSignature.fourFour)
+        .copyWith(
+            metadata:
+                const ScoreMetadata(instrument: 'Drums', isPercussion: true));
+    final midi = multiPartScoreToMidi(MultiPartScore([flute, bass, drums]));
+    final doc = multiPartScoreFromMidi(midi);
+    expect(midiTrackNames(midi), ['Flute', 'Bass', 'Drums']);
+    expect(doc.parts.map((part) => part.metadata.instrument),
+        midiTrackNames(midi));
+    expect(doc.parts.map((part) => part.measures.length), [3, 3, 3]);
+    expect(doc.parts.map((part) => part.metadata.midiProgram), [73, 32, null]);
+    expect(doc.parts.last.metadata.isPercussion, isTrue);
+    expect(doc.parts.last.clef, Clef.percussion);
+    final schedule = ensemblePlaybackSchedule(doc.parts);
+    final bassNote = schedule.tracks[1].singleWhere((note) => !note.isRest);
+    expect(schedule.tempoMap.secondsAt(bassNote.start), 2);
+    expect(schedule.tempoMap.secondsAt(bassNote.end), 4);
+    expect(
+        schedule.tracks[0]
+            .where((note) => !note.isRest)
+            .map((note) => schedule.tempoMap.secondsAt(note.start)),
+        [0, 2, 6]);
+    final ids = [
+      for (final part in doc.parts)
+        for (final bar in part.measures)
+          for (final element in bar.elements) element.id!
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+    final selected = scoreFromMidi(midi, trackIndex: 1);
+    expect(selected.metadata.instrument, 'Bass');
+    expect(selected.measures.first.elements.single, isA<RestElement>());
+    expect(() => scoreFromMidi(midi, trackIndex: 3), throwsFormatException);
+    expect(
+        () => multiPartScoreFromMidi(
+            Uint8List.sublistView(midi, 0, midi.length - 1)),
+        throwsFormatException);
+  });
+
+  test('single-staff percussion MIDI stays on the drum channel', () {
+    final score = Score.simple(notes: 'c2:q').copyWith(
+      metadata: const ScoreMetadata(isPercussion: true),
+    );
+    final midi = scoreToMidi(score);
+    expect(_contains(midi, [0x99, 36, 80]), isTrue);
+    expect(scoreFromMidi(midi).metadata.isPercussion, isTrue);
+  });
+
   test('multipart MIDI repeats the accompaniment with the conductor', () {
     final lead = Score.simple(
         notes: '!repeat c4:w | d4:w !endrepeat',

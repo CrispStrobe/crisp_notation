@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep format-1 MIDI tracks in conversion and rendering, and select individual tracks with `--track`.
 - Export multipart scores to ABC or MIDI. Use `--single` for one staff.
 - Preserve multipart scores in conversion, share input handling across renderers, and add timeline output at notated tempos.
 - Document CLI conversion, vector and raster export, and native OMR workflows.

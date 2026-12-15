@@ -75,7 +75,7 @@ Common:
 render options:
   --tab                                Render as guitar/bass tablature
   --tuning <std|dropD|bass>            Tab tuning (default std)
-  --track <n>                          Which track to import from a .gp/.gpif
+  --track <n>                          Select a zero-based Guitar Pro or MIDI track
   --infer-rhythm                       Guess note durations from tab spacing
                                        (plain-text tab input)
   --staff-space <px>                   Pixels per staff space (default 12)
@@ -106,8 +106,7 @@ render options:
                                        line-start bar numbers
   --no-title                           Omit imported title/composer page text
   --hide-empty                         Drop empty staves per system (multi-part)
-  --single                             Force the single-part path (import the
-                                       first part only)
+  --single                             Use the first staff or merge MIDI tracks
 
 timeline options:
   --bpm <n>                            Quarter-note tempo for seconds (default 120)
@@ -185,6 +184,11 @@ int _info(List<String> args) {
       _ => File(positional.first).readAsStringSync(),
     };
     final names = gpifTrackNames(gpif);
+    stdout.writeln('tracks:     ${names.length} '
+        '(${names.join(', ')})  [--track N to pick]');
+  }
+  if (format == 'midi') {
+    final names = midiTrackNames(File(positional.first).readAsBytesSync());
     stdout.writeln('tracks:     ${names.length} '
         '(${names.join(', ')})  [--track N to pick]');
   }

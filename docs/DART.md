@@ -62,14 +62,17 @@ String mxlToMuseScore(Uint8List mxl) {
 | Humdrum `**kern` | `multiPartScoreFromKern` | `multiPartToKern` |
 | LilyPond | `multiPartFromLilyPond` | `multiPartToLilyPond` |
 | ABC | `multiPartScoreFromAbc` | `multiPartScoreToAbc` |
-| MIDI | `scoreFromMidi` merges tracks | `multiPartScoreToMidi` exports format 1 with separate tracks |
+| MIDI | `multiPartScoreFromMidi` keeps musical tracks | `multiPartScoreToMidi` exports format 1 with separate tracks |
 | Guitar Pro GP/GPX or raw GPIF | `multiPartScoreFromGpif` after `readGpifFromGp` or `readGpifFromGpx` for containers | `multiPartToGpif`, then `writeGpFromGpif` for a `.gp` file |
 | MusicRender or muspy JSON | `multiPartScoreFromMusicRender` | Use a multipart writer for the destination format |
 
 Use `lilyPondScoreCount` and the matching reader's `piece:` option to
 select one piece from a file of several scores. In a tunebook,
 `scoreFromAbc(abc, tune: index)` selects a tune by zero-based index.
-For a single-score MIDI file use `scoreToMidi`. For braille use
+Use `scoreFromMidi` to merge tracks into one imported staff, or pass
+`trackIndex` to select one musical track. The MIDI reader quantizes rhythm to
+sixteenth notes and imports the initial meter and tempos on bar boundaries.
+For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.
 

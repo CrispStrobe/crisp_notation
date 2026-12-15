@@ -1,32 +1,85 @@
-/// Standard MIDI File (SMF) import → [Score].
-///
-/// This is a **lossy** decoder: MIDI carries no note spelling, clef, key
-/// signature, beaming, ties, articulations or voices, so the result is a
-/// single-staff, single-voice reconstruction — pitches spelled with sharps in
-/// the treble clef, onsets and durations quantized to a sixteenth-note grid,
-/// simultaneous notes merged into chords, and durations packed into measures
-/// (by the file's time signature, default 4/4) with ties across barlines.
-/// It round-trips the *pitches and quantized rhythm* of simple scores; it is
-/// not a faithful inverse of every notated detail.
+/// Imports Standard MIDI File tracks as quantized notation. Each decoded
+/// staff groups simultaneous notes into chords and reconstructs ties at
+/// measure boundaries. MIDI pitch spelling is inferred with sharps.
 library;
 
+import 'dart:collection';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 
-/// One decoded note: absolute start/end ticks and MIDI key.
+/// One decoded note: absolute ticks, pitch, and instrument at note-on.
 class _Note {
   final int start;
   final int end;
   final int key;
   final int velocity;
-  _Note(this.start, this.end, this.key, this.velocity);
+  final int channel;
+  final int? program;
+  _Note(this.start, this.end, this.key, this.velocity, this.channel,
+      this.program);
+}
+
+class _Track {
+  final notes = <_Note>[];
+  final tempos = <int, Tempo>{};
+  String? name;
+  TimeSignature? meter;
+
+  ScoreMetadata metadata(int index, {bool fallbackName = true}) {
+    final percussion =
+        notes.isNotEmpty && notes.every((note) => note.channel == 9);
+    final programs = {for (final note in notes) note.program};
+    return ScoreMetadata(
+      instrument: name ?? (fallbackName ? 'Track ${index + 1}' : null),
+      midiProgram: !percussion && programs.length == 1 ? programs.single : null,
+      isPercussion: percussion,
+    );
+  }
+}
+
+class _MidiFile {
+  final int format;
+  final int ticksPerQuarter;
+  final List<_Track> tracks;
+
+  _MidiFile(this.format, this.ticksPerQuarter, this.tracks);
+
+  List<_Track> get musicalTracks => [
+        for (final track in tracks)
+          if (track.notes.isNotEmpty) track,
+      ];
+
+  // The format-1 conductor is normally the first track. Some files put the
+  // global metadata on the first instrument track instead.
+  TimeSignature get meter {
+    for (final track in tracks) {
+      if (track.meter case final value?) return value;
+    }
+    return TimeSignature.fourFour;
+  }
+
+  Map<int, Tempo> get tempos {
+    for (final track in tracks) {
+      if (track.tempos.isNotEmpty) return track.tempos;
+    }
+    return const {};
+  }
+
+  void checkSharedTimeline() {
+    if (format == 2) {
+      throw const FormatException('MIDI format 2 uses independent sequences');
+    }
+  }
 }
 
 /// One reconstructed event: a chord (or rest) of a whole number of
@@ -39,127 +92,208 @@ class _Ev {
   _Ev(this.isRest, this.units, this.keys, [this.velocity = 0]);
 }
 
-/// Parses Standard MIDI File [bytes] into a [Score].
-///
-/// Supports format 0 and 1 (all tracks are merged into one part). Throws a
-/// [FormatException] on a malformed file or an unsupported SMPTE (negative)
-/// division. See the library doc for the lossy reconstruction rules.
-Score scoreFromMidi(Uint8List bytes) {
+/// Parses MIDI into a [Score]. The default merges tracks into one staff.
+/// Specify a zero-based [trackIndex] to select a musical track, skipping
+/// tracks that contain no notes. See [multiPartScoreFromMidi] for an ensemble.
+Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
+  final file = _readMidi(bytes);
+  final tracks = file.musicalTracks;
+  if (trackIndex == null) {
+    final metadata = tracks.length == 1
+        ? tracks.single.metadata(0, fallbackName: false)
+        : const ScoreMetadata();
+    return _buildScore(
+        tracks.expand((track) => track.notes), file.ticksPerQuarter, file.meter,
+        metadata: metadata, tempos: file.tempos);
+  }
+  if (trackIndex < 0 || trackIndex >= tracks.length) {
+    throw FormatException('no MIDI musical track at index $trackIndex');
+  }
+  final track = tracks[trackIndex];
+  return _buildScore(track.notes, file.ticksPerQuarter,
+      file.format == 2 ? track.meter ?? TimeSignature.fourFour : file.meter,
+      metadata: track.metadata(trackIndex),
+      tempos: file.format == 2 ? track.tempos : file.tempos);
+}
+
+/// Lists musical tracks in the same order used by [scoreFromMidi] and
+/// [multiPartScoreFromMidi]. Conductor and other note-less tracks are skipped.
+List<String> midiTrackNames(Uint8List bytes) {
+  final file = _readMidi(bytes);
+  return [
+    for (final (index, track) in file.musicalTracks.indexed)
+      track.name ?? 'Track ${index + 1}',
+  ];
+}
+
+/// Imports a format-0 or format-1 MIDI file as aligned staves, one per musical
+/// track. The shared meter and tempo come from the conductor. Initial tempo
+/// and changes at measure boundaries are preserved in the score model.
+MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
+  final file = _readMidi(bytes)..checkSharedTimeline();
+  final tracks = file.musicalTracks;
+  final tpq = file.ticksPerQuarter;
+  final meter = file.meter;
+  final tempos = file.tempos;
+  if (tracks.isEmpty) {
+    return MultiPartScore([_buildScore(const [], tpq, meter, tempos: tempos)]);
+  }
+
+  var end = 0;
+  for (final track in tracks) {
+    for (final note in track.notes) {
+      final onset = _sixteenthUnits(note.start, tpq);
+      final finish = _sixteenthUnits(note.end, tpq);
+      final noteEnd = finish > onset ? finish : onset + 1;
+      if (noteEnd > end) end = noteEnd;
+    }
+  }
+  final capacity = _measureUnits(meter);
+  final bars = (end + capacity - 1) ~/ capacity;
+  // A sparse file may have many short tracks and one very late note. Bound
+  // the total number of padded measures before constructing the score.
+  if (end > _maxMidiUnits || bars * tracks.length > _maxMidiUnits) {
+    throw const FormatException('MIDI parts extend beyond supported range');
+  }
+  return MultiPartScore([
+    for (final (index, track) in tracks.indexed)
+      _buildScore(track.notes, tpq, meter,
+          metadata: track.metadata(index),
+          tempos: tempos,
+          totalUnits: bars * capacity,
+          idPrefix: 'p${index}e'),
+  ]);
+}
+
+_MidiFile _readMidi(Uint8List bytes) {
   final r = _ByteReader(bytes);
   if (!r.matchAscii('MThd')) {
     throw const FormatException('not a MIDI file (missing MThd)');
   }
   final headerLen = r.u32();
   if (headerLen < 6) throw const FormatException('bad MThd length');
-  r.u16(); // format (0/1/2 — treated the same: merge all tracks)
-  final ntrks = r.u16();
+  final format = r.u16();
+  if (format > 2) throw FormatException('unknown MIDI format $format');
+  final trackCount = r.u16();
   final division = r.u16();
   r.skip(headerLen - 6);
   if (division & 0x8000 != 0 || division == 0) {
     throw const FormatException('unsupported MIDI division (SMPTE or zero)');
   }
-  final tpq = division;
-
-  final notes = <_Note>[];
-  TimeSignature? timeSignature;
-
-  for (var t = 0; t < ntrks; t++) {
+  final tracks = <_Track>[];
+  for (var index = 0; index < trackCount; index++) {
     if (!r.matchAscii('MTrk')) {
       throw const FormatException('malformed track (missing MTrk)');
     }
-    final len = r.u32();
-    final trackEnd = r.pos + len;
-    var tick = 0;
-    int? status;
-    // (channel << 8 | key) -> queue of note-on start ticks (FIFO).
-    final pending =
-        <int, List<(int, int)>>{}; // key → queue of (startTick, vel)
+    final length = r.u32();
+    final end = r.pos + length;
+    if (end > bytes.length) throw const FormatException('truncated MIDI track');
+    tracks
+        .add(_readTrack(_ByteReader(Uint8List.sublistView(bytes, r.pos, end))));
+    r.pos = end;
+  }
+  return _MidiFile(format, division, tracks);
+}
 
-    void noteOn(int channel, int key, int velocity) {
-      if (velocity == 0) {
-        _noteOff(pending, notes, channel, key, tick);
-      } else {
-        pending
-            .putIfAbsent(channel << 8 | key, () => <(int, int)>[])
-            .add((tick, velocity));
-      }
+_Track _readTrack(_ByteReader r) {
+  final track = _Track();
+  final programs = <int, int>{};
+  final pending = <int, Queue<({int start, int velocity, int? program})>>{};
+  var tick = 0;
+  int? status;
+
+  void noteOff(int channel, int key) {
+    final queue = pending[channel << 8 | key];
+    if (queue == null || queue.isEmpty) return;
+    final (:start, :velocity, :program) = queue.removeFirst();
+    if (tick > start) {
+      track.notes.add(_Note(start, tick, key, velocity, channel, program));
     }
-
-    while (r.pos < trackEnd) {
-      tick += r.varLen();
-      var b = r.u8();
-      if (b < 0x80) {
-        if (status == null) {
-          throw const FormatException('running status with no prior status');
-        }
-        r.pos--; // the byte is data; reuse the running status
-        b = status;
-      } else if (b < 0xF0) {
-        status = b;
-      }
-
-      if (b == 0xFF) {
-        final type = r.u8();
-        final mlen = r.varLen();
-        final data = r.take(mlen);
-        if (type == 0x58 && data.length >= 2) {
-          // A time-signature meta from a corrupt file can name a beat-unit
-          // exponent far outside 1…16 (e.g. 2^24); tryParse returns null for
-          // those (and a zero numerator) so we fall back to the default 4/4
-          // rather than build a meter whose zero measure-capacity would hang
-          // the packing loop below.
-          final parsed =
-              TimeSignature.tryParse(data[0], data[1] < 31 ? 1 << data[1] : 0);
-          if (parsed != null) timeSignature ??= parsed;
-        }
-        continue;
-      } else if (b == 0xF0 || b == 0xF7) {
-        r.skip(r.varLen());
-        continue;
-      }
-
-      final message = b & 0xF0;
-      final channel = b & 0x0F;
-      switch (message) {
-        case 0x80:
-          final key = r.u8();
-          r.u8();
-          _noteOff(pending, notes, channel, key, tick);
-        case 0x90:
-          final key = r.u8();
-          noteOn(channel, key, r.u8());
-        case 0xA0:
-        case 0xB0:
-        case 0xE0:
-          r.u8();
-          r.u8();
-        case 0xC0:
-        case 0xD0:
-          r.u8();
-        default:
-          throw FormatException(
-              'unexpected MIDI status 0x${b.toRadixString(16)}');
-      }
-    }
-    r.pos = trackEnd;
   }
 
-  final ts = timeSignature ?? TimeSignature.fourFour;
-  return _buildScore(notes, tpq, ts);
+  while (r.pos < r.bytes.length) {
+    tick += r.varLen();
+    var b = r.u8();
+    if (b < 0x80) {
+      if (status == null) {
+        throw const FormatException('running status with no prior status');
+      }
+      r.pos--;
+      b = status;
+    } else if (b < 0xF0) {
+      status = b;
+    }
+
+    if (b == 0xFF) {
+      final type = r.u8();
+      final data = r.take(r.varLen());
+      if (type == 0x2F) break;
+      if (type == 0x58 && data.length >= 2) {
+        // Reject out-of-range meter fields before the measure packing loop.
+        track.meter ??=
+            TimeSignature.tryParse(data[0], data[1] < 31 ? 1 << data[1] : 0);
+      } else if (type == 0x51 && data.length == 3) {
+        final microseconds = (data[0] << 16) | (data[1] << 8) | data[2];
+        if (microseconds > 0) {
+          track.tempos[tick] = Tempo(60000000 / microseconds, printed: false);
+        }
+      } else if (type == 0x03 && track.name == null) {
+        final name = utf8.decode(data, allowMalformed: true).trim();
+        if (name.isNotEmpty) track.name = name;
+      }
+      continue;
+    }
+    if (b == 0xF0 || b == 0xF7) {
+      r.skip(r.varLen());
+      continue;
+    }
+
+    final channel = b & 0x0F;
+    switch (b & 0xF0) {
+      case 0x80:
+        final key = r.u8();
+        r.u8();
+        noteOff(channel, key);
+      case 0x90:
+        final key = r.u8();
+        final velocity = r.u8();
+        if (velocity == 0) {
+          noteOff(channel, key);
+        } else {
+          (pending[channel << 8 | key] ??= Queue()).add(
+              (start: tick, velocity: velocity, program: programs[channel]));
+        }
+      case 0xA0:
+      case 0xB0:
+      case 0xE0:
+        r.u8();
+        r.u8();
+      case 0xC0:
+        programs[channel] = r.u8().clamp(0, 127);
+      case 0xD0:
+        r.u8();
+      default:
+        throw FormatException(
+            'unexpected MIDI status 0x${b.toRadixString(16)}');
+    }
+  }
+  return track;
 }
 
-/// Resolves a note-off against the earliest matching pending note-on.
-void _noteOff(Map<int, List<(int, int)>> pending, List<_Note> notes,
-    int channel, int key, int tick) {
-  final queue = pending[channel << 8 | key];
-  if (queue == null || queue.isEmpty) return;
-  final (start, velocity) = queue.removeAt(0);
-  if (tick > start) notes.add(_Note(start, tick, key, velocity));
-}
+const _maxMidiUnits = 1 << 20;
+int _sixteenthUnits(int ticks, int tpq) => (ticks / (tpq / 4)).round();
+int _measureUnits(TimeSignature meter) => meter.beats * 16 ~/ meter.beatUnit;
 
-Score _buildScore(List<_Note> notes, int tpq, TimeSignature ts) {
-  final unitTicks = tpq / 4; // a sixteenth note, in ticks
-  int toUnits(int ticks) => (ticks / unitTicks).round();
+Score _buildScore(
+  Iterable<_Note> notes,
+  int tpq,
+  TimeSignature ts, {
+  ScoreMetadata metadata = const ScoreMetadata(),
+  Map<int, Tempo> tempos = const {},
+  int? totalUnits,
+  String idPrefix = 'e',
+}) {
+  int toUnits(int ticks) => _sixteenthUnits(ticks, tpq);
 
   // GUARD:midibomb >>>
   // A note whose grid position or duration is astronomically large — reachable
@@ -171,9 +305,8 @@ Score _buildScore(List<_Note> notes, int tpq, TimeSignature ts) {
   // it. The ceiling is generous: 1<<20 sixteenth-units is ~65k measures of
   // 4/4, far beyond any real score. Bounding `toUnits(note.end)` bounds every
   // onset, every duration, and thus the packing loop's total iterations.
-  const maxUnits = 1 << 20;
   for (final note in notes) {
-    if (toUnits(note.end) > maxUnits) {
+    if (toUnits(note.end) > _maxMidiUnits) {
       throw const FormatException('MIDI note extends beyond supported range');
     }
   }
@@ -214,7 +347,11 @@ Score _buildScore(List<_Note> notes, int tpq, TimeSignature ts) {
     cursor = u + dur;
   }
 
-  final cap = ts.beats * 16 ~/ ts.beatUnit; // sixteenth units per measure
+  if (totalUnits != null && cursor < totalUnits) {
+    events.add(_Ev(true, totalUnits - cursor, const []));
+  }
+
+  final cap = _measureUnits(ts);
   final measures = <Measure>[];
   var current = <MusicElement>[];
   var filled = 0;
@@ -237,7 +374,7 @@ Score _buildScore(List<_Note> notes, int tpq, TimeSignature ts) {
 
     for (var k = 0; k < fragments.length; k++) {
       final duration = _durationOfUnits(fragments[k]);
-      final id = 'e${idCounter++}';
+      final id = '$idPrefix${idCounter++}';
       if (ev.isRest) {
         current.add(RestElement(duration, id: id));
       } else {
@@ -259,10 +396,27 @@ Score _buildScore(List<_Note> notes, int tpq, TimeSignature ts) {
   }
   if (current.isNotEmpty) measures.add(Measure(current));
   if (measures.isEmpty) {
-    measures.add(Measure([RestElement(NoteDuration.whole, id: 'e0')]));
+    measures
+        .add(Measure([RestElement(NoteDuration.whole, id: '${idPrefix}0')]));
   }
 
-  return Score(clef: Clef.treble, timeSignature: ts, measures: measures);
+  for (final MapEntry(key: ticks, value: tempo) in tempos.entries) {
+    // A sixteenth is tpq/4 ticks. Preserve only actual barline changes,
+    // instead of rounding a mid-bar tempo to a different musical position.
+    final scaled = ticks * 4;
+    final bar = tpq * cap;
+    final index = scaled ~/ bar;
+    if (index > 0 && index < measures.length && scaled % bar == 0) {
+      measures[index] = measures[index].copyWith(tempoChange: tempo);
+    }
+  }
+  return Score(
+    clef: metadata.isPercussion ? Clef.percussion : Clef.treble,
+    timeSignature: ts,
+    tempo: tempos[0],
+    measures: measures,
+    metadata: metadata,
+  );
 }
 
 /// Decomposes [units] sixteenth-note units into a descending list of writable
@@ -342,7 +496,10 @@ class _ByteReader {
     return slice;
   }
 
-  void skip(int n) => pos += n;
+  void skip(int n) {
+    if (pos + n > bytes.length) throw const FormatException('unexpected end');
+    pos += n;
+  }
 
   bool matchAscii(String tag) {
     if (pos + tag.length > bytes.length) return false;

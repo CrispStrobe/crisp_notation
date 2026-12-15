@@ -120,6 +120,28 @@ void main() {
     final midiResult = await run(['convert', input, midi]);
     expect(midiResult.exitCode, 0, reason: '${midiResult.stderr}');
     expect(File(midi).readAsBytesSync().sublist(8, 12), [0, 1, 0, 5]);
+    final midiXml = '${tmp.path}/from_midi.musicxml';
+    final midiImport = await run(['convert', midi, midiXml]);
+    expect(midiImport.exitCode, 0, reason: '${midiImport.stderr}');
+    final midiScore =
+        multiPartScoreFromMusicXml(File(midiXml).readAsStringSync());
+    expect(midiScore.parts.map((part) => part.metadata.instrument),
+        original.parts.map((part) => part.metadata.instrument));
+    for (var index = 0; index < original.parts.length; index++) {
+      Iterable<int> pitches(Score part) => part.measures
+          .expand((bar) => bar.elements)
+          .whereType<NoteElement>()
+          .expand((note) => note.pitches)
+          .map((pitch) => pitch.midiNumber);
+      expect(pitches(midiScore.parts[index]),
+          pitches(original.parts[index].atConcertPitch()));
+    }
+    final viola = '${tmp.path}/viola.musicxml';
+    final track = await run(['convert', midi, viola, '--track', '2']);
+    expect(track.exitCode, 0, reason: '${track.stderr}');
+    final selected =
+        multiPartScoreFromMusicXml(File(viola).readAsStringSync()).parts.single;
+    expect(selected.metadata.instrument, 'Viola');
     expect((await run(['convert', input, midi, '--single'])).exitCode, 0);
     expect(File(midi).readAsBytesSync().sublist(8, 12), [0, 0, 0, 1]);
   });

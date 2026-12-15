@@ -79,7 +79,9 @@ Uint8List scoreToMidi(
     score,
     schedule.timeline,
     ticksPerQuarter,
-    channels: const {0: 0, 1: 1, 2: 2, 3: 3},
+    channels: score.metadata.isPercussion
+        ? const {0: 9, 1: 9, 2: 9, 3: 9}
+        : const {0: 0, 1: 1, 2: 2, 3: 3},
     clock: _clockEvents(score, schedule.tempoMap, ticksPerQuarter),
   );
   return _midiFile(0, ticksPerQuarter, [track]);

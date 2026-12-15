@@ -15,6 +15,7 @@ MultiPartScore? loadScoreDocument(String path, Map<String, String> options) {
     'musicxml' => multiPartScoreFromMusicXml(readScoreText(file)),
     'mxl' =>
       multiPartScoreFromMusicXml(readMusicXmlFromMxl(file.readAsBytesSync())),
+    'midi' => multiPartScoreFromMidi(file.readAsBytesSync()),
     'mei' => multiPartScoreFromMei(readScoreText(file)),
     'kern' => multiPartScoreFromKern(readScoreText(file)),
     'abc' => multiPartScoreFromAbc(readScoreText(file)),
@@ -61,7 +62,13 @@ Score loadScoreFile(String path, Map<String, String> options) {
     case 'kern':
       return scoreFromKern(readScoreText(file));
     case 'midi':
-      return scoreFromMidi(file.readAsBytesSync());
+      final track = options['track'];
+      final index = track == null ? null : int.tryParse(track);
+      if (track != null && (index == null || index < 0)) {
+        throw const FormatException(
+            'MIDI --track needs a zero-based track index');
+      }
+      return scoreFromMidi(file.readAsBytesSync(), trackIndex: index);
     case 'abc':
       return scoreFromAbc(readScoreText(file));
     case 'ly':
