@@ -1,13 +1,7 @@
-/// Braille music export (Phase 7.5): render a [Score] as Unicode braille-music
-/// notation — an accessibility differentiator few notation libraries offer.
+/// Unicode braille music export for notes, rests, chords, and ties.
 ///
-/// Covers the single-staff first voice of a [Score]: note signs (name + value),
-/// rests, accidentals, octave marks (by the standard interval rule), key and
-/// time signatures (a leading header, with mid-score changes), chords (top note
-/// + interval signs read downward) and measure separation. [multiPartToBraille]
-/// renders several parts section-by-section (each labelled). Genuinely remaining
-/// (each a Braille-music-code detail): in-accord voices (voice 2+), dynamics,
-/// slurs, print-line formatting, and full bar-over-bar multi-staff layout.
+/// The output includes key and time signatures, accidentals, octave signs,
+/// and measure separators. [multiPartToBraille] writes a section for each part.
 library;
 
 import '../layout/multi_part.dart';
@@ -21,7 +15,7 @@ import '../theory/time_signature.dart';
 /// Renders [score] as a string of Unicode braille-music cells (U+2800…), one
 /// run of notes/rests per measure with measures separated by a braille space.
 ///
-/// Only the first staff/voice is exported. A chord becomes its top note plus
+/// Exports voice 1 of the staff. A chord becomes its top note plus
 /// interval signs read downward (the treble convention). Standard key and time
 /// signatures print as a leading header. Pitches outside braille octaves 1–7 are
 /// clamped.
@@ -44,12 +38,24 @@ String scoreToBraille(Score score) {
       buffer.write(_timeSignatureCells(measure.timeChange!));
       previous = null;
     }
-    for (final element in measure.elements) {
+    final elements = measure.elements;
+    for (var i = 0; i < elements.length; i++) {
+      final element = elements[i];
       switch (element) {
         case NoteElement():
-          // Top note is the reference; intervals are read downward from it.
-          final pitches = [...element.pitches]
-            ..sort((a, b) => b.midiNumber - a.midiNumber);
+          final pitches = _writtenPitches(element);
+          final next = i + 1 < elements.length
+              ? elements[i + 1]
+              : (m + 1 < score.measures.length
+                  ? score.measures[m + 1].elements.firstOrNull
+                  : null);
+          final matching = element.hasOutgoingTie && next is NoteElement
+              ? pitches.toSet().intersection(_writtenPitches(next).toSet())
+              : const <Pitch>{};
+          final tied = matching.where(element.tiesPitchToNext).toSet();
+          // A chord tie holds every pitch that appears in both chords. When a
+          // shared pitch reattacks, mark each sustained pitch separately.
+          final chordTie = tied.length > 1 && tied.length == matching.length;
           final ref = pitches.first;
           final acc = _accidentalFor(ref, key);
           if (acc != null) buffer.write(acc);
@@ -58,15 +64,17 @@ String scoreToBraille(Score score) {
           }
           buffer.write(_noteCell(ref.step, element.duration.base));
           buffer.write(_augmentationDots(element.duration.dots));
+          if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
           // Interval signs for the remaining (lower) chord tones.
           for (final lower in pitches.skip(1)) {
             final d = _diatonic(ref) - _diatonic(lower);
-            if (d <= 0) continue; // unison / duplicate — skip
             final lacc = _accidentalFor(lower, key);
             if (lacc != null) buffer.write(lacc);
             if (d > 7) buffer.write(_octaveMark(lower.octave)); // compound
             buffer.write(_intervalSign(((d - 1) % 7) + 1));
+            if (!chordTie && tied.contains(lower)) buffer.write(_noteTie);
           }
+          if (chordTie) buffer.write(_chordTie);
           previous = ref;
         case RestElement():
           buffer.write(_restCell(element.duration.base));
@@ -108,6 +116,20 @@ String _cell(List<int> dots) {
     bits |= 1 << (d - 1);
   }
   return String.fromCharCode(0x2800 + bits);
+}
+
+final _noteTie = _cell([4]) + _cell([1, 4]);
+final _chordTie = _cell([4, 6]) + _cell([1, 4]);
+
+/// The top note is written outright, followed by its downward intervals.
+List<Pitch> _writtenPitches(NoteElement note) {
+  final sorted = [...note.pitches]..sort((a, b) => b.midiNumber - a.midiNumber);
+  final ref = sorted.first;
+  return [
+    ref,
+    for (final lower in sorted.skip(1))
+      if (_diatonic(lower) < _diatonic(ref)) lower,
+  ];
 }
 
 /// The base note-name dots (a subset of {1,2,4,5}) — the eighth-note signs,

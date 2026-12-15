@@ -41,6 +41,13 @@ For the ABC passage `[CE-]2 | [CE-]2 | [CE]2`, abcjs 6.7.3 sustains E4
 and reattacks C4 in MIDI. abc2midi 5.03 sustains C4 and reattacks E4 from the
 same input. Convert directly to MIDI when you need the specified playback.
 
+For braille music, crisp_notation writes Unicode cells for voice 1 of each
+staff and labels the sections in multipart scores. Its tie rules follow the
+same distinction as MuseScore's braille writer. A chord tie can hold multiple
+shared pitches when they all sustain. If a shared pitch reattacks, each
+sustained pitch has its own tie sign.
+[crisp_notation braille export](../packages/crisp_notation_core/lib/src/braille/braille_writer.dart) · [MuseScore tie logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2704)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

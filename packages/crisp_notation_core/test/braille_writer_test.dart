@@ -164,6 +164,45 @@ void main() {
           ]));
     });
 
+    test('a single-note tie follows the augmentation dot across a barline', () {
+      expect(
+        scoreToBraille(Score.simple(notes: 'c4:q.~ | c4:e')),
+        '⠐⠹⠄⠈⠉ ⠙',
+      );
+    });
+
+    test('individual ties follow the written note or the tied interval', () {
+      // These chords reattack E and sustain both G and C.
+      final score = Score.simple(notes: 'c4~+e4+g4~:h | c4+e4+g4:h');
+      expect(
+        scoreToBraille(score),
+        '⠐⠗⠈⠉⠬⠔⠈⠉ ⠗⠬⠔',
+      );
+      final lowerOnly = Score.simple(notes: 'c4~+e4:h c4+e4:h');
+      expect(scoreToBraille(lowerOnly), '⠐⠏⠬⠈⠉⠏⠬');
+    });
+
+    test('a chord tie follows the last interval when every shared pitch ties',
+        () {
+      final identical = Score.simple(notes: 'c4+e4+g4:h~ c4+e4+g4:h');
+      expect(scoreToBraille(identical), '⠐⠗⠬⠔⠨⠉⠗⠬⠔');
+      // G changes to F, so only the shared C and E pitches sustain.
+      final changing = Score.simple(notes: 'c4+e4+g4:h~ | c4+e4+f4:h');
+      expect(scoreToBraille(changing), '⠐⠗⠬⠔⠨⠉ ⠟⠌⠼');
+    });
+
+    test('a tie needs a matching pitch in the next element of voice 1', () {
+      for (final (marked, plain) in [
+        ('c4:q~ r:q c4', 'c4:q r:q c4'),
+        ('c4:q~ | | c4', 'c4:q | | c4'),
+        ('c4:q~ | d4 ; c4', 'c4:q | d4 ; c4'),
+        ('c4:q~', 'c4:q'),
+      ]) {
+        expect(scoreToBraille(Score.simple(notes: marked)),
+            scoreToBraille(Score.simple(notes: plain)));
+      }
+    });
+
     test('a mid-score key change prints its new signature (7.5)', () {
       final score = Score(
         clef: Clef.treble,

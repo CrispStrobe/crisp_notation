@@ -112,6 +112,14 @@ to MIDI. abc2midi 5.03 can sustain the wrong pitch in a chord.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.
 
+### Export braille music
+
+`crisp_notation convert tune.musicxml tune.brl` writes Unicode braille music.
+Each staff contributes its first voice and receives a heading in multipart
+output. The writer marks single-note ties, individual tied chord tones, and
+ties between chords across measure boundaries. Within each section, spaces
+separate measures on a continuous line.
+
 ## Render an image or a page
 
 ### SVG
