@@ -2,17 +2,6 @@
 
 Music notation rendering for Dart & Flutter, with first-class interactivity.
 
-**Status: published on pub.dev** — [`crisp_notation`](https://pub.dev/packages/crisp_notation),
-[`crisp_notation_core`](https://pub.dev/packages/crisp_notation_core) and
-[`crisp_notation_cli`](https://pub.dev/packages/crisp_notation_cli), all at 0.15.0.
-Active development follows
-[PLAN.md](PLAN.md). API guarantees consumers may rely on are in
-[docs/CONTRACT.md](docs/CONTRACT.md); design decisions are logged in
-[docs/DESIGN.md](docs/DESIGN.md); the real-input robustness log is in
-[docs/HARDENING.md](docs/HARDENING.md) and layout performance in
-[docs/PERF.md](docs/PERF.md). The running feature log is each package's
-CHANGELOG ([core](packages/crisp_notation_core/CHANGELOG.md),
-[Flutter](packages/crisp_notation/CHANGELOG.md), [CLI](packages/crisp_notation_cli/CHANGELOG.md)).
 
 ![crisp_notation rendering](packages/crisp_notation/doc/hero.png)
 
@@ -185,15 +174,29 @@ crisp_notation omr page.png out.musicxml --model smt-grandstaff --page
 `info`, `timeline`, `convert` and `render … .svg` are pure Dart; `render … .png`
 needs the Flutter SDK; `omr` needs the native `libcrispembed`.
 
-## License
-
-Code: [MIT](LICENSE). Bundled Bravura font: SIL OFL 1.1 (© Steinberg Media
-Technologies GmbH), see [OFL.txt](packages/crisp_notation/assets/fonts/OFL.txt).
 
 ## Development
 
 Pub workspace (Dart ≥ 3.5): `dart pub get` at the repo root resolves all three
 packages. Gates: `dart format .`, `flutter analyze`, `flutter test` in each
 package, plus the AOT layout benchmark (`layout-benchmark` CI job).
+
+**Status: published on pub.dev** — [`crisp_notation`](https://pub.dev/packages/crisp_notation),
+[`crisp_notation_core`](https://pub.dev/packages/crisp_notation_core) and
+[`crisp_notation_cli`](https://pub.dev/packages/crisp_notation_cli), all at 0.15.0.
+Active development follows
+[PLAN.md](PLAN.md). API guarantees consumers may rely on are in
+[docs/CONTRACT.md](docs/CONTRACT.md); design decisions are logged in
+[docs/DESIGN.md](docs/DESIGN.md); the real-input robustness log is in
+[docs/HARDENING.md](docs/HARDENING.md) and layout performance in
+[docs/PERF.md](docs/PERF.md). The running feature log is each package's
+CHANGELOG ([core](packages/crisp_notation_core/CHANGELOG.md),
+[Flutter](packages/crisp_notation/CHANGELOG.md), [CLI](packages/crisp_notation_cli/CHANGELOG.md)).
+
+## License
+
+Code: [MIT](LICENSE). Bundled Bravura font: SIL OFL 1.1 (© Steinberg Media
+Technologies GmbH), see [OFL.txt](packages/crisp_notation/assets/fonts/OFL.txt).
+
 </content>
 </invoke>
