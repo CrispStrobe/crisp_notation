@@ -116,6 +116,10 @@ Braille accidentals carry within the measure at the same written step
 and octave. A tied continuation can inherit an alteration without setting
 the accidental for later attacks. Standard key changes cancel outgoing
 accidentals with natural signs. Custom key alterations appear on the notes.
+Braille marks a visible tuplet before its first note or rest. An ordinary
+triplet uses the compact sign. Nested triplets and triplets in bars with
+other group sizes use the full numbered sign. The sign gives the group
+number, with the ratio's denominator inferred from the rhythm.
 
 ## Read and write complete scores
 

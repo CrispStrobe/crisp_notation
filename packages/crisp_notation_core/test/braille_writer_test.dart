@@ -161,6 +161,53 @@ void main() {
       expect(scoreToBraille(Score.simple(notes: 'r:e')), cell([1, 3, 4, 6]));
     });
 
+    test('a triplet sign precedes the first rest or note of a group', () {
+      final score = Score.simple(notes: '3[r:e c4+e4 d4] g4:q');
+      expect(scoreToBraille(score), '⠆⠭⠐⠋⠬⠑⠳');
+      final marked = Score.simple(notes: '3[c4:e d4 e4]').copyWith(
+        dynamics: const [DynamicMarking('e0', DynamicLevel.p)],
+      );
+      expect(scoreToBraille(marked), '⠜⠏⠄⠆⠐⠙⠑⠋');
+    });
+
+    test('mixed tuplets use the lower-cell group numbers', () {
+      final score = Score.simple(notes: '3[c4:e d4 e4] 5[f4:s g4 a4 b4 c5]');
+      expect(scoreToBraille(score), '⠸⠒⠄⠐⠙⠑⠋⠸⠢⠄⠿⠷⠮⠾⠽');
+      final ten = Score.simple(notes: '10[c4:s d4 e4 f4 g4 a4 b4 c5 d5 e5]');
+      expect(scoreToBraille(ten), startsWith('⠸⠂⠴⠄'));
+    });
+
+    test('nested triplets write the outer sign first', () {
+      final base = Score.simple(notes: 'c4:s d4 e4 f4:e g4');
+      final score = base.copyWith(measures: [
+        base.measures.single.copyWith(tuplets: const [
+          TupletSpan(0, 2, actual: 3, normal: 2),
+          TupletSpan(0, 4, actual: 3, normal: 2),
+        ]),
+      ]);
+      expect(scoreToBraille(score), '⠆⠸⠒⠄⠐⠽⠵⠯⠛⠓');
+    });
+
+    test('hidden and other-voice tuplets add no signs', () {
+      final plain = Score.simple(notes: 'c4:e d4 e4 ; c3:e d3 e3');
+      final score = plain.copyWith(measures: [
+        plain.measures.single.copyWith(tuplets: const [
+          TupletSpan(0, 2, actual: 3, normal: 2, hidden: true),
+          TupletSpan(0, 2, actual: 3, normal: 2, voice: 1),
+        ]),
+      ]);
+      expect(scoreToBraille(score), scoreToBraille(plain));
+    });
+
+    test('MusicXML triplets retain their rhythm sign in braille', () {
+      final score = Score.simple(
+        notes: '3[c4:e d4 e4] f4:q',
+        timeSignature: const TimeSignature(2, 4),
+      );
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(scoreToBraille(imported), '⠼⠃⠲ ⠆⠐⠙⠑⠋⠻');
+    });
+
     test('a key signature prints as a leading header', () {
       // G major = one sharp, then a space, then the music.
       final b = scoreToBraille(

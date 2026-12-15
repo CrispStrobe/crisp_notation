@@ -1,4 +1,4 @@
-/// Unicode braille export for notes, rests, chords, ties, slurs, and dynamics.
+/// Unicode braille export for notes, rests, chords, tuplets, and expression.
 ///
 /// The output includes key and time signatures, accidentals, octave signs,
 /// and measure separators. [multiPartToBraille] writes a section for each part.
@@ -6,6 +6,7 @@ library;
 
 import '../layout/multi_part.dart';
 import '../model/element.dart';
+import '../model/measure.dart';
 import '../model/score.dart';
 import '../theory/duration.dart';
 import '../theory/key_signature.dart';
@@ -53,8 +54,10 @@ String scoreToBraille(Score score) {
       previous = null;
     }
     final elements = measure.elements;
+    final tupletMarks = _tupletMarks(measure);
     for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
+      final tuplet = tupletMarks[i] ?? '';
       if (dynamics[element.id] case final levels?) {
         pendingDynamics.addAll(levels);
       }
@@ -103,7 +106,7 @@ String scoreToBraille(Score score) {
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
           _writeMusicCells(buffer,
-              '$acc$octave${_noteCell(ref.step, element.duration.base)}',
+              '$tuplet$acc$octave${_noteCell(ref.step, element.duration.base)}',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (pitches.length > 1 && !chordTie && tied.contains(ref)) {
@@ -137,7 +140,7 @@ String scoreToBraille(Score score) {
           previous = ref;
           incomingTies = tied;
         case RestElement():
-          _writeMusicCells(buffer, _restCell(element.duration.base),
+          _writeMusicCells(buffer, '$tuplet${_restCell(element.duration.base)}',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           buffer.write(slurAfter);
@@ -290,6 +293,27 @@ void _writeMusicCells(StringBuffer out, String cells,
         i: '${connectors[i] ?? ''}$close',
     },
   );
+}
+
+/// One group sign at the first event of each visible tuplet in voice 1.
+Map<int, String> _tupletMarks(Measure measure) {
+  final spans = TupletSpan.outermostFirst(
+      measure.tupletsForVoice(0).where((span) => !span.hidden));
+  final mixed = spans.any((span) => span.actual != 3);
+  final marks = <int, String>{};
+  var outerEnd = -1;
+  for (final span in spans) {
+    final nested = span.startIndex <= outerEnd;
+    // The full numeral distinguishes inner triplets and triplets alongside
+    // other grouping sizes. A standalone triplet uses the compact sign.
+    final sign = span.actual == 3 && !nested && !mixed
+        ? '⠆'
+        : '⠸${_lowerDigits(span.actual)}⠄';
+    final start = span.startIndex;
+    marks[start] = '${marks[start] ?? ''}$sign';
+    if (!nested) outerEnd = span.endIndex;
+  }
+  return marks;
 }
 
 /// The top note is written outright, followed by its downward intervals.

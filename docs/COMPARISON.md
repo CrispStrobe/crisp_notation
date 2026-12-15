@@ -66,6 +66,12 @@ carries at its written octave, and a tied continuation keeps its alteration
 through the tie.
 [crisp_notation accidental tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [music21 key signatures](https://github.com/cuthbertLab/music21/blob/564085f367b599afea761a41ebe2e3766aeab8c5/music21/braille/basic.py#L432)
 
+Both crisp_notation and MuseScore write a compact braille triplet sign
+and lower-cell numerals for other tuplet sizes. crisp_notation uses the
+full numbered form for nested triplets and for triplets alongside other
+group sizes in the same bar.
+[crisp_notation tuplet tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore tuplet writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2834)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

@@ -116,9 +116,9 @@ breaks. For visual delivery, render the score.
 
 `crisp_notation convert tune.musicxml tune.brl` writes Unicode braille music.
 Each staff contributes its first voice and receives a heading in multipart
-output. The writer marks ties, slurs, dynamic levels such as `mf`, and the
-beginning and end of crescendo and diminuendo hairpins. Chords read downward
-from their highest written note, with octave marks to distinguish wide
+output. The writer marks tuplets, ties, slurs, dynamic levels such as `mf`,
+and the beginning and end of crescendo and diminuendo hairpins. Chords read
+downward from their highest written note, with octave marks to distinguish wide
 intervals and unisons. Within each section, spaces separate measures on a
 continuous line.
 An accidental applies to its written pitch until the next bar or a
