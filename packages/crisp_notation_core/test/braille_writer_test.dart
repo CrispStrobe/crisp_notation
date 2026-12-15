@@ -160,8 +160,29 @@ void main() {
           cells([
             [4, 6], // octave-5 mark on the reference
             [1, 4, 5, 6], // C5 quarter (reference)
-            [1, 2, 3, 4, 5, 6], // octave interval down to C4
+            [3, 6], // octave interval down to C4
           ]));
+    });
+
+    test('compound intervals use the preceding chord tone for octave marks',
+        () {
+      String chord(String notes) => scoreToBraille(Score.simple(notes: notes));
+      expect(chord('c3+c5:q'), '⠨⠹⠸⠤'); // first interval spans two octaves
+      expect(chord('c3+c4+c5:q'), '⠨⠹⠤⠸⠤'); // adjacent octaves
+      expect(chord('g3+c4+c5:q'), '⠨⠹⠤⠼'); // G3 sits a fourth below C4
+    });
+
+    test('unisons carry their octave, including altered unisons', () {
+      String chord(String notes) => scoreToBraille(Score.simple(notes: notes));
+      expect(chord('c4+c4:q'), '⠐⠹⠐⠤');
+      expect(chord('c4+c4+g4:q'), '⠐⠳⠔⠐⠔');
+      expect(chord('c4+c#4:q'), '⠩⠐⠹⠡⠐⠤');
+    });
+
+    test('an imported ABC chord passage retains its registers and unison', () {
+      final score = scoreFromAbc(
+          "X:1\nM:4/4\nL:1/4\nK:C\n[Cc] [G,Cc] [CC] [A,,,,c'''] |]\n");
+      expect(scoreToBraille(score), '⠼⠙⠲ ⠨⠹⠤⠹⠤⠼⠐⠹⠐⠤⠠⠠⠹⠈⠈⠬');
     });
 
     test('a single-note tie follows the augmentation dot across a barline', () {
@@ -284,12 +305,10 @@ void main() {
           ]))); // ♭♭
     });
 
-    test('octaves outside 1–7 clamp to the end marks', () {
-      // C0 clamps to the octave-1 mark; C8 to the octave-7 mark.
-      expect(only(const Pitch(Step.c, octave: 0), NoteDuration.quarter),
-          startsWith(cell([4]))); // octave 1
-      expect(only(const Pitch(Step.c, octave: 8), NoteDuration.quarter),
-          startsWith(cell([6]))); // octave 7
+    test('octaves 0 and 8 use the below-first and above-seventh signs', () {
+      expect(only(const Pitch(Step.a, octave: 0), NoteDuration.quarter), '⠈⠈⠪');
+      expect(only(const Pitch(Step.c, octave: 8), NoteDuration.quarter), '⠠⠠⠹');
+      expect(scoreToBraille(Score.simple(notes: 'a0+c8:q')), '⠠⠠⠹⠈⠈⠬');
     });
 
     test('16th/32nd reuse the whole/half value cells', () {

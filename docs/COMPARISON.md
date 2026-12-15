@@ -48,6 +48,10 @@ shared pitches when they all sustain. If a shared pitch reattacks, each
 sustained pitch has its own tie sign.
 [crisp_notation braille export](../packages/crisp_notation_core/lib/src/braille/braille_writer.dart) · [MuseScore tie logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2704)
 
+Both writers use octave marks to distinguish wide intervals and unisons
+and use the doubled end signs for octaves 0 and 8.
+[crisp_notation interval tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore interval logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1898) · [MuseScore octave signs](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L457)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

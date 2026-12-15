@@ -103,6 +103,8 @@ When an inline tempo splits an ABC chord, the intermediate fragments tie
 every pitch. The final fragment carries the chord's original ties.
 Braille export marks the ties in voice 1 of each staff. When a pitch
 reattacks in both chords, each sustained pitch gets its own tie sign.
+The octave interval uses dots 3 and 6. A unison with the written note uses
+the same cell with an octave mark. Octaves 0 and 8 use doubled end signs.
 
 ## Read and write complete scores
 

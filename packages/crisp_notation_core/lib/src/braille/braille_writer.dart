@@ -17,8 +17,8 @@ import '../theory/time_signature.dart';
 ///
 /// Exports voice 1 of the staff. A chord becomes its top note plus
 /// interval signs read downward (the treble convention). Standard key and time
-/// signatures print as a leading header. Pitches outside braille octaves 1–7 are
-/// clamped.
+/// signatures print as a leading header. Octave signs cover octaves 0–8 and
+/// clamp outside that range.
 String scoreToBraille(Score score) {
   final buffer = StringBuffer();
   final header = _signatureHeader(score);
@@ -43,14 +43,14 @@ String scoreToBraille(Score score) {
       final element = elements[i];
       switch (element) {
         case NoteElement():
-          final pitches = _writtenPitches(element);
+          final pitches = _pitchesDescending(element);
           final next = i + 1 < elements.length
               ? elements[i + 1]
               : (m + 1 < score.measures.length
                   ? score.measures[m + 1].elements.firstOrNull
                   : null);
           final matching = element.hasOutgoingTie && next is NoteElement
-              ? pitches.toSet().intersection(_writtenPitches(next).toSet())
+              ? pitches.toSet().intersection(next.pitches.toSet())
               : const <Pitch>{};
           final tied = matching.where(element.tiesPitchToNext).toSet();
           // A chord tie holds every pitch that appears in both chords. When a
@@ -65,14 +65,22 @@ String scoreToBraille(Score score) {
           buffer.write(_noteCell(ref.step, element.duration.base));
           buffer.write(_augmentationDots(element.duration.dots));
           if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
-          // Interval signs for the remaining (lower) chord tones.
-          for (final lower in pitches.skip(1)) {
-            final d = _diatonic(ref) - _diatonic(lower);
-            final lacc = _accidentalFor(lower, key);
+          // Intervals are measured from the written note. Octave marks use
+          // the distance from the preceding tone, including for unisons.
+          final refPosition = _diatonic(ref);
+          var previousTone = ref;
+          for (final (index, lower) in pitches.skip(1).indexed) {
+            final position = _diatonic(lower);
+            final gap = _diatonic(previousTone) - position;
+            final lacc = _accidentalFor(lower, key,
+                precedingAlter: gap == 0 ? previousTone.alter : null);
             if (lacc != null) buffer.write(lacc);
-            if (d > 7) buffer.write(_octaveMark(lower.octave)); // compound
-            buffer.write(_intervalSign(((d - 1) % 7) + 1));
+            if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
+              buffer.write(_octaveMark(lower.octave));
+            }
+            buffer.write(_intervalSign((refPosition - position) % 7));
             if (!chordTie && tied.contains(lower)) buffer.write(_noteTie);
+            previousTone = lower;
           }
           if (chordTie) buffer.write(_chordTie);
           previous = ref;
@@ -122,15 +130,11 @@ final _noteTie = _cell([4]) + _cell([1, 4]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 /// The top note is written outright, followed by its downward intervals.
-List<Pitch> _writtenPitches(NoteElement note) {
-  final sorted = [...note.pitches]..sort((a, b) => b.midiNumber - a.midiNumber);
-  final ref = sorted.first;
-  return [
-    ref,
-    for (final lower in sorted.skip(1))
-      if (_diatonic(lower) < _diatonic(ref)) lower,
-  ];
-}
+List<Pitch> _pitchesDescending(NoteElement note) =>
+    [...note.pitches]..sort((a, b) {
+        final order = _diatonic(b).compareTo(_diatonic(a));
+        return order == 0 ? b.midiNumber.compareTo(a.midiNumber) : order;
+      });
 
 /// The base note-name dots (a subset of {1,2,4,5}) — the eighth-note signs,
 /// which share the dot patterns of the literary letters d–j.
@@ -195,10 +199,10 @@ String _restCell(DurationBase base) => switch (base) {
 /// One augmentation-dot cell (dot 3) per notated dot.
 String _augmentationDots(int dots) => _cell([3]) * dots;
 
-/// The accidental cell to print before [pitch], or null when the key signature
-/// already implies its alteration. Sharp ⠩, flat ⠣, natural ⠡.
-String? _accidentalFor(Pitch pitch, KeySignature key) {
-  if (pitch.alter == key.alterFor(pitch.step)) return null;
+/// The accidental cell to print before [pitch]. A preceding unison can set
+/// the alteration that this tone must cancel. Sharp ⠩, flat ⠣, natural ⠡.
+String? _accidentalFor(Pitch pitch, KeySignature key, {int? precedingAlter}) {
+  if (pitch.alter == (precedingAlter ?? key.alterFor(pitch.step))) return null;
   return switch (pitch.alter) {
     2 => _cell([1, 4, 6]) * 2, // double sharp = two sharp signs
     1 => _cell([1, 4, 6]), // sharp
@@ -209,8 +213,7 @@ String? _accidentalFor(Pitch pitch, KeySignature key) {
   };
 }
 
-/// The octave sign for a (scientific) [octave], which braille numbers the same
-/// way (octave 4 holds middle C). Octaves outside 1–7 clamp to the ends.
+/// The octave sign for [octave], with doubled cells for octaves 0 and 8.
 String _octaveMark(int octave) {
   const marks = <List<int>>[
     [4], // 1
@@ -221,8 +224,9 @@ String _octaveMark(int octave) {
     [5, 6], // 6
     [6], // 7
   ];
-  final index = (octave - 1).clamp(0, marks.length - 1);
-  return _cell(marks[index]);
+  if (octave < 1) return _cell(marks.first) * 2;
+  if (octave > 7) return _cell(marks.last) * 2;
+  return _cell(marks[octave - 1]);
 }
 
 /// Whether [pitch] needs an octave mark given the [previous] note, by the
@@ -240,16 +244,15 @@ bool _needsOctaveMark(Pitch? previous, Pitch pitch) {
 /// measuring letter-name intervals.
 int _diatonic(Pitch pitch) => pitch.octave * 7 + pitch.step.index;
 
-/// The braille chord interval sign for a diatonic interval [n] (2 = 2nd … 8 =
-/// octave), read downward from the reference note.
-String _intervalSign(int n) => switch (n) {
+/// The braille chord sign for [steps] diatonic steps, reduced modulo seven.
+String _intervalSign(int steps) => switch (steps) {
       1 => _cell([3, 4]), // 2nd
       2 => _cell([3, 4, 6]), // 3rd
       3 => _cell([3, 4, 5, 6]), // 4th
       4 => _cell([3, 5]), // 5th
       5 => _cell([3, 5, 6]), // 6th
       6 => _cell([2, 5]), // 7th
-      _ => _cell([1, 2, 3, 4, 5, 6]), // octave (n == 7)
+      _ => _cell([3, 6]), // octave or marked unison
     };
 
 /// The leading signature header: the standard key signature then the time
