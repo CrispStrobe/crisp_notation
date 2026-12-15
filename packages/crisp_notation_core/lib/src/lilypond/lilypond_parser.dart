@@ -94,6 +94,12 @@ class LilyPondParser {
         case 'tempo':
           argsCount = 1;
           break; // \tempo 4 = 120 (simplified)
+        case 'omit':
+          argsCount = 1;
+          break; // \omit Score.MetronomeMark
+        case 'after':
+          argsCount = 3;
+          break; // \after 8 { event } { music }
         case 'tuplet':
           argsCount = 1;
           break; // \tuplet 3/2 { ... }

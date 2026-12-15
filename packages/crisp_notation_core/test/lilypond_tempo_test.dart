@@ -56,6 +56,35 @@ void main() {
       expect(s.measures[0].tempoChange, isNull);
     });
 
+    test('a tempo after a full bar applies to the next bar without a barcheck',
+        () {
+      final score = read(r'c1 \tempo 4 = 90 d1');
+      expect(score.tempo, isNull);
+      expect(score.measures.first.inlineTempos, isEmpty);
+      expect(score.measures.last.tempoChange, const Tempo(90));
+    });
+
+    test('tempo offsets count the tuplet rhythm from the start of a pickup',
+        () {
+      final score = read(r'''
+\time 4/4 \partial 4 \tempo 4 = 120
+\tuplet 3/2 { c8 \tempo 4 = 60 d e } | f1
+''');
+      expect(score.tempo, const Tempo(120));
+      expect(score.measures.first.inlineTempos,
+          [InlineTempoChange(Fraction(1, 12), const Tempo(60))]);
+      final schedule = playbackSchedule(score);
+      expect(schedule.tempoMap.secondsAt(schedule.timeline.last.start),
+          closeTo(5 / 6, 1e-9));
+    });
+
+    test('keeps tempo changes from a parallel voice at their shared onset', () {
+      final score = read(r'<< { c1 } \\ { s4 \tempo 4 = 60 d2. } >> | e1');
+      expect(score.measures.first.inlineTempos,
+          [InlineTempoChange(Fraction(1, 4), const Tempo(60))]);
+      expect(score.measures.last.inlineTempos, isEmpty);
+    });
+
     test('notes are unaffected', () {
       expect(read(r'\tempo 4 = 96 c4 d4 e4 f4').measures.single.elements,
           hasLength(4));
@@ -77,5 +106,45 @@ void main() {
     );
     final back = scoreFromLilyPond(scoreToLilyPond(s));
     expect(back.tempo?.quarterBpm, s.tempo!.quarterBpm);
+  });
+
+  test('LilyPond exports off-note tempos without splitting a held note', () {
+    final base = Score.simple(notes: 'c4:h d4:h', tempo: const Tempo(120));
+    final written = [
+      InlineTempoChange(Fraction(1, 32), const Tempo(60, printed: false)),
+      InlineTempoChange(Fraction(3, 8),
+          const Tempo(80, beatUnit: DurationBase.eighth, dots: 1)),
+    ];
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(inlineTempos: written),
+    ]);
+    final back = scoreFromLilyPond(scoreToLilyPond(source));
+    expect(back.measures.single.inlineTempos, written);
+    expect(back.measures.single.elements.map((e) => e.duration),
+        [NoteDuration.half, NoteDuration.half]);
+    final original = playbackSchedule(source);
+    final result = playbackSchedule(back);
+    expect(
+        result.tempoMap.secondsAt(result.timeline.last.start),
+        closeTo(
+            original.tempoMap.secondsAt(original.timeline.last.start), 1e-9));
+  });
+
+  test('LilyPond keeps an inline tempo in an otherwise empty bar', () {
+    final change = InlineTempoChange(Fraction(1, 2), const Tempo(60));
+    final source = Score(
+      clef: Clef.treble,
+      timeSignature: TimeSignature.fourFour,
+      tempo: const Tempo(120),
+      measures: [
+        Measure(const [], inlineTempos: [change]),
+        Score.simple(notes: 'c4:w').measures.single,
+      ],
+    );
+    final back = scoreFromLilyPond(scoreToLilyPond(source));
+    expect(back.measures.first.inlineTempos, [change]);
+    final schedule = playbackSchedule(back);
+    final note = schedule.timeline.singleWhere((event) => !event.isRest);
+    expect(schedule.tempoMap.secondsAt(note.start), 3);
   });
 }

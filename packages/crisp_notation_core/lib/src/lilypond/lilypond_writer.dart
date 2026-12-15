@@ -1,14 +1,7 @@
 /// LilyPond export: [Score] → a `.ly` source string for the LilyPond engraver.
 ///
-/// Export-only — LilyPond input is a full (Turing-complete) language, so there
-/// is no importer. Generated from the documented syntax (no LilyPond code is
-/// used), pure Dart. Covers clef (with mid-score changes), key/time
-/// signatures, notes/chords, rests, durations (breve…64th with dots), two
-/// voices, ties, pickup (`\partial`), articulations, ornaments, slurs
-/// (`(`/`)`) and tuplets (`\tuplet a/n { … }`). Lyrics, dynamics and repeat
-/// structure are out of scope.
-/// Pitch
-/// names use LilyPond's default Dutch note language.
+/// Generates LilyPond source in Dart. Pitch names use LilyPond's default
+/// Dutch note language.
 library;
 
 import '../internal/volta.dart';
@@ -23,6 +16,7 @@ import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 import 'lilypond_chordmode.dart';
 
@@ -438,20 +432,10 @@ String _staffBlock(Score score, {String? nameOverride}) {
   if (score.timeSignature != null) {
     body.write('${_time(score.timeSignature!)} ');
   }
-  if (score.tempo != null) {
-    final t = score.tempo!;
-    // ALWAYS an integer. `\tempo 4 = 91.99980000000001` is not a tempo LilyPond
-    // renders imprecisely — it is a SYNTAX ERROR ("unexpected REAL") and the
-    // whole file fails to compile, so a score with a fractional tempo produced
-    // a `.ly` nobody could open. A MuseScore tempo of 1.5333 quarters/second
-    // arrives here as 91.9998 and is plainly meant to be 92.
-    //
-    // Our own reader parses the float happily, which is why no round trip ever
-    // saw this; LilyPond itself rejecting the file is what surfaced it.
-    // Rounding loses at most half a beat per minute, and an uncompilable file
-    // loses everything.
-    final bpm = t.bpm.round().toString();
-    body.write('\\tempo ${_durValues[t.beatUnit]}${'.' * t.dots} = $bpm ');
+  final openingTempo =
+      score.measures.firstOrNull?.tempoChange == null ? score.tempo : null;
+  if (openingTempo case final tempo?) {
+    body.write('${_tempoMusic(tempo)} ');
   }
 
   // A repeat opening the very first bar has no preceding barline to ride on.
@@ -528,6 +512,14 @@ String _staffBlock(Score score, {String? nameOverride}) {
     // back with 152. `\set Timing.measureLength` is how LilyPond itself states
     // an irregular measure. Emitted only when the length CHANGES, so an
     // ordinary score's output is unchanged.
+    var content = Fraction.zero;
+    for (var vi = 0; vi < 4; vi++) {
+      var t = Fraction.zero;
+      for (var i = 0; i < measure.voiceAt(vi).length; i++) {
+        t += measure.effectiveDurationAt(i, voice: vi);
+      }
+      if (t > content) content = t;
+    }
     if (!measure.pickup) {
       // ⚠️ The bar's content is the LONGEST voice, not voice 1. Voice 1 need
       // not fill the bar when another voice does, and inferring the length
@@ -535,14 +527,6 @@ String _staffBlock(Score score, {String? nameOverride}) {
       // on MusicXML sources while the early-music ones gained.
       // Sounding lengths, tuplets counted: a bar of triplets (or of notes in
       // a `\scaleDurations`) is no longer than its meter.
-      var content = Fraction.zero;
-      for (var vi = 0; vi < 4; vi++) {
-        var t = Fraction.zero;
-        for (var i = 0; i < measure.voiceAt(vi).length; i++) {
-          t = t + measure.effectiveDurationAt(i, voice: vi);
-        }
-        if (t > content) content = t;
-      }
       // ⚠️ Only an OVER-full bar needs this. An under-full one already
       // round-trips: our writer emits an explicit `|` after every measure and
       // the reader closes on it. Announcing a shorter length for those as well
@@ -558,13 +542,8 @@ String _staffBlock(Score score, {String? nameOverride}) {
       final dur = _durationOf(measure.totalDuration);
       if (dur != null) body.write('\\partial $dur ');
     }
-    // A mid-score tempo change. The reader has read these since `b65f7d0`;
-    // the writer emitted only the score's INITIAL tempo, so every later
-    // marking was dropped on export.
-    final tc = measure.tempoChange;
-    if (tc != null) {
-      body.write('\\tempo ${_durValues[tc.beatUnit]}${'.' * tc.dots} '
-          '= ${tc.bpm.round()} ');
+    if (measure.tempoChange case final tempo?) {
+      body.write('${_tempoMusic(tempo)} ');
     }
     // Voices 2–4 (any non-empty) become parallel `<< {v1} \\ {v2} \\ … >>`
     // voices, each carrying its own tuplets (voiceAt index: voice2→1 … voice4→3).
@@ -586,9 +565,11 @@ String _staffBlock(Score score, {String? nameOverride}) {
     final extra = <(int, List<MusicElement>)>[
       for (var i = 0; i <= lastUsed; i++) all[i],
     ];
+    String music;
     if (extra.isEmpty) {
-      body.write(
-          '${_elements(measure.elements, slurStarts, slurEnds, measure.tupletsForVoice(0), marks, inlineClefs: measure.inlineClefs)} ');
+      music = _elements(measure.elements, slurStarts, slurEnds,
+          measure.tupletsForVoice(0), marks,
+          inlineClefs: measure.inlineClefs);
     } else {
       // Voice 1 gets ITS OWN spans, not every span in the measure. Passing
       // `measure.tuplets` here applied voice-2/3/4 spans to voice-1's element
@@ -611,8 +592,29 @@ String _staffBlock(Score score, {String? nameOverride}) {
               _elements(
                   v, slurStarts, slurEnds, measure.tupletsForVoice(vi), marks)),
       ];
-      body.write('<< ${voices.join(' \\\\ ')} >> ');
+      music = '<< ${voices.join(' \\\\ ')} >>';
     }
+    if (measure.inlineTempos.isNotEmpty) {
+      if (music.isEmpty) {
+        content = measure.actualDuration ?? runningLength;
+        music = 's1*${content.numerator}/${content.denominator}';
+      }
+      // Schedule tempo events relative to the whole bar so a held note can
+      // span a change without being split, even in a short or tupleted voice.
+      final events = {
+        for (final change in measure.inlineTempos) change.onset: change.tempo,
+      };
+      final onsets = events.keys.toList()..sort((a, b) => b.compareTo(a));
+      for (final onset in onsets) {
+        if (onset == Fraction.zero) {
+          body.write('${_tempoMusic(events[onset]!)} ');
+        } else if (onset > Fraction.zero && onset <= content) {
+          music = '\\after 1*${onset.numerator}/${onset.denominator} '
+              '{ ${_tempoMusic(events[onset]!)} } { $music }';
+        }
+      }
+    }
+    body.write('$music ');
     // A barcheck after EVERY measure, not just after a voice split. The reader
     // closes a bar either when it fills or on an explicit `|`, so without one
     // any measure that is not exactly full merges into the next: Brahms'
@@ -711,6 +713,14 @@ String _lyString(String text) =>
     '"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
 
 String _clef(Clef clef) => '\\clef ${_clefNames[clef]}';
+
+String _tempoMusic(Tempo tempo) {
+  final beat = '${_durValues[tempo.beatUnit]}${'.' * tempo.dots}';
+  // Use integer beat counts accepted by LilyPond 2.24 and later.
+  final bpm = tempo.bpm.round();
+  final command = '\\tempo $beat = ${bpm < 1 ? 1 : bpm}';
+  return tempo.printed ? command : '\\once \\omit Score.MetronomeMark $command';
+}
 
 String _key(KeySignature key) => '\\key ${_keyTonics[key.fifths]} \\major';
 

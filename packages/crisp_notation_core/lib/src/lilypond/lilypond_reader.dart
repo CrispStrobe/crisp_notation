@@ -1585,9 +1585,11 @@ class _LilyPondReader {
   /// A `\time` seen after the first, waiting for the measure it starts.
   TimeSignature? _pendingTimeChange;
 
-  /// The score's initial `\tempo`, and a later one awaiting its measure.
-  Tempo? _tempo;
-  Tempo? _pendingTempoChange;
+  /// Tempo events by bar and onset, shared by parallel voices.
+  final _tempos = <int, Map<Fraction, Tempo>>{};
+
+  /// Elapsed time preloaded by `\partial`, excluded from in-bar offsets.
+  final _pickupPreloads = <int, Fraction>{};
 
   /// The note a `\glissando` departed from, awaiting the note it lands on.
   String? _openGlissFrom;
@@ -1857,6 +1859,7 @@ class _LilyPondReader {
       _initialTime = _time = time;
       final remaining = Fraction(time.beats, time.beatUnit) - partial;
       _measureTime = remaining > Fraction.zero ? remaining : Fraction.zero;
+      _pickupPreloads[0] = _measureTime;
       _pendingPickup = true;
     }
     _processNodes(nodes);
@@ -1865,13 +1868,25 @@ class _LilyPondReader {
     if (_measures.isEmpty) {
       _measures.add(Measure([RestElement(NoteDuration.whole, id: 'e0')]));
     }
+    final initialTempo = _tempos[0]?[Fraction.zero];
+    for (final MapEntry(key: bar, value: events) in _tempos.entries) {
+      if (bar >= _measures.length) continue;
+      final onsets =
+          events.keys.where((onset) => onset != Fraction.zero).toList()..sort();
+      _measures[bar] = _measures[bar].copyWith(
+        tempoChange: bar == 0 ? null : events[Fraction.zero],
+        inlineTempos: [
+          for (final onset in onsets) InlineTempoChange(onset, events[onset]!),
+        ],
+      );
+    }
     _settleVoltaEnds();
 
     final score = Score(
       clef: _initialClef ?? _clef,
       keySignature: _initialKey ?? _key,
       timeSignature: _initialTime ?? _time,
-      tempo: _tempo,
+      tempo: initialTempo,
       measures: _measures,
       lyrics: _lyrics,
       slurs: _slurs,
@@ -2352,15 +2367,6 @@ class _LilyPondReader {
       // sounds N times, but `\repeat volta` (and percent/tremolo) sound the
       // written material just ONCE — body then every alternative, linearly.
       // A score reader mirrors that: unfold -> N copies; everything else -> once.
-      // `\tempo 4 = 96` — the writer has always emitted this and the reader
-      // never read it, so every LilyPond file in the corpus lost its tempo on
-      // import. A write-only feature is invisible to a round trip of our own
-      // output only if nothing compares the field; nothing did.
-      //
-      // ⚠️ TWO shapes, because of the parser's sibling split: bare, the
-      // `4 = 96` arrives as an ARG (an LyAssignment, since `=` is a symbol);
-      // with a text label (`\tempo "Allegro" 4 = 96`) the label takes the arg
-      // slot and the assignment lands as the NEXT SIBLING.
       // `\ottava #N` — the `#N` is a sibling word, and the bracket applies
       // from the note that FOLLOWS, so the start is bound when that note
       // arrives. `#0` closes it on the note just written.
@@ -2641,22 +2647,9 @@ class _LilyPondReader {
         }
         continue;
       }
-      if (node is LyCommand && node.name == 'tempo') {
-        var mark = node.args.whereType<LyAssignment>().firstOrNull;
-        if (mark == null &&
-            idx + 1 < nodes.length &&
-            nodes[idx + 1] is LyAssignment) {
-          mark = nodes[idx + 1] as LyAssignment;
-          idx++;
-        }
-        final parsed = mark == null ? null : _tempoFrom(mark);
-        if (parsed != null) {
-          if (_tempo == null && _currentElements.isEmpty && _measures.isEmpty) {
-            _tempo = parsed;
-          } else {
-            _pendingTempoChange = parsed;
-          }
-        }
+      if (_tempoAt(nodes, idx) case (final tempo, final end)?) {
+        if (tempo != null) _recordTempo(tempo, Fraction.zero);
+        idx = end;
         continue;
       }
       if (node is LyCommand && node.name == 'repeat') {
@@ -3734,6 +3727,7 @@ class _LilyPondReader {
           final cap = Fraction(_time.beats, _time.beatUnit);
           final remaining = cap - partial;
           _measureTime = remaining > Fraction.zero ? remaining : Fraction.zero;
+          _pickupPreloads[_measures.length] = _measureTime;
           _lastPartial = (_lastPartial.$1 + 1, _elementId, _measureTime);
           if (_measures.isEmpty && _currentElements.isEmpty) {
             _leadingPickup ??= (_time, partial);
@@ -3956,6 +3950,18 @@ class _LilyPondReader {
             arg is LyNote ? arg.pitch : (arg is LyWord ? arg.value : null);
         if (name != null && _instrumentTransposition == null) {
           _instrumentTransposition = _transpositionFor(_parsePitch(name));
+        }
+        break;
+      case 'after':
+        if (cmd.args case [final duration, final event, final music]) {
+          final delay = _afterDuration(duration);
+          if (delay != null) {
+            final tempo = _delayedTempo(event);
+            if (tempo != null) _recordTempo(tempo, delay * _tupletRatio);
+          }
+          _processNodes([music]);
+        } else {
+          _processNodes(cmd.args);
         }
         break;
       case 'skip':
@@ -4635,7 +4641,6 @@ class _LilyPondReader {
       voice4: List.from(_pendingVoices[3] ?? const []),
       tuplets: [..._currentTuplets, ..._pendingVoiceTuplets],
       timeChange: _timeChangeIsForNextMeasure ? null : _pendingTimeChange,
-      tempoChange: _pendingTempoChange,
       volta: ending?.passes.first,
       voltaNumbers:
           ending == null || ending.passes.length < 2 ? const [] : ending.passes,
@@ -4649,7 +4654,6 @@ class _LilyPondReader {
       startRepeat: _startRepeatHere,
       pickup: _pendingPickup,
     ));
-    _pendingTempoChange = null;
     _pendingClefChange = null;
     _pendingKeyChange = null;
     _pendingVolta = null;
@@ -4697,15 +4701,90 @@ class _LilyPondReader {
     return r == 's' || r == 'r' || r == 'R';
   }
 
-  /// A `\tempo` mark's `unit = bpm` assignment as a [Tempo], or null when the
-  /// unit or the count will not parse. The unit is a LilyPond duration, so its
-  /// dots ride along with it (`4.` is a dotted quarter, not a quarter).
-  Tempo? _tempoFrom(LyAssignment mark) {
+  void _recordTempo(Tempo tempo, Fraction delay) {
+    var bar = _measures.length;
+    var onset = _measureTime + delay;
+    final capacity = _capacity;
+    if (capacity > Fraction.zero && onset >= capacity) {
+      bar++;
+      onset -= capacity;
+      final next = _nextCapacity;
+      if (next > Fraction.zero && onset >= next) {
+        final bars = (onset.numerator * next.denominator) ~/
+            (onset.denominator * next.numerator);
+        bar += bars;
+        onset -= next * Fraction(bars, 1);
+      }
+    } else {
+      onset -= _pickupPreloads[bar] ?? Fraction.zero;
+    }
+    if (onset < Fraction.zero) return;
+    (_tempos[bar] ??= {})[onset] = tempo;
+  }
+
+  Fraction? _afterDuration(LyNode duration) {
+    if (duration is! LyWord) return null;
+    final match = RegExp(
+            r'^([0-9]+\.*|\\breve\.*|\\longa\.*|\\maxima\.*)(\*\d+(?:/\d+)?)?$')
+        .firstMatch(duration.value);
+    if (match == null) return null;
+    return _withMultiplier(_parseDuration(match[1]!).toFraction(), match[2]);
+  }
+
+  Tempo? _delayedTempo(LyNode event) {
+    final nodes = event is LyBlock ? event.children : [event];
+    for (var i = 0; i < nodes.length; i++) {
+      if (_tempoAt(nodes, i) case (final tempo?, _)) return tempo;
+    }
+    return null;
+  }
+
+  /// Reads a metronome command and returns the last node it consumed. A label
+  /// can take the argument slot, leaving the beat assignment as a sibling.
+  (Tempo?, int)? _tempoAt(List<LyNode> nodes, int index) {
+    final node = nodes[index];
+    if (node is! LyCommand) return null;
+    var printed = true;
+    if (node.name == 'once' && index + 2 < nodes.length) {
+      if ((nodes[index + 1], nodes[index + 2])
+          case (
+            LyCommand(
+              name: 'omit',
+              args: [LyWord(value: 'Score.MetronomeMark')],
+            ),
+            LyCommand(name: 'tempo'),
+          )) {
+        printed = false;
+        index += 2;
+      }
+    }
+    if (nodes[index] case LyCommand(name: 'tempo', :final args)) {
+      final mark = args.whereType<LyAssignment>().firstOrNull;
+      if (mark != null) return (_tempoFrom(mark, printed: printed), index);
+      if (index + 1 < nodes.length && nodes[index + 1] is LyAssignment) {
+        final next = nodes[index + 1] as LyAssignment;
+        if (_tempoFrom(next, printed: printed) case final tempo?) {
+          return (tempo, index + 1);
+        }
+      }
+      return (null, index);
+    }
+    return null;
+  }
+
+  Tempo? _tempoFrom(LyAssignment mark, {required bool printed}) {
+    if (!RegExp(r'^(?:\d+|\\?(?:breve|brevis|longa|maxima))\.*$')
+        .hasMatch(mark.key)) {
+      return null;
+    }
     final value = mark.value;
-    final bpm = value is LyWord ? double.tryParse(value.value) : null;
-    if (bpm == null || bpm <= 0) return null;
+    if (value is! LyWord) return null;
+    final number = value.value;
+    final bpm =
+        double.tryParse(number.startsWith('#') ? number.substring(1) : number);
+    if (bpm == null || !bpm.isFinite || bpm <= 0) return null;
     final unit = _parseDuration(mark.key);
-    return Tempo(bpm, beatUnit: unit.base, dots: unit.dots);
+    return Tempo(bpm, beatUnit: unit.base, dots: unit.dots, printed: printed);
   }
 
   /// Figure-track entries, as (onset from the track's start, figures).

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve tempo changes inside a bar on LilyPond import and export, including changes during a held note.
 - Draw printed metronome marks inside a bar, aligned to the score's rhythmic columns.
 - Preserve tempo changes inside a measure through MIDI and MusicXML conversion and apply them on each playback pass.
 - Import and export MIDI meter changes and keep the conductor meter aligned through repeats.
