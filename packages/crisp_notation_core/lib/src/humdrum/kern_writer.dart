@@ -214,7 +214,8 @@ String scoreToKern(Score score) {
         lines.add(dup('=!|:'));
       }
       lines.addAll(_marksFor(measure, voiceCount - 1, sections.labels[m]));
-      lines.addAll(_multiVoiceRows(measure, voiceCount, slurStarts, slurEnds));
+      lines.addAll(
+          _multiVoiceRows(score.measures, m, voiceCount, slurStarts, slurEnds));
     }
     final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;
     lines.add(dup(lastEnd ? '=:|!' : _closingBar(score)));
@@ -223,8 +224,6 @@ String scoreToKern(Score score) {
     return _withTempoChanges(lines, [score]);
   }
 
-  // Element-level ties need to know the previous note's tie state.
-  var prevTie = false;
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
     if (m > 0) {
@@ -264,10 +263,9 @@ String scoreToKern(Score score) {
       for (final text in annById[element.id] ?? const <String>[]) {
         lines.add(_localComment(text));
       }
-      lines.add(_token(element, prevTie, _tupletRatioAt(measure, i),
+      lines.add(_token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
           slurEnd: slurEnds[element.id] ?? ''));
-      prevTie = element is NoteElement && element.tieToNext;
     }
     // ⚠️ A clef at the bar's END onset sits PAST the last element, so the loop
     // never reaches it — and kern is where such a change COMES FROM, since a
@@ -467,7 +465,6 @@ void _kernWithExtraSpines(
   final sections = _kernSections(score.measures);
   if (sections.expansion case final e?) lines.add(across(e, '*'));
 
-  var prevTie = false;
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
     if (m > 0) {
@@ -496,7 +493,7 @@ void _kernWithExtraSpines(
           lines.add(dataRow(grace, null));
         }
       }
-      final tok = _token(element, prevTie, _tupletRatioAt(measure, i),
+      final tok = _token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
           slurEnd: slurEnds[element.id] ?? '');
       // A local comment line carries the SAME token in every spine — it is a
@@ -505,7 +502,6 @@ void _kernWithExtraSpines(
         lines.add(across(_localComment(text), '!'));
       }
       lines.add(dataRow(tok, element is NoteElement ? element.id : null));
-      prevTie = element is NoteElement && element.tieToNext;
     }
   }
   final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;
@@ -514,16 +510,13 @@ void _kernWithExtraSpines(
   lines.add(across('*-', '*-'));
 }
 
-/// Data rows for a two-voice [measure] as `voice1<TAB>voice2` lines, time-merged
+/// Data rows for one measure as tab-separated voices, time-merged
 /// so a token appears in a sub-spine only where a note/rest starts, and a null
 /// token (`.`) marks where that voice is sustaining across the other's event.
-/// A measure with no voice 2 fills the second sub-spine with rests aligned to
-/// voice 1 (valid for any meter). Voices 3–4, if present, are not yet emitted.
-List<String> _multiVoiceRows(Measure measure, int voiceCount,
+/// Absent voices use rests aligned to voice 1.
+List<String> _multiVoiceRows(List<Measure> measures, int bar, int voiceCount,
     Map<String, String> slurStarts, Map<String, String> slurEnds) {
-  // The tuplet ratio covering element [i] of [voiceIndex], or null.
-  ({int actual, int normal})? ratioAt(int voiceIndex, int i) =>
-      _ratioOf(measure.tupletsAt(i, voice: voiceIndex));
+  final measure = measures[bar];
 
   // (onset, token) pairs for a voice. Both the reciprocal written into the
   // token and the onset advance are tuplet-scaled — otherwise a triplet in a
@@ -545,7 +538,7 @@ List<String> _multiVoiceRows(Measure measure, int voiceCount,
       }
       out.add((
         at: t,
-        tok: _token(e, false, ratioAt(voiceIndex, i),
+        tok: _token(measures, bar, voiceIndex, i,
             slurStart: slurStarts[e.id] ?? '', slurEnd: slurEnds[e.id] ?? '')
       ));
       t = t + measure.effectiveDurationAt(i, voice: voiceIndex);
@@ -561,7 +554,8 @@ List<String> _multiVoiceRows(Measure measure, int voiceCount,
     for (var i = 0; i < measure.elements.length; i++) {
       filled.add((
         at: t,
-        tok: '${_durString(measure.elements[i].duration, ratioAt(0, i))}r',
+        tok:
+            '${_durString(measure.elements[i].duration, _ratioOf(measure.tupletsAt(i)))}r',
       ));
       t = t + measure.effectiveDurationAt(i);
     }
@@ -623,28 +617,23 @@ List<String> _multiVoiceRows(Measure measure, int voiceCount,
   return rows;
 }
 
-/// A part's voice-1 events for one [measure] as `(onset, token)` pairs plus the
-/// tie state to carry into the next measure. Onsets are tuplet-scaled so a
-/// triplet stays aligned across the merged spines.
-(List<({Fraction at, String tok})>, bool) _kernEvents(
-    Measure measure,
-    bool tiedFromPrev,
-    Map<String, String> slurStarts,
-    Map<String, String> slurEnds) {
+/// A part's voice-1 events for one measure as `(onset, token)` pairs. Onsets
+/// are tuplet-scaled so a triplet stays aligned across the merged spines.
+List<({Fraction at, String tok})> _kernEvents(List<Measure> measures, int bar,
+    Map<String, String> slurStarts, Map<String, String> slurEnds) {
   var t = Fraction(0, 1);
-  var prevTie = tiedFromPrev;
+  final measure = measures[bar];
   final out = <({Fraction at, String tok})>[];
   for (var i = 0; i < measure.elements.length; i++) {
     final e = measure.elements[i];
     out.add((
       at: t,
-      tok: _token(e, prevTie, _tupletRatioAt(measure, i),
+      tok: _token(measures, bar, 0, i,
           slurStart: slurStarts[e.id] ?? '', slurEnd: slurEnds[e.id] ?? ''),
     ));
     t = t + measure.effectiveDurationAt(i);
-    prevTie = e is NoteElement && e.tieToNext;
   }
-  return (out, prevTie);
+  return out;
 }
 
 /// Expands every part that uses voices 2-4 into one single-voice part per voice,
@@ -759,7 +748,6 @@ String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
       m < parts[p].measures.length ? parts[p].measures[m] : null;
   final measureCount =
       parts.map((p) => p.measures.length).reduce((a, b) => a > b ? a : b);
-  final endTie = List<bool>.filled(n, false);
 
   for (var m = 0; m < measureCount; m++) {
     if (m > 0) {
@@ -794,15 +782,11 @@ String multiPartToKern(MultiPartScore multiPart, {List<String>? partNames}) {
 
     final perPart = <List<({Fraction at, String tok})>>[];
     for (var p = 0; p < n; p++) {
-      final measure = measureOf(p, m);
-      if (measure == null) {
+      if (measureOf(p, m) == null) {
         perPart.add([(at: Fraction(0, 1), tok: '1r')]);
-        endTie[p] = false;
       } else {
-        final (evs, tie) =
-            _kernEvents(measure, endTie[p], slurStarts[p], slurEnds[p]);
-        perPart.add(evs);
-        endTie[p] = tie;
+        perPart
+            .add(_kernEvents(parts[p].measures, m, slurStarts[p], slurEnds[p]));
       }
     }
     final onsets = <Fraction>{
@@ -831,14 +815,6 @@ List<String> _meterLines(TimeSignature time) {
   if (time.symbol == TimeSymbol.cut) lines.add('*met(C|)');
   return lines;
 }
-
-/// The tuplet ratio covering element [i] of voice 1 of [measure], or null.
-///
-/// This is the single-voice path (the one that pairs `**dynam`/`**text`
-/// spines), so only voice 1's spans apply; an inner voice's span addresses a
-/// different element list and would re-time the wrong notes.
-({int actual, int normal})? _tupletRatioAt(Measure measure, int i) =>
-    _ratioOf(measure.tupletsAt(i));
 
 /// The combined ratio of [spans] — nested spans multiply — or null for none.
 ({int actual, int normal})? _ratioOf(List<TupletSpan> spans) {
@@ -905,10 +881,13 @@ List<String> _graceTokens(NoteElement note) {
   ];
 }
 
-String _token(
-    MusicElement element, bool tiedFromPrev, ({int actual, int normal})? ratio,
+String _token(List<Measure> measures, int bar, int voice, int index,
     {String slurStart = '', String slurEnd = ''}) {
-  final durStr = _durString(element.duration, ratio);
+  final measure = measures[bar];
+  final lane = measure.voiceAt(voice);
+  final element = lane[index];
+  final durStr = _durString(
+      element.duration, _ratioOf(measure.tupletsAt(index, voice: voice)));
   // Kern's convention: `(` prefixes the token, `)` suffixes it. A note that
   // both closes and opens is `(4c)`, which is unambiguous because the reader
   // takes every CLOSE in a token before any OPEN.
@@ -920,17 +899,17 @@ String _token(
   }
 
   final note = element as NoteElement;
-  final tiedToNext = note.tieToNext;
+  final previous = index > 0
+      ? lane[index - 1]
+      : (bar > 0 ? measures[bar - 1].voiceAt(voice).lastOrNull : null);
+  final next = index + 1 < lane.length
+      ? lane[index + 1]
+      : (bar + 1 < measures.length
+          ? measures[bar + 1].voiceAt(voice).firstOrNull
+          : null);
   // A pitch held on from a grace note tied into this one closes that tie
   // like any other (see [_graceTokens]).
   final fromGrace = {for (final p in note.pitchesTiedFromGrace) p.midiNumber};
-  String prefix(Pitch p) =>
-      tiedToNext && !(tiedFromPrev || fromGrace.contains(p.midiNumber))
-          ? '['
-          : '';
-  String suffix(Pitch p) => tiedFromPrev || fromGrace.contains(p.midiNumber)
-      ? (tiedToNext ? '_' : ']')
-      : '';
   // `/` stem up, `\` stem down — the direction the score states.
   final stem = switch (note.stemsDown) {
     true => r'\',
@@ -939,10 +918,16 @@ String _token(
   };
   final marks = '${_kernArtic(note.articulations)}'
       '${_kernOrnament(note.ornament)}$stem';
-  final body = note.pitches
-      .map((p) => '${prefix(p)}$durStr${_kernPitch(p, note.showAccidental)}'
-          '$marks${suffix(p)}')
-      .join(' ');
+  final body = note.pitches.map((p) {
+    final incoming = (previous is NoteElement && previous.tiesPitchToNext(p)) ||
+        fromGrace.contains(p.midiNumber);
+    final outgoing = next is NoteElement &&
+        note.tiesPitchToNext(p) &&
+        next.pitches.contains(p);
+    final prefix = outgoing && !incoming ? '[' : '';
+    final suffix = incoming ? (outgoing ? '_' : ']') : '';
+    return '$prefix$durStr${_kernPitch(p, note.showAccidental)}$marks$suffix';
+  }).join(' ');
   return '$slurOpen$body$slurClose';
 }
 

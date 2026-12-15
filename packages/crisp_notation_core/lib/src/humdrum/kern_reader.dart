@@ -1100,14 +1100,14 @@ class _KernReader {
           id: _newId(), hidden: subtokens.first.contains('yy'));
     }
     final pitches = <Pitch>[];
-    var tie = false;
+    final tiedPitches = <Pitch>{};
     var showAccidental = false;
     for (final sub in subtokens) {
-      if (sub.contains('[') || sub.contains('_')) tie = true;
       final (pitch, forced) = _pitchOf(sub);
       if (pitch == null) continue;
       if (forced) showAccidental = true;
       pitches.add(pitch);
+      if (sub.contains('[') || sub.contains('_')) tiedPitches.add(pitch);
     }
     if (pitches.isEmpty) {
       return RestElement(_durationOf(subtokens.first), id: _newId());
@@ -1115,7 +1115,6 @@ class _KernReader {
     return NoteElement(
       pitches: pitches,
       duration: _durationOf(subtokens.first),
-      tieToNext: tie,
       showAccidental: showAccidental ? true : null,
       articulations: _articOf(subtokens.first),
       ornament: _ornamentOf(subtokens.first),
@@ -1129,7 +1128,7 @@ class _KernReader {
               ? false
               : null,
       id: _newId(),
-    );
+    ).withTiedPitches(tiedPitches);
   }
 
   /// Humdrum ornament signifier on a note token (one ornament per note).

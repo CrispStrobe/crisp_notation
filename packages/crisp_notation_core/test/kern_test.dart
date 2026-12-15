@@ -38,9 +38,88 @@ void main() {
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,
-      notes: 'c4:h~ c4:h~ | c4:w',
+      notes: 'c4+e4:h~ c4+e4:h~ | c4+e4:w',
     );
     expect(scoreFromKern(scoreToKern(source)), source);
+  });
+
+  test('chord subtokens keep individual ties through all writer paths', () {
+    final lead = scoreFromKern('''
+**kern
+*M2/4
+2c [2e
+=
+2g 2e_
+=
+2g 2e]
+*-
+''');
+    final e = Pitch.parse('e4');
+    void expectTies(Iterable<MusicElement> elements) {
+      final chords = elements.cast<NoteElement>().toList();
+      expect(chords.map((note) => note.tiedPitches), [
+        {e},
+        {e},
+        <Pitch>{},
+      ]);
+      expect(chords.every((note) => !note.tieToNext), isTrue);
+    }
+
+    expectTies(lead.measures.expand((m) => m.elements));
+    final bass = Score.simple(
+        timeSignature: const TimeSignature(2, 4),
+        notes: 'g3:h~ | g3:h~ | g3:h');
+    final split = Score(
+      clef: lead.clef,
+      timeSignature: lead.timeSignature,
+      measures: [
+        for (var m = 0; m < lead.measures.length; m++)
+          Measure(bass.measures[m].elements, voice2: lead.measures[m].elements),
+      ],
+    );
+    final withLyrics = lead.copyWith(
+        lyrics: [Lyric(lead.measures.first.elements.first.id!, 'la')]);
+    for (final encoded in [
+      scoreToKern(lead),
+      scoreToKern(withLyrics),
+      scoreToKern(split),
+      multiPartToKern(MultiPartScore([lead, bass])),
+    ]) {
+      expect(encoded, contains('2c [2e'));
+      expect(encoded, contains('2g 2e_'));
+      expect(encoded, contains('2g 2e]'));
+    }
+    expect(scoreFromKern(scoreToKern(lead)), lead);
+    expectTies(scoreFromKern(scoreToKern(withLyrics))
+        .measures
+        .expand((m) => m.elements));
+    final splitBack = scoreFromKern(scoreToKern(split));
+    expectTies(splitBack.measures.expand((m) => m.voice2));
+    expect(
+        splitBack.measures
+            .expand((m) => m.elements)
+            .cast<NoteElement>()
+            .map((note) => note.tieToNext),
+        [true, true, false]);
+    final multi =
+        multiPartScoreFromKern(multiPartToKern(MultiPartScore([lead, bass])));
+    final chordPart = multi.parts.singleWhere((part) =>
+        (part.measures.first.elements.first as NoteElement).pitches.length ==
+        2);
+    expectTies(chordPart.measures.expand((m) => m.elements));
+  });
+
+  test('a chord-wide tie only writes endpoints for pitches in both chords', () {
+    final source = Score.simple(
+      notes: 'c4+e4:h~ d4+e4:h',
+      timeSignature: TimeSignature.fourFour,
+    );
+    final kern = scoreToKern(source);
+    expect(kern, contains('\n2c [2e\n2d 2e]\n'));
+    final notes =
+        scoreFromKern(kern).measures.single.elements.cast<NoteElement>();
+    expect(notes.first.tiedPitches, {Pitch.parse('e4')});
+    expect(notes.last.hasOutgoingTie, isFalse);
   });
 
   test('exact round-trip: mid-score clef / key / time changes', () {
