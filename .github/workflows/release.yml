@@ -18,7 +18,7 @@ permissions:
 # rewrites analysis_options.yaml). Bump this deliberately; the weekly
 # flutter-canary workflow runs latest stable and says when a bump is due.
 env:
-  FLUTTER_VERSION: 3.47.6
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   build:

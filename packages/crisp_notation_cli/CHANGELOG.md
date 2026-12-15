@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 (2026-12-15)
+
+- Use `render --justify-last` to justify the final system and
+  `render --landscape` for landscape PDF pages.
+
 ## 0.14.0 (2026-11-01)
 
 Built on `crisp_notation_core` 0.14.0: `convert` carries the full

@@ -21,10 +21,13 @@ ships* at the end for the mechanics.
 
 ---
 
-## Status (2026-11-01, 0.14.0)
+## Status (2026-12-15, 0.15.0)
 
-> **Published:** crisp_notation_core 0.14.0 · crisp_notation 0.14.0 ·
-> crisp_notation_cli 0.14.0 (same tag-triggered flow, core first).
+> **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
+> crisp_notation_cli 0.15.0 (same tag-triggered flow, core first).
+>
+> **0.15.0 round:** optional final-system justification for wrapped and paged
+> scores, landscape PDF export in the CLI, and refreshed macOS PNG goldens.
 >
 > **0.14.0 round:** MusicXML's full chord-kind vocabulary and `<degree>`
 > alterations across every chord-symbol format and in playback (breaking

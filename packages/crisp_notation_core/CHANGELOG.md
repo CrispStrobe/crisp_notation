@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 (2026-12-15)
+
+- Pass `justifyLast: true` to `layoutSystems`, `layoutStaffSystemSystems`,
+  `layoutPages`, or `layoutMultiPartPages` to stretch the last system
+  toward the right margin.
+
 ## 0.14.0 (2026-11-01)
 
 Chord symbols speak MusicXML's full `<kind>` vocabulary with `<degree>`

@@ -365,9 +365,7 @@ MultiSystemLayout layoutSystems(
           extraFingerings: extraFingerings);
     }
     final isLastSystem = end == measureCount - 1;
-    if (justify &&
-        (justifyLast || !isLastSystem) &&
-        layout.width < maxWidth) {
+    if (justify && (justifyLast || !isLastSystem) && layout.width < maxWidth) {
       // Stretch the uniform spacing to hit maxWidth. Every option of the
       // unstretched render carries over (note names were lost here, on every
       // justified line).

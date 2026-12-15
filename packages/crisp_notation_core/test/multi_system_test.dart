@@ -209,6 +209,18 @@ void main() {
           closeTo(natural.systems.last.layout.width, 1e-9));
     });
 
+    test('justifyLast fills the final system when it can reach the margin', () {
+      const maxWidth = 45.0;
+      final score = eightMeasures();
+      final ragged = layoutSystems(score, settings, maxWidth: maxWidth);
+      final justified =
+          layoutSystems(score, settings, maxWidth: maxWidth, justifyLast: true);
+
+      expect(ragged.systems.last.layout.width, lessThan(maxWidth - 0.1));
+      expect(justified.systems.last.layout.width, closeTo(maxWidth, 0.1));
+      expect(justified.systems.last.layout.width, lessThanOrEqualTo(maxWidth));
+    });
+
     test('justify: false keeps natural widths everywhere', () {
       const maxWidth = 45.0;
       final multi = layoutSystems(eightMeasures(), settings,

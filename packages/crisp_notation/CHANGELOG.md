@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 (2026-12-15)
+
+- Re-export the final-system justification option from
+  `crisp_notation_core` 0.15.0.
+- Refresh the macOS PNG golden baselines.
+
 ## 0.14.0 (2026-11-01)
 
 Built on `crisp_notation_core` 0.14.0: chord symbols in MusicXML's full

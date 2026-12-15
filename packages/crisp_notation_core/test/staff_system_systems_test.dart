@@ -100,6 +100,19 @@ void main() {
     expect(wrapped.systems.last.layout.width, lessThanOrEqualTo(40 + 1e-6));
   });
 
+  test('justifyLast fills the final system across all staves', () {
+    const maxWidth = 40.0;
+    final score = eightBarTrio();
+    final ragged =
+        layoutStaffSystemSystems(score, settings, maxWidth: maxWidth);
+    final justified = layoutStaffSystemSystems(score, settings,
+        maxWidth: maxWidth, justifyLast: true);
+
+    expect(ragged.systems.last.layout.width, lessThan(maxWidth - 0.1));
+    expect(justified.systems.last.layout.width, closeTo(maxWidth, 0.1));
+    expect(justified.systems.last.layout.width, lessThanOrEqualTo(maxWidth));
+  });
+
   test('justify: false leaves non-final systems ragged', () {
     final ragged = layoutStaffSystemSystems(eightBarTrio(), settings,
         maxWidth: 40, justify: false);
