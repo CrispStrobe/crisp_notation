@@ -21,6 +21,66 @@ bool _contains(List<int> haystack, List<int> needle) {
 int _u16(Uint8List b, int at) => (b[at] << 8) | b[at + 1];
 
 void main() {
+  test('multipart MIDI uses one conductor and independent instrument channels',
+      () {
+    final lead = Score.simple(notes: 'c4:w ; e4:w', tempo: const Tempo(60))
+        .copyWith(metadata: const ScoreMetadata(midiProgram: 71));
+    final bass = Score.simple(notes: 'c3:w', tempo: const Tempo(180))
+        .copyWith(metadata: const ScoreMetadata(midiProgram: 32));
+    final drum = Score.simple(notes: 'c2:w')
+        .copyWith(metadata: const ScoreMetadata(isPercussion: true));
+    final midi = multiPartScoreToMidi(MultiPartScore([lead, bass, drum]));
+    expect(_u16(midi, 8), 1);
+    expect(_u16(midi, 10), 4);
+    final bytes = ByteData.sublistView(midi);
+    final tracks = <List<int>>[];
+    var offset = 14;
+    while (offset < midi.length) {
+      expect(String.fromCharCodes(midi.sublist(offset, offset + 4)), 'MTrk');
+      final end = offset + 8 + bytes.getUint32(offset + 4);
+      tracks.add(midi.sublist(offset + 8, end));
+      offset = end;
+    }
+    expect(
+        _contains(tracks.first, [0xFF, 0x51, 0x03, 0x0F, 0x42, 0x40]), isTrue);
+    for (final track in tracks.skip(1)) {
+      expect(_contains(track, [0xFF, 0x51, 0x03]), isFalse);
+    }
+    expect(_contains(tracks[1], [0xC0, 71]), isTrue);
+    expect(_contains(tracks[1], [0xC1, 71]), isTrue);
+    expect(_contains(tracks[1], [0x91, 64, 80]), isTrue);
+    expect(_contains(tracks[2], [0xC2, 32]), isTrue);
+    expect(_contains(tracks[2], [0x92, 48, 80]), isTrue);
+    expect(_contains(tracks[3], [0x99, 36, 80]), isTrue);
+  });
+
+  test('multipart MIDI repeats the accompaniment with the conductor', () {
+    final lead = Score.simple(
+        notes: '!repeat c4:w | d4:w !endrepeat',
+        timeSignature: TimeSignature.fourFour,
+        tempo: const Tempo(120));
+    final bass = Score.simple(
+        notes: 'c3:w | d3:w', timeSignature: TimeSignature.fourFour);
+    final schedule = ensemblePlaybackSchedule([lead, bass]);
+    expect(schedule.tracks[0].map((note) => note.measureIndex), [0, 1, 0, 1]);
+    expect(schedule.tracks[1].map((note) => note.measureIndex), [0, 1, 0, 1]);
+    expect(schedule.tracks[1].map((note) => note.start),
+        schedule.tracks[0].map((note) => note.start));
+    final midi = multiPartScoreToMidi(MultiPartScore([lead, bass]));
+    final back = scoreFromMidi(midi);
+    expect(back.measures, hasLength(4));
+    for (final bar in back.measures) {
+      expect(bar.elements.single, isA<NoteElement>());
+      expect((bar.elements.single as NoteElement).pitches, hasLength(2));
+    }
+  });
+
+  test('multipart MIDI rejects channel exhaustion without merging voices', () {
+    final score = Score.simple(notes: 'c4:q');
+    final document = MultiPartScore(List.filled(16, score));
+    expect(() => multiPartScoreToMidi(document), throwsFormatException);
+  });
+
   group('MIDI export', () {
     test('emits a well-formed format-0 header', () {
       final midi = scoreToMidi(

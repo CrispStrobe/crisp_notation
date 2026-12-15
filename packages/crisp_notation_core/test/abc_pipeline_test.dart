@@ -32,6 +32,43 @@ String? _firstNoteId(Score staff) {
 }
 
 void main() {
+  test('multipart ABC keeps named staves, local keys, and staff overlays', () {
+    final parts = [
+      Score.simple(
+          notes: 'c4:w ; e4:w | d4:w',
+          clef: Clef.treble,
+          timeSignature: TimeSignature.fourFour),
+      Score.simple(
+              notes: 'f#3:h a3:h',
+              clef: Clef.bass,
+              timeSignature: TimeSignature.fourFour)
+          .copyWith(keySignature: const KeySignature(2)),
+      Score.simple(notes: 'g4:w | a4:w'),
+      Score.simple(notes: 'e4:w | d4:w'),
+      Score.simple(notes: 'c3:w | g3:w', clef: Clef.bass),
+    ];
+    const names = ['Lead "solo" 100%', 'Bass', 'Third', 'Fourth', 'Fifth'];
+    final text = multiPartScoreToAbc(MultiPartScore(parts), partNames: names);
+    final back = multiPartScoreFromAbc(text);
+    expect(abcTuneCount(text), 1);
+    expect(back.parts.map((part) => part.metadata.instrument), names);
+    expect(back.parts.map((part) => part.clef), parts.map((part) => part.clef));
+    expect(back.parts[1].keySignature, const KeySignature(2));
+    expect(back.parts[1].measures, hasLength(2));
+    expect(back.parts[1].measures.last.elements.single, isA<RestElement>());
+    expect(
+        back.parts[1].measures.first.elements
+            .whereType<NoteElement>()
+            .expand((note) => note.pitches),
+        [Pitch.parse('f#3'), Pitch.parse('a3')]);
+    expect(
+        back.parts.first.measures.first.voice2
+            .whereType<NoteElement>()
+            .single
+            .pitches,
+        [Pitch.parse('e4')]);
+  });
+
   setUpAll(() {
     final meta = SmuflMetadata.fromJson(jsonDecode(
         File('../crisp_notation/assets/smufl/bravura_metadata.json')

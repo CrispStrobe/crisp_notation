@@ -36,6 +36,8 @@ crisp_notation convert tune.abc tune.musicxml
 crisp_notation convert tune.musicxml tune.mxl
 crisp_notation convert tune.musicxml tune.mid --single
 crisp_notation convert quartet.mxl quartet.mei
+crisp_notation convert quartet.mxl quartet.abc
+crisp_notation convert quartet.mxl quartet.mid
 crisp_notation convert quartet.mei quartet.mscz
 crisp_notation convert guitar.gp5 guitar.musicxml --track 1
 crisp_notation convert tune.musicxml tune.brl
@@ -45,7 +47,7 @@ crisp_notation convert input.dat output.dat --from mei --to musicxml
 The extensions select the codecs unless you supply `--from` or `--to`.
 `convert` keeps all staves that a multipart reader loads when the target
 format has a multipart writer. The multipart outputs are MusicXML/MXL,
-MEI, kern, LilyPond, MuseScore, GP/GPIF, and braille. If the destination
+MEI, kern, ABC, LilyPond, MuseScore, GP/GPIF, MIDI, and braille. If the destination
 requires a single score, conversion reports an error for a multipart input
 and leaves the destination alone. Use `--single` to take the first staff
 or `--track N` to pick a Guitar Pro track. `info` and `timeline` inspect
@@ -68,7 +70,10 @@ for programmatic import and writing.
 | Braille music | Export workflow | `.brl` |
 
 For notation exchange, choose a format that represents the information
-you need. MIDI carries sounding events and cannot preserve written
+you need. For a multipart export, MIDI writes one track per staff plus a
+conductor track, with up to 15 independent pitched voices per MIDI port.
+MIDI import combines tracks into a single score. MIDI carries sounding
+events and cannot preserve written
 enharmonics, slur shapes, or page breaks. For visual delivery, render the
 score instead of converting it.
 

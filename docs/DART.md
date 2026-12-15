@@ -61,14 +61,15 @@ String mxlToMuseScore(Uint8List mxl) {
 | MEI | `multiPartScoreFromMei` | `multiPartToMei` |
 | Humdrum `**kern` | `multiPartScoreFromKern` | `multiPartToKern` |
 | LilyPond | `multiPartFromLilyPond` | `multiPartToLilyPond` |
-| ABC | `multiPartScoreFromAbc` | Use a multipart writer for another format, or `scoreToAbc` for an individual score |
+| ABC | `multiPartScoreFromAbc` | `multiPartScoreToAbc` |
+| MIDI | `scoreFromMidi` merges tracks | `multiPartScoreToMidi` exports format 1 with separate tracks |
 | Guitar Pro GP/GPX or raw GPIF | `multiPartScoreFromGpif` after `readGpifFromGp` or `readGpifFromGpx` for containers | `multiPartToGpif`, then `writeGpFromGpif` for a `.gp` file |
 | MusicRender or muspy JSON | `multiPartScoreFromMusicRender` | Use a multipart writer for the destination format |
 
 Use `lilyPondScoreCount` and the matching reader's `piece:` option to
 select one piece from a file of several scores. In a tunebook,
 `scoreFromAbc(abc, tune: index)` selects a tune by zero-based index.
-For MIDI use `scoreFromMidi` and `scoreToMidi`. For braille use
+For a single-score MIDI file use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.
 
@@ -160,7 +161,9 @@ audio playback.
 Use `playbackSchedule(score)` for a timeline and tempo map derived from the
 same repeat and navigation order. Its map accounts for the initial tempo and
 measure tempo changes, and places them at the same measure onsets used for
-the timeline. Set `expandRepeats: false` for written order. Use
+the timeline. Set `expandRepeats: false` for written order. When displaying
+an ensemble, use `ensemblePlaybackSchedule(document.parts)` for per-staff
+timelines on the first staff's clock. Use
 `TempoMap.constant(bpm)` or `secondsFor(time, quarterBpm: bpm)` for fixed
 tempo. For a live or recorded performance with measured anchors, use
 `SyncPoints` to map from score time to elapsed seconds and back.
@@ -187,7 +190,10 @@ Compute the timeline and mapped event times once per score change when
 driving a live cursor.
 
 To deliver a MIDI file, use `scoreToMidi(score)`. It expands the score's
-playback order and writes note and tempo events. For a live cursor,
+playback order and writes note and tempo events. For an ensemble,
+`multiPartScoreToMidi(document)` adds a conductor track based on the first staff
+and writes each staff to a separate instrument track. All tracks follow the
+conductor through repeats and navigation. For a live cursor,
 find the active timeline entries at the current time and pass their
 IDs to the Flutter view's highlights.
 

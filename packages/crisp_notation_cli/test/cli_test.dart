@@ -110,12 +110,18 @@ void main() {
             .expand((note) => note.pitches),
       );
     }
+    final abc = '${tmp.path}/quartet.abc';
+    final abcResult = await run(['convert', input, abc]);
+    expect(abcResult.exitCode, 0, reason: '${abcResult.stderr}');
+    final abcScore = multiPartScoreFromAbc(File(abc).readAsStringSync());
+    expect(abcScore.parts.map((part) => part.metadata.instrument),
+        original.parts.map((part) => part.metadata.instrument));
     final midi = '${tmp.path}/quartet.mid';
-    final rejected = await run(['convert', input, midi]);
-    expect(rejected.exitCode, isNot(0));
-    expect(rejected.stderr, contains('--single'));
-    expect(File(midi).existsSync(), isFalse);
+    final midiResult = await run(['convert', input, midi]);
+    expect(midiResult.exitCode, 0, reason: '${midiResult.stderr}');
+    expect(File(midi).readAsBytesSync().sublist(8, 12), [0, 1, 0, 5]);
     expect((await run(['convert', input, midi, '--single'])).exitCode, 0);
+    expect(File(midi).readAsBytesSync().sublist(8, 12), [0, 0, 0, 1]);
   });
 
   test('timeline --score-tempo follows tempo changes on the second pass',

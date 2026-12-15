@@ -426,6 +426,10 @@ int _convert(List<String> args) {
         File(outPath).writeAsStringSync(multiPartToKern(document));
       case 'ly':
         File(outPath).writeAsStringSync(multiPartToLilyPond(document));
+      case 'abc':
+        File(outPath).writeAsStringSync(multiPartScoreToAbc(document));
+      case 'midi':
+        File(outPath).writeAsBytesSync(multiPartScoreToMidi(document));
       case 'brl':
         File(outPath).writeAsStringSync(multiPartToBraille(document));
       case 'mscx':

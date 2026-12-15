@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write named multipart ABC voices and format-1 MIDI with a conductor track.
 - Add a repeat-aware playback schedule, use it for MIDI tempo events, and retain MusicXML page and system breaks in multipart layout and export.
 - Document score interchange, engraving, playback, analysis, and Wasm workflows.
 

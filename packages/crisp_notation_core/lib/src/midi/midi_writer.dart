@@ -1,17 +1,20 @@
 /// Standard MIDI File (SMF) export off the playback timeline.
 ///
-/// Contract-safe: crisp_notation never produces audio — this emits a format-0
-/// `.mid` byte stream (note on/off with tempo and time-signature meta) that a
-/// consumer's own synth or DAW can play. It reuses [playbackTimeline], so
+/// Emits a format-0 or format-1 `.mid` byte stream with note events, tempo,
+/// and time-signature metadata for a synth or DAW. It reuses the score's
+/// playback schedule, so
 /// repeats, voltas and D.C./D.S./Coda jumps are unfolded into the MIDI just as
 /// they are for the on-screen cursor.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
+import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/score.dart';
 import '../playback/playback_timeline.dart';
+import '../playback/tempo_map.dart';
 import '../theory/fraction.dart';
 
 /// Default note-on velocity — used for a note with no dynamic in force. Equal
@@ -72,6 +75,103 @@ Uint8List scoreToMidi(
   int ticksPerQuarter = 480,
 }) {
   final schedule = playbackSchedule(score, quarterBpm: quarterBpm);
+  final track = _scoreTrack(
+    score,
+    schedule.timeline,
+    ticksPerQuarter,
+    channels: const {0: 0, 1: 1, 2: 2, 3: 3},
+    clock: _clockEvents(score, schedule.tempoMap, ticksPerQuarter),
+  );
+  return _midiFile(0, ticksPerQuarter, [track]);
+}
+
+/// Writes a format-1 MIDI file with a conductor track and one track per staff.
+/// The first staff supplies the conductor's meter, repeat order, bar onsets,
+/// and tempo. Staves must have the same written measure count.
+/// Independent pitched voices use separate General MIDI channels. Percussion
+/// uses channel 10. Throws [FormatException] above the 15 pitched channels
+/// available on one MIDI port.
+Uint8List multiPartScoreToMidi(
+  MultiPartScore document, {
+  double? quarterBpm,
+  int ticksPerQuarter = 480,
+}) {
+  final parts = document.atConcertPitch().parts;
+  if (ticksPerQuarter < 1 || ticksPerQuarter > 0x7fff) {
+    throw ArgumentError.value(ticksPerQuarter, 'ticksPerQuarter');
+  }
+  final schedule = ensemblePlaybackSchedule(parts, quarterBpm: quarterBpm);
+  final tracks = [
+    _encodeTrack(_clockEvents(parts.first, schedule.tempoMap, ticksPerQuarter)),
+  ];
+  final pitched = [
+    for (var ch = 0; ch < 16; ch++)
+      if (ch != 9) ch
+  ];
+  var nextChannel = 0;
+  for (var index = 0; index < parts.length; index++) {
+    final part = parts[index];
+    final timeline = schedule.tracks[index];
+    final voices = {
+      for (final event in timeline)
+        if (!event.isRest) event.voice
+    };
+    final channels = <int, int>{};
+    for (final voice in voices.toList()..sort()) {
+      if (part.metadata.isPercussion) {
+        channels[voice] = 9;
+      } else {
+        if (nextChannel == pitched.length) {
+          throw const FormatException(
+              'MIDI export supports 15 independent pitched voices per port');
+        }
+        channels[voice] = pitched[nextChannel++];
+      }
+    }
+    tracks.add(_scoreTrack(part, timeline, ticksPerQuarter,
+        channels: channels,
+        name: part.metadata.instrument ?? 'Part ${index + 1}'));
+  }
+  return _midiFile(1, ticksPerQuarter, tracks);
+}
+
+// (tick, order, bytes). At equal ticks, meta and program changes are first,
+// followed by note-off and note-on so repeated notes reattack cleanly.
+typedef _MidiEvent = (int, int, List<int>);
+
+List<_MidiEvent> _clockEvents(
+    Score score, TempoMap tempoMap, int ticksPerQuarter) {
+  final events = <_MidiEvent>[];
+  for (final span in tempoMap.spans) {
+    final us = (60000000 / span.quarterBpm).round();
+    events.add((
+      _ticks(span.at, ticksPerQuarter),
+      0,
+      [
+        0xFF,
+        0x51,
+        0x03,
+        (us >> 16) & 0xFF,
+        (us >> 8) & 0xFF,
+        us & 0xFF,
+      ]
+    ));
+  }
+  final ts = score.timeSignature;
+  if (ts != null) {
+    events.add((0, 0, [0xFF, 0x58, 0x04, ts.beats, _log2(ts.beatUnit), 24, 8]));
+  }
+  return events;
+}
+
+List<int> _scoreTrack(
+  Score score,
+  List<PlaybackNote> timeline,
+  int ticksPerQuarter, {
+  required Map<int, int> channels,
+  List<_MidiEvent> clock = const [],
+  String? name,
+}) {
   final byId = <String, NoteElement>{};
   for (final measure in score.measures) {
     for (final element in [
@@ -86,36 +186,16 @@ Uint8List scoreToMidi(
     }
   }
 
-  // (tick, order, sequence, bytes). `order` groups events at the same tick:
-  // meta (0) before note-off (1) before note-on (2) before end-of-track (3).
-  final events = <(int, int, int, List<int>)>[];
-  var seq = 0;
+  final events = <_MidiEvent>[...clock];
   void add(int tick, int order, List<int> bytes) {
-    events.add((tick, order, seq++, bytes));
+    events.add((tick, order, bytes));
   }
 
-  for (final span in schedule.tempoMap.spans) {
-    final us = (60000000 / span.quarterBpm).round();
-    add(_ticks(span.at, ticksPerQuarter), 0, [
-      0xFF,
-      0x51,
-      0x03,
-      (us >> 16) & 0xFF,
-      (us >> 8) & 0xFF,
-      us & 0xFF,
-    ]);
-  }
-
-  // Time-signature meta (only when the score is metered).
-  final ts = score.timeSignature;
-  if (ts != null) {
-    add(0, 0, [
-      0xFF, 0x58, 0x04, //
-      ts.beats,
-      _log2(ts.beatUnit),
-      24, // MIDI clocks per metronome click
-      8, // 32nd notes per quarter
-    ]);
+  if (name != null) {
+    final label = utf8.encode(name);
+    final data = <int>[0xFF, 0x03];
+    _writeVarLen(data, label.length);
+    add(0, 0, [...data, ...label]);
   }
 
   // Instrument: a General-MIDI program change on each voice channel at tick 0,
@@ -124,7 +204,7 @@ Uint8List scoreToMidi(
   final program = score.metadata.midiProgram;
   if (program != null && !score.metadata.isPercussion) {
     final p = program.clamp(0, 127);
-    for (var ch = 0; ch < 4; ch++) {
+    for (final ch in channels.values.toSet()) {
       add(0, 0, [0xC0 | ch, p]);
     }
   }
@@ -138,8 +218,7 @@ Uint8List scoreToMidi(
   };
   var level = DynamicLevel.mf; // the default → _velocity
 
-  var maxTick = _ticks(schedule.tempoMap.spans.last.at, ticksPerQuarter);
-  for (final note in schedule.timeline) {
+  for (final note in timeline) {
     if (note.isRest) continue;
     final element = byId[note.elementId];
     if (element == null) continue;
@@ -165,7 +244,7 @@ Uint8List scoreToMidi(
 
     // Each voice on its own channel (voice 1→ch0, 2→ch1, 3→ch2, 4→ch3), so all
     // four voices sound and stay separable. PlaybackNote.voice is 0-based.
-    final channel = note.voice.clamp(0, 15);
+    final channel = channels[note.voice]!;
     final onTick = _ticks(note.start, ticksPerQuarter);
     var durTicks = _ticks(note.duration, ticksPerQuarter);
     // Staccato: detach the note by cutting its sounding length ~in half.
@@ -173,7 +252,6 @@ Uint8List scoreToMidi(
       durTicks = (durTicks * 0.5).round();
     }
     final offTick = onTick + (durTicks < 1 ? 1 : durTicks);
-    if (offTick > maxTick) maxTick = offTick;
     for (final pitch in element.pitches) {
       final key = pitch.midiNumber.clamp(0, 127);
       add(onTick, 2, [0x90 | channel, key, velocity]);
@@ -181,31 +259,40 @@ Uint8List scoreToMidi(
     }
   }
 
-  add(maxTick, 3, [0xFF, 0x2F, 0x00]); // end of track
+  return _encodeTrack(events);
+}
 
-  events.sort((a, b) {
-    if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
-    if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
-    return a.$3.compareTo(b.$3);
-  });
-
+List<int> _encodeTrack(List<_MidiEvent> events) {
+  final ordered = events.indexed.toList()
+    ..sort((a, b) {
+      final byTick = a.$2.$1.compareTo(b.$2.$1);
+      if (byTick != 0) return byTick;
+      final byType = a.$2.$2.compareTo(b.$2.$2);
+      return byType != 0 ? byType : a.$1.compareTo(b.$1);
+    });
   final track = <int>[];
   var previous = 0;
-  for (final (tick, _, _, bytes) in events) {
+  for (final (_, (tick, _, bytes)) in ordered) {
     _writeVarLen(track, tick - previous);
     track.addAll(bytes);
     previous = tick;
   }
+  track.addAll(const [0, 0xFF, 0x2F, 0x00]);
+  return track;
+}
 
+Uint8List _midiFile(int format, int ticksPerQuarter, List<List<int>> tracks) {
   final out = <int>[];
-  out.addAll(const [0x4D, 0x54, 0x68, 0x64]); // "MThd"
+  out.addAll('MThd'.codeUnits);
   _writeUint32(out, 6);
-  _writeUint16(out, 0); // format 0
-  _writeUint16(out, 1); // one track
+  _writeUint16(out, format);
+  _writeUint16(out, tracks.length);
   _writeUint16(out, ticksPerQuarter);
-  out.addAll(const [0x4D, 0x54, 0x72, 0x6B]); // "MTrk"
-  _writeUint32(out, track.length);
-  out.addAll(track);
+  for (final track in tracks) {
+    out.addAll('MTrk'.codeUnits);
+    _writeUint32(out, track.length);
+    out.addAll(track);
+  }
   return Uint8List.fromList(out);
 }
 

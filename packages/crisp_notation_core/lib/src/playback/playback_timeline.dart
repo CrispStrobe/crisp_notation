@@ -162,12 +162,47 @@ List<PlaybackNote> playbackTimeline(Score score,
   bool expandRepeats = true,
   bool voiceChordSymbols = false,
   double? quarterBpm,
+}) =>
+    _playbackSchedule(score, expandRepeats, voiceChordSymbols, quarterBpm);
+
+/// Schedules aligned staves on the first staff's repeat order, bar onsets and
+/// tempo map. Parts must have the same number of measures.
+({List<List<PlaybackNote>> tracks, TempoMap tempoMap}) ensemblePlaybackSchedule(
+  List<Score> parts, {
+  double? quarterBpm,
 }) {
+  if (parts.isEmpty) throw const FormatException('an ensemble needs a staff');
+  final leader = parts.first;
+  if (parts.any((part) => part.measures.length != leader.measures.length)) {
+    throw const FormatException('ensemble staves need the same measure count');
+  }
+  final visits = <_MeasureVisit>[];
+  final schedule = _playbackSchedule(leader, true, false, quarterBpm, visits);
+  return (
+    tracks: [
+      schedule.timeline,
+      for (final part in parts.skip(1))
+        _playbackTimeline(part, true, false, visits: visits),
+    ],
+    tempoMap: schedule.tempoMap,
+  );
+}
+
+typedef _MeasureVisit = (int index, Fraction onset);
+
+({List<PlaybackNote> timeline, TempoMap tempoMap}) _playbackSchedule(
+  Score score,
+  bool expandRepeats,
+  bool voiceChordSymbols,
+  double? quarterBpm, [
+  List<_MeasureVisit>? visits,
+]) {
   final spans = [
     TempoSpan(Fraction(0, 1), quarterBpm ?? score.tempo?.quarterBpm ?? 120)
   ];
   final timeline = _playbackTimeline(score, expandRepeats, voiceChordSymbols,
       onMeasure: (index, start) {
+    visits?.add((index, start));
     final tempo = score.measures[index].tempoChange?.quarterBpm ??
         (index == 0 ? quarterBpm ?? score.tempo?.quarterBpm : null);
     if (tempo == null) return;
@@ -185,16 +220,20 @@ List<PlaybackNote> _playbackTimeline(
   bool expandRepeats,
   bool voiceChordSymbols, {
   void Function(int, Fraction)? onMeasure,
+  List<_MeasureVisit>? visits,
 }) {
   final measures = score.measures;
-  final order = expandRepeats
-      ? _navExpandedOrder(measures)
-      : [for (var i = 0; i < measures.length; i++) i];
+  final order = visits?.map((visit) => visit.$1) ??
+      (expandRepeats
+          ? _navExpandedOrder(measures)
+          : [for (var i = 0; i < measures.length; i++) i]);
 
   final result = <PlaybackNote>[];
   var measureStart = Fraction(0, 1);
   var meter = score.timeSignature;
+  var visitIndex = 0;
   for (final index in order) {
+    if (visits != null) measureStart = visits[visitIndex++].$2;
     onMeasure?.call(index, measureStart);
     // A measure-repeat bar (a simile sign) sounds the bar it repeats; with
     // repeats unexpanded it stays silent, as LilyPond's default MIDI plays a

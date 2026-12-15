@@ -10,6 +10,7 @@
 library;
 
 import '../internal/volta.dart';
+import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
@@ -53,7 +54,59 @@ String scoreToAbc(
   String? title,
 }) {
   final unit = unitLength ?? Fraction(1, 8);
-  final b = StringBuffer();
+  final out = StringBuffer();
+  _writeHeader(out, score, unit, index: index, title: title);
+  _writeVoice(out, score, unit);
+  _writeWords(out, score);
+  return out.toString();
+}
+
+/// Writes one ABC tune with a named `V:` voice for each staff. Each staff
+/// keeps its clef and overlays, with a local key or meter when needed.
+/// Pitches are written at concert pitch for transposing instruments.
+String multiPartScoreToAbc(
+  MultiPartScore document, {
+  List<String>? partNames,
+  Fraction? unitLength,
+  int index = 1,
+  String? title,
+}) {
+  final parts = document.atConcertPitch().parts;
+  final first = parts.first;
+  final unit = unitLength ?? Fraction(1, 8);
+  final out = StringBuffer();
+  _writeHeader(out, first, unit, index: index, title: title, voices: [
+    for (var i = 0; i < parts.length; i++)
+      (
+        clef: parts[i].clef,
+        name: partNames != null && i < partNames.length
+            ? partNames[i]
+            : parts[i].metadata.instrument ?? 'Part ${i + 1}',
+      ),
+  ]);
+  for (var i = 0; i < parts.length; i++) {
+    final part = parts[i];
+    out.writeln('V:${i + 1}');
+    if (part.keySignature != first.keySignature) {
+      out.writeln('K:${_keyName(part.keySignature)}');
+    }
+    if (part.timeSignature != first.timeSignature) {
+      out.writeln('M:${part.timeSignature ?? 'none'}');
+    }
+    _writeVoice(out, part, unit);
+  }
+  _writeWords(out, first);
+  return out.toString();
+}
+
+void _writeHeader(
+  StringBuffer b,
+  Score score,
+  Fraction unit, {
+  required int index,
+  String? title,
+  List<({Clef clef, String name})> voices = const [],
+}) {
   b.writeln('X:$index');
   // Fall back to the score's OWN title. The `title` parameter used to be the
   // only source, so `scoreToAbc(score)` — the ordinary call — wrote no `T:` at
@@ -84,10 +137,18 @@ String scoreToAbc(
   // The header carries the initial clef (ABC `clef=…`); omit it for treble so a
   // plain treble tune's header is byte-unchanged. A non-treble clef was silently
   // dropped before (the reader parses it — see _parseKey).
-  final headerClef =
-      score.clef == Clef.treble ? '' : ' clef=${_clefName(score.clef)}';
+  for (var i = 0; i < voices.length; i++) {
+    final voice = voices[i];
+    b.writeln('V:${i + 1} clef=${_clefName(voice.clef)} '
+        'name="${_escapeQuotedText(voice.name)}"');
+  }
+  final headerClef = voices.isNotEmpty || score.clef == Clef.treble
+      ? ''
+      : ' clef=${_clefName(score.clef)}';
   b.writeln('K:${_keyName(score.keySignature)}$headerClef');
+}
 
+void _writeVoice(StringBuffer b, Score score, Fraction unit) {
   final chords = {
     for (final c in score.chordSymbols) c.elementId: chordName(c),
   };
@@ -366,6 +427,9 @@ String scoreToAbc(
     }
     if (tokens.isNotEmpty) b.writeln('w:${tokens.join(' ')}');
   }
+}
+
+void _writeWords(StringBuffer b, Score score) {
   // `W:` (uppercase) is the unaligned verse text, one line each, printed after
   // the tune. Whitespace is flattened for the same reason a `w:` syllable's is:
   // the field ends at the newline, so an embedded one would end the line and
@@ -376,7 +440,6 @@ String scoreToAbc(
     // line is flattened, for the reason above.
     b.writeln('W:${_oneLine(line)}');
   }
-  return b.toString();
 }
 
 /// Emits an overlay voice's notes/chords/rests (with durations, ties and
@@ -523,16 +586,15 @@ String? _tempoLabel(Score score, Tempo tempo) {
 String _oneLine(String value) =>
     value.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
 
+String _escapeQuotedText(String value) => _oneLine(value)
+    .replaceAll(r'\', r'\\')
+    .replaceAll('"', r'\"')
+    // `%` starts a comment in ABC, and comment-stripping runs BEFORE the tune
+    // body is parsed — so it must be escaped even inside a quoted string.
+    .replaceAll('%', r'\%');
+
 String _quoted(String text, {bool isChord = false}) {
-  // Only what would BREAK the format: a newline ends the tune line. Runs of
-  // ordinary spaces are content and collapsing them corrupted hymn texts.
-  final flat = text.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
-  final escaped = flat
-      .replaceAll(r'\', r'\\')
-      .replaceAll('"', r'\"')
-      // `%` starts a comment in ABC, and comment-stripping runs BEFORE the tune
-      // body is parsed — so it must be escaped even inside a quoted string.
-      .replaceAll('%', r'\%');
+  final escaped = _escapeQuotedText(text);
   // Two reasons a text needs an explicit `^` (above) in front of it, and both
   // are the same concern: making the reader route the string back into the
   // channel it came from.

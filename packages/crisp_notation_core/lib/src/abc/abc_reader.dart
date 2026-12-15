@@ -130,17 +130,7 @@ Score _padToBars(Score score, int bars, int voiceIndex) {
     for (var p = score.measures.length; p < bars; p++)
       Measure([RestElement(NoteDuration.whole, id: 'v${voiceIndex}pad$p')]),
   ];
-  return Score(
-    clef: score.clef,
-    keySignature: score.keySignature,
-    timeSignature: score.timeSignature,
-    measures: measures,
-    annotations: score.annotations,
-    chordSymbols: score.chordSymbols,
-    slurs: score.slurs,
-    dynamics: score.dynamics,
-    lyrics: score.lyrics,
-  );
+  return score.copyWith(measures: measures);
 }
 
 /// Accumulates a tune's shared header (`M`/`L`/`K`) and its per-voice bodies,
@@ -164,6 +154,9 @@ class _Tune {
   /// tune has no `V:` field at all).
   final List<String> order;
   final Map<String, Clef> clefs;
+  final Map<String, String> voiceNames;
+  final Map<String, KeySignature> voiceKeys;
+  final Map<String, TimeSignature?> voiceMeters;
   final Map<String, StringBuffer> bodies;
   final Map<String, List<String>> lyrics;
 
@@ -187,6 +180,9 @@ class _Tune {
     this.tempoMark,
     this.order,
     this.clefs,
+    this.voiceNames,
+    this.voiceKeys,
+    this.voiceMeters,
     this.bodies,
     this.lyrics,
     this.symbols, {
@@ -200,8 +196,11 @@ class _Tune {
     final clef = clefs[id] ?? headerClef;
     // Prefix ids per voice so a multi-voice system keeps them unique.
     final prefix = order.length > 1 ? 'v${order.indexOf(id)}e' : 'e';
-    final parser = _AbcBody(bodies[id]!.toString(), unit, key, idPrefix: prefix)
-      ..parse();
+    final voiceKey = voiceKeys[id] ?? key;
+    final voiceMeter = voiceMeters.containsKey(id) ? voiceMeters[id] : meter;
+    final parser =
+        _AbcBody(bodies[id]!.toString(), unit, voiceKey, idPrefix: prefix)
+          ..parse();
     final measures = parser.measures.isEmpty
         ? [
             Measure([RestElement(NoteDuration.whole, id: '${prefix}0')]),
@@ -211,7 +210,7 @@ class _Tune {
             // where it stops at a repeat sign or the final bar line.
             withVoltaOpenEnds(parser.measures,
                 (last) => !voltaHookedByBarline(parser.measures, last)),
-            meter);
+            voiceMeter);
     final voiceLyrics = _alignLyrics(lyrics[id] ?? const [], parser.noteOrder);
 
     // The header tempo sits above the first note of the top staff.
@@ -241,8 +240,8 @@ class _Tune {
 
     return Score(
       clef: clef,
-      keySignature: key,
-      timeSignature: meter,
+      keySignature: voiceKey,
+      timeSignature: voiceMeter,
       tempo: id == order.first ? tempoMark : null,
       measures: finalMeasures,
       annotations: annotations,
@@ -254,8 +253,12 @@ class _Tune {
       // library listing. Only the FIRST voice takes them: they are tune-level,
       // and repeating them per staff would duplicate the title on every part.
       metadata: order.indexOf(id) <= 0
-          ? ScoreMetadata(title: title, composer: composer, words: words)
-          : const ScoreMetadata(),
+          ? ScoreMetadata(
+              title: title,
+              composer: composer,
+              words: words,
+              instrument: voiceNames[id])
+          : ScoreMetadata(instrument: voiceNames[id]),
     );
   }
 }
@@ -286,6 +289,9 @@ _Tune _collectTune(String abc, {int tune = 0}) {
 
   final order = <String>[];
   final clefs = <String, Clef>{};
+  final voiceNames = <String, String>{};
+  final voiceKeys = <String, KeySignature>{};
+  final voiceMeters = <String, TimeSignature?>{};
   final bodies = <String, StringBuffer>{};
   final lyrics = <String, List<String>>{};
   final symbols = <String, List<String>>{};
@@ -309,9 +315,10 @@ _Tune _collectTune(String abc, {int tune = 0}) {
 
   // Declares/updates a voice from a `V:` value ("1 clef=bass name=…").
   void declareVoice(String value, {bool switchTo = false}) {
-    final (id, clef) = _parseVoiceHeader(value);
+    final (id, clef, name) = _parseVoiceHeader(value);
     ensure(id);
     if (clef != null) clefs[id] = clef;
+    if (name != null) voiceNames[id] = name;
     if (switchTo) current = id;
   }
 
@@ -383,6 +390,23 @@ _Tune _collectTune(String abc, {int tune = 0}) {
         symbols[active()]!.add(value);
       } else if (line[0] == 'V') {
         declareVoice(value, switchTo: true);
+      } else if (line[0] == 'K' || line[0] == 'M') {
+        final id = active();
+        final body = bodies[id]!;
+        if (body.isEmpty) {
+          if (line[0] == 'K') {
+            final (localKey, localClef) = _parseKey(value);
+            voiceKeys[id] = localKey;
+            if (localClef != null) clefs[id] = localClef;
+          } else {
+            final localMeter = _parseMeter(value);
+            if (localMeter != null || value.toLowerCase() == 'none') {
+              voiceMeters[id] = localMeter;
+            }
+          }
+        } else {
+          body.write('[${line[0]}:$value]');
+        }
       } else if (line[0] == 'P' && value.isNotEmpty) {
         // A part label ("P:A") → an above-note annotation on the next note.
         bodies[active()]!.write('"^$value" ');
@@ -427,6 +451,9 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     tempoMark,
     order,
     clefs,
+    voiceNames,
+    voiceKeys,
+    voiceMeters,
     bodies,
     lyrics,
     symbols,
@@ -473,26 +500,26 @@ String _tempoNote(int num, int den) {
   return '$num/$den';
 }
 
-/// Parses a `V:` value ("1 clef=bass name=…") into its id and optional clef.
-(String, Clef?) _parseVoiceHeader(String value) {
-  final id = value.trim().split(RegExp(r'\s')).first;
-  Clef? clef;
-  final cm = RegExp(r'clef\s*=\s*"?([A-Za-z]+)').firstMatch(value);
-  if (cm != null) {
-    final c = cm[1]!.toLowerCase();
-    if (c.startsWith('bass')) {
-      clef = Clef.bass;
-    } else if (c.startsWith('alto')) {
-      clef = Clef.alto;
-    } else if (c.startsWith('tenor')) {
-      clef = Clef.tenor;
-    } else if (c.startsWith('treble')) {
-      clef = Clef.treble;
-    } else if (c.startsWith('perc')) {
-      clef = Clef.percussion;
-    }
-  }
-  return (id, clef);
+/// Parses a `V:` field's id, clef, and display name.
+(String, Clef?, String?) _parseVoiceHeader(String value) {
+  final header = value.trim();
+  final id = header.split(RegExp(r'\s')).first;
+  final attributes = {
+    for (final m in RegExp(r'(\w+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|(\S+))')
+        .allMatches(header.substring(id.length)))
+      m[1]!.toLowerCase(): m[2] ?? m[3]!,
+  };
+  final clef = switch (attributes['clef']?.toLowerCase()) {
+    final String name when name.startsWith('bass') => Clef.bass,
+    final String name when name.startsWith('alto') => Clef.alto,
+    final String name when name.startsWith('tenor') => Clef.tenor,
+    final String name when name.startsWith('treble') => Clef.treble,
+    final String name when name.startsWith('perc') => Clef.percussion,
+    _ => null,
+  };
+  final name = (attributes['name'] ?? attributes['nm'])
+      ?.replaceAllMapped(RegExp(r'\\([\\"%])'), (m) => m[1]!);
+  return (id, clef, name);
 }
 
 bool _isFieldLetter(String c) {
