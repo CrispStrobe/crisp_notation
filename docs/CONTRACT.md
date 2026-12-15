@@ -108,6 +108,10 @@ the same cell with an octave mark. Octaves 0 and 8 use doubled end signs.
 Braille places a dynamic at the affected note and surrounds a hairpin's
 affected notes with its opening and closing signs. The next pitched note
 after a word sign receives an octave mark.
+Braille uses single slur marks for short phrases and brackets for longer
+phrases. It counts rests within the phrase and distinguishes successive
+phrases that share an endpoint. An enclosing phrase uses brackets around
+its inner phrase.
 
 ## Read and write complete scores
 

@@ -97,9 +97,9 @@ from the preceding note on the same string in that voice.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` for one staff or `multiPartToBraille` to give each staff
 a labelled section in a multipart score. Each section transcribes voice 1,
-including ties, `DynamicMarking` values, and `Hairpin` wedges anchored in
-that voice. Conversion preserves the features both the model and the
-destination format can represent.
+including ties, `Slur` spans, `DynamicMarking` values, and `Hairpin` wedges
+anchored in that voice. Conversion preserves the features both the model
+and the destination format can represent.
 
 ## Lay out notation and export it
 

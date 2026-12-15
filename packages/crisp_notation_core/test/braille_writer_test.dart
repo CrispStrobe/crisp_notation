@@ -252,6 +252,10 @@ void main() {
         const Hairpin('e2', 'e3', HairpinType.crescendo),
         const Hairpin('e0', 'e3', HairpinType.diminuendo),
         const Hairpin('e1', 'e0', HairpinType.crescendo),
+      ], slurs: [
+        const Slur('e2', 'e3'),
+        const Slur('e0', 'e3'),
+        const Slur('e1', 'e0'),
       ]);
       expect(scoreToBraille(score), scoreToBraille(plain));
     });
@@ -269,6 +273,55 @@ void main() {
       );
       final fromXml = scoreFromMusicXml(scoreToMusicXml(score));
       expect(scoreToBraille(fromXml), '⠼⠙⠲ ⠜⠏⠜⠉⠐⠹⠱⠜⠒⠜⠋⠐⠫⠻');
+    });
+
+    test('short slurs connect notes and rests across a barline', () {
+      final score = Score.simple(notes: 'c4:q( r:q | d4:q)');
+      expect(scoreToBraille(score), '⠐⠹⠉⠧⠉ ⠱');
+    });
+
+    test('long slurs use brackets across barlines', () {
+      final score = Score.simple(notes: 'c4:q( d4 e4 | f4 g4)');
+      expect(scoreToBraille(score), '⠰⠃⠐⠹⠱⠫ ⠻⠳⠘⠆');
+    });
+
+    test('phrases that share a note use slur convergence signs', () {
+      final short = Score.simple(notes: 'c4:q( d4)( e4)');
+      expect(scoreToBraille(short), '⠐⠹⠠⠉⠱⠉⠫');
+      final long = Score.simple(notes: 'c4:q( d4 e4 f4 g4)( a4 b4 c5 d5)');
+      expect(scoreToBraille(long), '⠰⠃⠐⠹⠱⠫⠻⠰⠃⠘⠆⠳⠪⠺⠹⠱⠘⠆');
+    });
+
+    test('an enclosing slur uses brackets around a short inner phrase', () {
+      final score = Score.simple(notes: 'c4:q d4 e4 f4').copyWith(
+        slurs: const [Slur('e1', 'e2'), Slur('e0', 'e3')],
+      );
+      expect(scoreToBraille(score), '⠰⠃⠐⠹⠱⠉⠫⠻⠘⠆');
+    });
+
+    test('a long inner slur uses doubled signs within the outer brackets', () {
+      final score = Score.simple(notes: 'c4:q d4 e4 f4 g4 a4 b4').copyWith(
+        slurs: const [Slur('e1', 'e5'), Slur('e0', 'e6')],
+      );
+      expect(scoreToBraille(score), '⠰⠃⠐⠹⠱⠉⠉⠫⠻⠳⠉⠪⠺⠘⠆');
+    });
+
+    test('slurs follow chord intervals and precede the final ties', () {
+      final score = Score.simple(notes: 'c4~+e4:q( c4+e4:q)').copyWith(
+        hairpins: const [Hairpin('e0', 'e1', HairpinType.crescendo)],
+      );
+      expect(scoreToBraille(score), '⠜⠉⠐⠫⠬⠉⠈⠉⠫⠬⠜⠒');
+      final long = Score.simple(notes: 'c4:q( d4 e4 f4 g4)~ g4');
+      expect(scoreToBraille(long), '⠰⠃⠐⠹⠱⠫⠻⠳⠘⠆⠈⠉⠳');
+    });
+
+    test('MusicXML slur anchors convert to braille', () {
+      final score = Score.simple(
+        notes: 'c4:q( d4 e4 f4)',
+        timeSignature: TimeSignature.fourFour,
+      );
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(scoreToBraille(imported), '⠼⠙⠲ ⠐⠹⠉⠱⠉⠫⠉⠻');
     });
 
     test('a mid-score key change prints its new signature (7.5)', () {

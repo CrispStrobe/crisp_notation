@@ -1,4 +1,4 @@
-/// Unicode braille music export for notes, rests, chords, ties, and dynamics.
+/// Unicode braille export for notes, rests, chords, ties, slurs, and dynamics.
 ///
 /// The output includes key and time signatures, accidentals, octave signs,
 /// and measure separators. [multiPartToBraille] writes a section for each part.
@@ -31,6 +31,8 @@ String scoreToBraille(Score score) {
   }
   final pendingDynamics = <DynamicLevel>[];
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
+  final (slursBefore, slursAfter) = _slurMarks(score);
+  var elementIndex = 0;
   for (var m = 0; m < score.measures.length; m++) {
     if (m > 0) buffer.write(' '); // measure separator (blank cell)
     var afterWordSign = false;
@@ -46,7 +48,7 @@ String scoreToBraille(Score score) {
       previous = null;
     }
     final elements = measure.elements;
-    for (var i = 0; i < elements.length; i++) {
+    for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
       if (dynamics[element.id] case final levels?) {
         pendingDynamics.addAll(levels);
@@ -64,6 +66,11 @@ String scoreToBraille(Score score) {
         afterWordSign = true;
         previous = null;
       }
+      if (slursBefore[elementIndex] case final start?) {
+        buffer.write(start);
+        afterWordSign = false;
+      }
+      final slurAfter = slursAfter[elementIndex] ?? '';
       switch (element) {
         case NoteElement():
           final pitches = _pitchesDescending(element);
@@ -87,7 +94,9 @@ String scoreToBraille(Score score) {
               '$acc$octave${_noteCell(ref.step, element.duration.base)}',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
-          if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
+          if (pitches.length > 1 && !chordTie && tied.contains(ref)) {
+            buffer.write(_noteTie);
+          }
           // Intervals are measured from the written note. Octave marks use
           // the distance from the preceding tone, including for unisons.
           final refPosition = _diatonic(ref);
@@ -102,15 +111,25 @@ String scoreToBraille(Score score) {
               buffer.write(_octaveMark(lower.octave));
             }
             buffer.write(_intervalSign((refPosition - position) % 7));
-            if (!chordTie && tied.contains(lower)) buffer.write(_noteTie);
+            if (index + 2 < pitches.length &&
+                !chordTie &&
+                tied.contains(lower)) {
+              buffer.write(_noteTie);
+            }
             previousTone = lower;
           }
-          if (chordTie) buffer.write(_chordTie);
+          buffer.write(slurAfter);
+          if (chordTie) {
+            buffer.write(_chordTie);
+          } else if (tied.contains(pitches.last)) {
+            buffer.write(_noteTie);
+          }
           previous = ref;
         case RestElement():
           _writeMusicCells(buffer, _restCell(element.duration.base),
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
+          buffer.write(slurAfter);
       }
       final end = hairpinEnds[element.id];
       afterWordSign = end != null;
@@ -197,6 +216,68 @@ void _writeMusicCells(StringBuffer out, String cells,
         ifAbsent: () => '$_wordSign$close');
   }
   return (starts, ends);
+}
+
+(Map<int, String>, Map<int, String>) _slurMarks(Score score) {
+  if (score.slurs.isEmpty) return (const {}, const {});
+  final order = {
+    for (final (index, element)
+        in score.measures.expand((measure) => measure.elements).indexed)
+      if (element is NoteElement && element.id != null) element.id!: index,
+  };
+  final spans = <(int, int)>{};
+  for (final slur in score.slurs) {
+    final start = order[slur.startId];
+    final end = order[slur.endId];
+    if (start != null && end != null && start < end) spans.add((start, end));
+  }
+  final sorted = spans.toList()
+    ..sort((a, b) {
+      final start = a.$1.compareTo(b.$1);
+      return start != 0 ? start : b.$2.compareTo(a.$2);
+    });
+  final shortStarts = <int>{};
+  final shortEnds = <int>{};
+  final bracketStarts = <int>{};
+  final bracketEnds = <int>{};
+  final connectors = <int, String>{};
+  var bracketEnd = -1;
+  for (final (i, (start, end)) in sorted.indexed) {
+    final long = end - start >= 4;
+    final overlapsNext = i + 1 < sorted.length && sorted[i + 1].$1 < end;
+    // Keep an enclosing phrase in brackets. Within it, use single or
+    // doubled slurs so the closing marks can identify the two layers.
+    if (start >= bracketEnd && (long || overlapsNext)) {
+      bracketStarts.add(start);
+      bracketEnds.add(end);
+      bracketEnd = end;
+    } else if (long) {
+      connectors[start] = '⠉⠉';
+      connectors[end - 1] = '⠉';
+    } else {
+      shortStarts.add(start);
+      shortEnds.add(end);
+      for (var j = start; j < end; j++) {
+        connectors.putIfAbsent(j, () => '⠉');
+      }
+    }
+  }
+  for (final shared in shortStarts.intersection(shortEnds)) {
+    connectors[shared - 1] = '⠠⠉';
+  }
+  const open = '⠰⠃';
+  const close = '⠘⠆';
+  return (
+    {
+      for (final i in bracketStarts)
+        i: bracketEnds.contains(i) ? '$open$close' : open
+    },
+    {
+      ...connectors,
+      for (final i in bracketEnds.difference(bracketStarts))
+        i: '${connectors[i] ?? ''}$close',
+    },
+  );
 }
 
 /// The top note is written outright, followed by its downward intervals.
