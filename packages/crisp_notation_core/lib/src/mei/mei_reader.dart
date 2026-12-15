@@ -9,6 +9,7 @@
 /// Dart (web-safe).
 library;
 
+import '../internal/staff_tempos.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
@@ -146,7 +147,7 @@ Score scoreFromMei(String mei) {
     final n = int.tryParse(staff.attributes['n'] ?? '') ?? (index + 1);
     if (n != 1) staves.add(_MeiReader(score, meta, staffN: n).read());
   }
-  return _shareTempos(staves).first;
+  return shareStaffTempoChanges(staves).first;
 }
 
 /// Parses a multi-staff MEI document into a [StaffSystem] — every `<staffDef>`
@@ -192,7 +193,7 @@ StaffSystem staffSystemFromMei(String mei) {
         idOffset: i * 1000,
       ),
   ];
-  final staves = _shareTempos([for (final r in readers) r.read()]);
+  final staves = shareStaffTempoChanges([for (final r in readers) r.read()]);
   final readerOfStaffN = <int, int>{
     for (var i = 0; i < readers.length; i++) readers[i].staffN: i,
   };
@@ -219,45 +220,6 @@ StaffSystem staffSystemFromMei(String mei) {
 /// `layoutMultiPartPages` / `MultiPartView`).
 MultiPartScore multiPartScoreFromMei(String mei) =>
     MultiPartScore.fromStaffSystem(staffSystemFromMei(mei));
-
-/// A tempo can be anchored to a note on any staff. Give every part the same
-/// clock, preferring the upper staff if events at the same onset disagree.
-List<Score> _shareTempos(List<Score> staves) {
-  if (staves.length < 2) return staves;
-  final events = <int, Map<Fraction, Tempo>>{};
-  for (final staff in staves.reversed) {
-    for (final (index, measure) in staff.measures.indexed) {
-      if (measure.tempoChange case final tempo?) {
-        (events[index] ??= {})[Fraction.zero] = tempo;
-      }
-      for (final change in measure.inlineTempos) {
-        (events[index] ??= {})[change.onset] = change.tempo;
-      }
-    }
-  }
-  if (events.isEmpty) return staves;
-  return [
-    for (final staff in staves)
-      staff.copyWith(measures: [
-        for (final (index, measure) in staff.measures.indexed)
-          if (events[index] case final tempos?)
-            _withTempos(measure, tempos)
-          else
-            measure,
-      ]),
-  ];
-}
-
-Measure _withTempos(Measure measure, Map<Fraction, Tempo> tempos) {
-  final onsets = tempos.keys.where((onset) => onset != Fraction.zero).toList()
-    ..sort();
-  return measure.copyWith(
-    tempoChange: tempos[Fraction.zero],
-    inlineTempos: [
-      for (final onset in onsets) InlineTempoChange(onset, tempos[onset]!),
-    ],
-  );
-}
 
 /// Every `<staffDef>` under [scoreDef], in document order, descending through
 /// nested `<staffGrp>`s.
@@ -1442,7 +1404,7 @@ class _MeiReader {
         tempos[Fraction.zero] = tempo;
       }
     }
-    return tempos.isEmpty ? measure : _withTempos(measure, tempos);
+    return tempos.isEmpty ? measure : withMeasureTempoChanges(measure, tempos);
   }
 
   Fraction _tempoOffset(Fraction beat) => beat <= Fraction(1, 1)

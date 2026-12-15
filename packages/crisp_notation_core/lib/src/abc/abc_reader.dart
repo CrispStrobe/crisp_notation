@@ -20,6 +20,7 @@
 /// import. PLAN.md tracks the full ABC coverage toward abcjs parity.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
@@ -177,34 +178,8 @@ class _Tune {
     this.words = const [],
   });
 
-  List<Score> buildScores() {
-    final scores = [for (final id in order) buildScore(id)];
-    if (scores.length == 1) return scores;
-    final changes = abcVoiceTempos(scores);
-    return [
-      for (final score in scores)
-        score.copyWith(
-          tempo: tempoMark,
-          measures: [
-            for (final (index, measure) in score.measures.indexed)
-              if (changes[index] case final tempos?)
-                measure.copyWith(
-                  tempoChange: tempos[Fraction.zero],
-                  inlineTempos: [
-                    for (final onset
-                        in tempos.keys
-                            .where((onset) => onset != Fraction.zero)
-                            .toList()
-                          ..sort())
-                      InlineTempoChange(onset, tempos[onset]!),
-                  ],
-                )
-              else
-                measure,
-          ],
-        ),
-    ];
-  }
+  List<Score> buildScores() =>
+      shareStaffTempoChanges([for (final id in order) buildScore(id)]);
 
   /// Builds the [Score] for one voice [id].
   Score buildScore(String id) {
@@ -1227,14 +1202,7 @@ class _AbcBody {
           voiceOnsets[voice][index]: tempo,
     };
     _pendingTempos.clear();
-    final onsets = changes.keys.where((onset) => onset > Fraction.zero).toList()
-      ..sort();
-    return measure.copyWith(
-      tempoChange: changes[Fraction.zero],
-      inlineTempos: [
-        for (final onset in onsets) InlineTempoChange(onset, changes[onset]!),
-      ],
-    );
+    return withMeasureTempoChanges(measure, changes);
   }
 
   void _readTuplet() {

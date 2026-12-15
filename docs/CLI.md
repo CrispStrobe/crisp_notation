@@ -84,9 +84,9 @@ and moves any tempo change from the same MIDI tick to that barline. A single MID
 track can use up to four notation voices to keep overlapping note lengths.
 If a track needs more voices, the importer uses a single-voice approximation.
 MIDI export applies meter and tempo changes through repeats and sustains
-ties across barlines. MusicXML, MEI, LilyPond, and ABC also carry tempos inside
-a bar. ABC export uses tied fragments to place a `Q:` change during a held
-note. Exported multipart ABC puts the shared tempo changes in the first
+ties across barlines. MusicXML, MEI, LilyPond, ABC, and MuseScore files also
+carry tempos inside a bar. ABC export uses tied fragments to place a `Q:`
+change during a held note. Exported multipart ABC puts the shared tempo changes in the first
 voice.
 Use a notation format to preserve enharmonic spelling, slurs, and page
 breaks. For visual delivery, render the score.

@@ -1,18 +1,12 @@
 /// MuseScore import (subset): a `.mscx` (MuseScore XML) document → [Score].
 ///
-/// Reads the same shared subset the writer emits — clef (with mid-score
-/// changes), key/time signatures, measures, notes/chords, rests, durations
-/// (breve…64th with dots), two voices, ties, pickup measures, articulations
-/// and ornaments — plus the common shapes real MuseScore 3/4 files use for
-/// those (e.g. `<KeySig>` stored as `concertKey`, `accidental` or `subtype`;
-/// whole-measure rests as `durationType>measure`; MuseScore-3 articulation
-/// names). Unsupported markup (slurs, tuplets, lyrics, dynamics, beams,
-/// spanners) is ignored. Pure Dart (web-safe); the
-/// `.mscz` ZIP container is unwrapped in `crisp_notation_cli`.
+/// Reads notation, playback tempo, and common control events from MuseScore
+/// XML in Dart. The `.mscz` ZIP container is unwrapped in `crisp_notation_cli`.
 library;
 
 import 'dart:math';
 
+import '../internal/staff_tempos.dart';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
 import '../layout/multi_part.dart';
@@ -21,6 +15,7 @@ import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
 import '../musicxml/xml_reader.dart';
+import '../smufl/glyph_names.dart';
 import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
@@ -97,10 +92,24 @@ Score scoreFromMscx(String mscx, {int staffIndex = 0}) {
   if (staffIndex < 0 || staffIndex >= staves.length) {
     throw FormatException('Staff $staffIndex not found (${staves.length})');
   }
-  return _StaffReader(staves[staffIndex], _metadataOf(scoreNode),
-          drumset: _drumsetFor(scoreNode, staves[staffIndex]),
-          voltas: _mscxVoltasFor(staves, staffIndex))
-      .read();
+  final division = _mscxDivision(scoreNode);
+  final metadata = _metadataOf(scoreNode);
+  final selected = <int>[];
+  final scores = <Score>[];
+  for (final (index, staff) in staves.indexed) {
+    if (index != staffIndex &&
+        !staff.descendants
+            .any((node) => node.name == 'Tempo' || node.name == 'TempoText')) {
+      continue;
+    }
+    selected.add(index);
+    scores.add(_StaffReader(staff, metadata,
+            drumset: _drumsetFor(scoreNode, staff),
+            voltas: _mscxVoltasFor(staves, index),
+            division: division)
+        .read());
+  }
+  return shareStaffTempoChanges(scores)[selected.indexOf(staffIndex)];
 }
 
 /// Parses a MuseScore `.mscx` document into a [StaffSystem] — one staff per
@@ -127,6 +136,7 @@ StaffSystem staffSystemFromMscx(String mscx) {
       .toList();
   if (staves.isEmpty) throw const FormatException('No <Staff> with measures');
   final base = _metadataOf(scoreNode);
+  final division = _mscxDivision(scoreNode);
   final (rewritten, pendingLinks) = _rewriteCrossStaffChords(staves);
   final recordMaps = [
     for (var i = 0; i < rewritten.length; i++) <XmlNode, String>{}
@@ -140,6 +150,7 @@ StaffSystem staffSystemFromMscx(String mscx) {
         idPrefix: 's${i}e',
         recordIds: recordMaps[i],
         voltas: _mscxVoltasFor(staves, i),
+        division: division,
       ).read(),
   ];
   final crossStaffChords = <CrossStaffChord>[];
@@ -156,7 +167,22 @@ StaffSystem staffSystemFromMscx(String mscx) {
     crossStaffChords
         .add(CrossStaffChord(upperId, lowerId, stemsDown: link.stemsDown));
   }
-  return StaffSystem(readScores, crossStaffChords: crossStaffChords);
+  return StaffSystem(shareStaffTempoChanges(readScores),
+      crossStaffChords: crossStaffChords);
+}
+
+int _mscxDivision(XmlNode score) {
+  final division = int.tryParse(score.childText('Division') ?? '');
+  return division != null && division > 0 ? division : 480;
+}
+
+Fraction? _mscxFraction(String? text) {
+  if (text == null) return null;
+  final parts = text.trim().split('/');
+  if (parts.length != 2) return null;
+  final n = int.tryParse(parts.first.trim());
+  final d = int.tryParse(parts.last.trim());
+  return n == null || d == null || d <= 0 ? null : Fraction(n, d);
 }
 
 /// A MuseScore `.mscx` document → a paginating [MultiPartScore], one part per
@@ -768,12 +794,14 @@ class _StaffReader {
       {this.drumset,
       this.idPrefix = 'e',
       this.recordIds,
+      required this.division,
       Map<int, _MscxVolta>? voltas})
       : voltas = voltas ?? _mscxVoltaSpans(staff);
 
   /// The endings over this staff's bars, by bar index (see
   /// [_mscxVoltasFor]).
   final Map<int, _MscxVolta> voltas;
+  final int division;
 
   /// Element-id prefix, made staff-specific when reading a multi-staff document
   /// so ids stay unique across parts.
@@ -796,6 +824,7 @@ class _StaffReader {
   TimeSignature? _time; // running meter; _leadingTime holds the score's initial
   TimeSignature? _leadingTime;
   Tempo? _tempo;
+  var _measureStart = Fraction.zero;
 
   final _measures = <Measure>[];
   // Slur endpoints in document order: a `<Spanner type="Slur">` with `<next>`
@@ -930,14 +959,7 @@ class _StaffReader {
   /// measure and the lengths that follow, and a location carrying it always
   /// carries the remainder here too. Absent means "fall back to position".
   Fraction? _locationDelta(XmlNode? side) {
-    final text = side?.child('location')?.childText('fractions');
-    if (text == null) return null;
-    final parts = text.split('/');
-    if (parts.length != 2) return null;
-    final n = int.tryParse(parts[0]);
-    final d = int.tryParse(parts[1]);
-    if (n == null || d == null || d == 0) return null;
-    return Fraction(n, d);
+    return _mscxFraction(side?.child('location')?.childText('fractions'));
   }
 
   /// Element order and onset, for pairing spans.
@@ -1063,7 +1085,13 @@ class _StaffReader {
     final pickup = measureNode.attributes.containsKey('len');
     Clef? clefChange;
     KeySignature? keyChange;
-    Tempo? measureTempo;
+    final tempoMarks = <({
+      int voice,
+      int boundary,
+      int tickBoundary,
+      Fraction offset,
+      Tempo tempo,
+    })>[];
     final inlineClefs = <InlineClefChange>[];
     TimeSignature? timeChange;
 
@@ -1104,6 +1132,15 @@ class _StaffReader {
       // a chord symbol between two notes by stepping forward, writing the
       // `<Harmony>`, and stepping back.
       var locationShift = Fraction.zero;
+      var tempoShift = Fraction.zero;
+      var tickBoundary = 0;
+      void setLegacyTick(String? text) {
+        final tick = int.tryParse(text?.trim() ?? '');
+        if (tick == null || tick < 0) return;
+        tickBoundary = elements.length;
+        tempoShift = Fraction(tick, 4 * division) - _measureStart;
+      }
+
       var pendingGraceStyle = GraceStyle.acciaccatura;
       // A <Dynamic> applies to the next principal chord.
       String? pendingDynamic;
@@ -1392,13 +1429,13 @@ class _StaffReader {
               ));
             }
           case 'location':
-            // `<location><fractions>1/8</fractions></location>` steps the
-            // voice's position; only a chord symbol's place reads it.
-            final f = RegExp(r'^\s*(-?\d+)/(\d+)\s*$')
-                .firstMatch(node.childText('fractions') ?? '');
-            if (f != null && int.parse(f[2]!) != 0) {
-              locationShift += Fraction(int.parse(f[1]!), int.parse(f[2]!));
+            if (_mscxFraction(node.childText('fractions')) case final shift?) {
+              locationShift += shift;
+              tempoShift += shift;
             }
+          case 'tick':
+            // Older scores use an absolute tick to reposition the voice.
+            setLegacyTick(node.text);
           case 'StaffText':
             // Precedes the chord it belongs to, like `<Harmony>` and
             // `<Dynamic>`, so it is held until that chord arrives.
@@ -1436,18 +1473,16 @@ class _StaffReader {
             locationShift = Fraction.zero;
             if (rest.id != null) recordIds?[node] = rest.id!;
             attachPendingSpanners(rest.id);
-          case 'Tempo':
-            // <tempo> is quarter-notes per second → bpm. ⚠️ POSITION decides
-            // which it is, not order: a piece whose only marking is a
-            // mid-score change has no earlier <Tempo>, so "is this the first?"
-            // would file it as the score tempo.
-            final t = double.tryParse(node.childText('tempo') ?? '');
-            if (t != null) {
-              if (_measures.isEmpty && elements.isEmpty) {
-                _tempo ??= Tempo(t * 60);
-              } else {
-                measureTempo = Tempo(t * 60);
-              }
+          case 'Tempo' || 'TempoText' when v < 4:
+            setLegacyTick(node.childText('tick'));
+            if (_tempoOf(node) case final tempo?) {
+              tempoMarks.add((
+                voice: v,
+                boundary: elements.length,
+                tickBoundary: tickBoundary,
+                offset: tempoShift,
+                tempo: tempo,
+              ));
             }
           case 'Tuplet':
             final actual = int.tryParse(node.childText('actualNotes') ?? '');
@@ -1536,7 +1571,7 @@ class _StaffReader {
         (measureVolta == null
             ? null
             : _mscxVoltaOf(measureVolta, closedByDefault: true));
-    _measures.add(Measure(
+    final measure = Measure(
       byVoice.isEmpty ? const [] : byVoice[0],
       voice2: byVoice.length > 1 ? byVoice[1] : const [],
       voice3: byVoice.length > 2 ? byVoice[2] : const [],
@@ -1545,7 +1580,6 @@ class _StaffReader {
       inlineClefs: inlineClefs,
       keyChange: keyChange,
       timeChange: timeChange,
-      tempoChange: measureTempo,
       tuplets: tuplets,
       pickup: pickup,
       startRepeat: measureNode.child('startRepeat') != null,
@@ -1557,7 +1591,56 @@ class _StaffReader {
       voltaNumbers: ending?.numbers ?? const [],
       voltaText: ending?.text,
       voltaOpenEnd: ending?.openEnd ?? false,
-    ));
+    );
+    final changes = <Fraction, Tempo>{};
+    if (tempoMarks.isNotEmpty) {
+      for (var voice = 0; voice < 4; voice++) {
+        final onsets = [Fraction.zero];
+        for (var i = 0; i < measure.voiceAt(voice).length; i++) {
+          onsets
+              .add(onsets.last + measure.effectiveDurationAt(i, voice: voice));
+        }
+        for (final mark in tempoMarks.where((mark) => mark.voice == voice)) {
+          final at =
+              onsets[mark.boundary] - onsets[mark.tickBoundary] + mark.offset;
+          if (at >= Fraction.zero) changes.putIfAbsent(at, () => mark.tempo);
+        }
+      }
+    }
+    if (_measures.isEmpty) _tempo = changes.remove(Fraction.zero);
+    _measures.add(
+        changes.isEmpty ? measure : withMeasureTempoChanges(measure, changes));
+    _measureStart += _mscxFraction(measureNode.attributes['len']) ??
+        (_time ?? TimeSignature.fourFour).toFraction();
+  }
+
+  static Tempo? _tempoOf(XmlNode node) {
+    if (node.childText('play')?.trim() == '0') return null;
+    final qps = double.tryParse(node.childText('tempo') ?? '2');
+    if (qps == null || !qps.isFinite || qps <= 0) return null;
+    final qpm = qps * 60;
+    if (!qpm.isFinite) return null;
+    final printed = node.childText('visible')?.trim() != '0';
+    final text = node.child('text');
+    final symbols = [
+      if (text != null)
+        for (final sym in text.descendants.where((n) => n.name == 'sym'))
+          sym.text.trim(),
+    ];
+    if (printed && symbols.isNotEmpty) {
+      final beat = DurationBase.values
+          .where((value) => SmuflGlyph.metronomeNote(value) == symbols.first)
+          .firstOrNull;
+      if (beat != null) {
+        final dots = symbols
+            .where((name) => name == 'metAugmentationDot')
+            .length
+            .clamp(0, 2);
+        final value = NoteDuration(beat, dots: dots).toFraction().toDouble();
+        return Tempo(qpm / (4 * value), beatUnit: beat, dots: dots);
+      }
+    }
+    return Tempo(qpm, printed: printed);
   }
 
   static final _navMarks = {for (final n in NavigationMark.values) n.name: n};

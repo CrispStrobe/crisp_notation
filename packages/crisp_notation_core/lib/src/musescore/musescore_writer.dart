@@ -1,26 +1,23 @@
 /// MuseScore export: [Score] → a `.mscx` (MuseScore XML) document, a
 /// **subset** codec that round-trips through `scoreFromMscx`.
 ///
-/// Covers the shared musical data: clef (with mid-score changes), key and
-/// time signatures (numeric; `.common`/`.cut` degrade to numeric 4/4 · 2/2),
-/// measures, notes/chords, rests, durations (breve…64th with dots), up to
-/// four voices, ties, pickup measures, articulations and ornaments (both as
-/// `<Articulation>` SMuFL subtypes), tuplets (`<Tuplet>`/`<endTuplet>`) and
-/// slurs (`<Spanner type="Slur">`). Lyrics, dynamics, grace notes and
-/// repeat/navigation structure are out of scope (dropped on this hop). Pure
-/// Dart (web-safe); the `.mscz` ZIP container is handled in `crisp_notation_cli`.
+/// Writes notation, tempo events, and common spanners in Dart. The
+/// `.mscz` ZIP container is handled in `crisp_notation_cli`.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
 import '../layout/multi_part.dart';
 import '../layout/staff_system.dart' show StaffBracketKind;
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
+import '../smufl/glyph_names.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 
 /// The MuseScore file-format version this writer targets.
@@ -235,7 +232,8 @@ String multiPartToMscx(MultiPartScore multiPart, {List<String>? partNames}) {
     _MscxWriter(parts[p], out,
             ownStaffIndex: p,
             crossMoves: crossMoves,
-            crossSuppress: crossSuppress)
+            crossSuppress: crossSuppress,
+            tempoStaves: p == 0 ? parts : const [])
         .write();
     out.writeln('    </Staff>');
   }
@@ -356,6 +354,8 @@ class _MscxWriter {
   /// because they are a cross-staff chord's LOWER half, written instead on
   /// the upper half's staff (see [crossMoves] there).
   final Set<String> crossSuppress;
+  final Map<int, Map<Fraction, Tempo>> tempoBars;
+  final Tempo? openingTempo;
   // Slur spanner offsets by note id: the start note carries a `<next>` to the
   // end, the end note a `<prev>` back. The offset is the whole-note distance
   // between their onsets.
@@ -498,7 +498,13 @@ class _MscxWriter {
   _MscxWriter(this.score, this.out,
       {this.ownStaffIndex = 0,
       this.crossMoves = const {},
-      this.crossSuppress = const {}}) {
+      this.crossSuppress = const {},
+      List<Score>? tempoStaves})
+      : tempoBars = mergeStaffTempoChanges(tempoStaves ?? [score]),
+        openingTempo = (tempoStaves ?? [score])
+            .map((staff) => staff.tempo)
+            .nonNulls
+            .firstOrNull {
     // ⚠️ NO early-out on "which spanner lists are empty". There used to be one
     // naming slurs/hairpins/pedals/ottavas, so adding glissandi built no onset
     // map at all for a score that carried only those — every span silently
@@ -719,20 +725,17 @@ class _MscxWriter {
       out.writeln('          <TimeSig>$sub<sigN>${time.beats}</sigN>'
           '<sigD>${time.beatUnit}</sigD></TimeSig>');
     }
-    // MuseScore <tempo> is quarter-notes per second. Only the score's INITIAL
-    // tempo was written, so every mid-score marking was dropped on export.
-    final tempoHere = index == 0 ? score.tempo : measure.tempoChange;
-    if (tempoHere != null) {
-      out.writeln('          <Tempo><tempo>${tempoHere.quarterBpm / 60}</tempo>'
-          '<followText>1</followText></Tempo>');
-    }
-
     // Each voice gets ONLY its own spans. A TupletSpan addresses one voice by
     // index, so the whole list stamps an inner voice's triplet onto voice 1's
     // notes; and inner voices used to get no spans at all, which silently
     // un-tripleted every tuplet they had.
     _writeElements(_withCrossSuppressed(measure.elements),
-        tuplets: measure.tupletsForVoice(0), inlineClefs: measure.inlineClefs);
+        tuplets: measure.tupletsForVoice(0),
+        inlineClefs: measure.inlineClefs,
+        tempos: {
+          if (index == 0 && openingTempo != null) Fraction.zero: openingTempo!,
+          ...?tempoBars[index],
+        });
     out.writeln('        </voice>');
 
     // A MuseScore `<voice>` carries no number, so POSITION is its identity: an
@@ -822,7 +825,8 @@ class _MscxWriter {
 
   void _writeElements(List<MusicElement> elements,
       {List<TupletSpan> tuplets = const [],
-      List<InlineClefChange> inlineClefs = const []}) {
+      List<InlineClefChange> inlineClefs = const [],
+      Map<Fraction, Tempo> tempos = const {}}) {
     // A MID-BAR clef is a `<Clef>` at its own onset inside the voice, not a
     // measure-level one — writing it at the barline re-clefs every note before
     // it.
@@ -833,9 +837,29 @@ class _MscxWriter {
     // of 37 clef changes in one corpus file, identically in every format.
     final pendingClefs = [...inlineClefs]
       ..sort((a, b) => a.onset.compareTo(b.onset));
+    final marks = tempos.entries
+        .where((mark) => mark.key >= Fraction.zero)
+        .toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final timed = marks.isEmpty ? null : Measure(elements, tuplets: tuplets);
+    var clock = Fraction.zero;
+    var tempoIndex = 0;
+    void temposBefore(Fraction? end) {
+      while (tempoIndex < marks.length &&
+          (end == null || marks[tempoIndex].key < end)) {
+        final mark = marks[tempoIndex++];
+        _writeTempo(mark.value, mark.key - clock);
+      }
+    }
+
     var at = Fraction.zero;
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
+      if (timed != null) {
+        final end = clock + timed.effectiveDurationAt(i);
+        temposBefore(end);
+        clock = end;
+      }
       while (pendingClefs.isNotEmpty && !(at < pendingClefs.first.onset)) {
         final ic = pendingClefs.removeAt(0);
         out.writeln('          <Clef>'
@@ -1012,6 +1036,7 @@ class _MscxWriter {
         if (t.endIndex == i) out.writeln('          <endTuplet/>');
       }
     }
+    temposBefore(null);
     // ⚠️ A clef at the bar's END onset sits PAST the last element, so the loop
     // never reaches it — that is where kern puts a `*clef` announced at the
     // end of a measure, and it was 22 of 37 in one file.
@@ -1021,6 +1046,29 @@ class _MscxWriter {
           '<transposingClefType>${_clefCodes[ic.clef] ?? 'G'}'
           '</transposingClefType></Clef>');
     }
+  }
+
+  void _writeTempo(Tempo tempo, Fraction offset) {
+    // The relative move places the mark at its own position, then restores
+    // the voice cursor so even a held note can span the tempo change.
+    void move(Fraction by) {
+      if (by == Fraction.zero) return;
+      out.writeln('          <location><fractions>${_fraction(by)}'
+          '</fractions></location>');
+    }
+
+    move(offset);
+    final beat = SmuflGlyph.metronomeNote(tempo.beatUnit);
+    final dots = tempo.dots == 0
+        ? ''
+        : '<sym>space</sym>${'<sym>metAugmentationDot</sym>' * tempo.dots}';
+    final bpm = tempo.bpm == tempo.bpm.roundToDouble()
+        ? tempo.bpm.round().toString()
+        : tempo.bpm.toString();
+    out.writeln('          <Tempo><tempo>${tempo.quarterBpm / 60}</tempo>'
+        '${tempo.printed ? '' : '<visible>0</visible>'}'
+        '<text><sym>$beat</sym>$dots = $bpm</text></Tempo>');
+    move(Fraction.zero - offset);
   }
 
   /// The `<baseNote>` of tuplet [span] over [elements]: the value of each of

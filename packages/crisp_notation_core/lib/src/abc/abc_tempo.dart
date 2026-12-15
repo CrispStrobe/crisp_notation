@@ -6,27 +6,8 @@
 /// how the duration tables in this repo drifted apart, so they live together.
 library;
 
-import '../model/score.dart';
 import '../theory/duration.dart';
-import '../theory/fraction.dart';
 import '../theory/tempo.dart';
-
-/// One tune-wide clock for parallel voices. The first voice takes precedence
-/// when more than one states a tempo for the same position.
-Map<int, Map<Fraction, Tempo>> abcVoiceTempos(List<Score> voices) {
-  final bars = <int, Map<Fraction, Tempo>>{};
-  for (final voice in voices.reversed) {
-    for (final (index, measure) in voice.measures.indexed) {
-      if (measure.tempoChange case final tempo?) {
-        (bars[index] ??= {})[Fraction.zero] = tempo;
-      }
-      for (final change in measure.inlineTempos) {
-        (bars[index] ??= {})[change.onset] = change.tempo;
-      }
-    }
-  }
-  return bars;
-}
 
 /// The metronome mark and label in a `Q:` value.
 ///

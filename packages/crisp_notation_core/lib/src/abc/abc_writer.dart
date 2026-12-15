@@ -9,6 +9,7 @@
 /// round-trips through ABC for the data ABC can represent.
 library;
 
+import '../internal/staff_tempos.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
@@ -85,7 +86,7 @@ String multiPartScoreToAbc(
             : parts[i].metadata.instrument ?? 'Part ${i + 1}',
       ),
   ]);
-  final tempoBars = abcVoiceTempos(parts);
+  final tempoBars = mergeStaffTempoChanges(parts);
   for (var i = 0; i < parts.length; i++) {
     final part = parts[i];
     out.writeln('V:${i + 1}');
@@ -185,7 +186,7 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
   // written bare and read back a semitone off.
   var currentKey = score.keySignature;
   var meter = score.timeSignature;
-  final tempoBars = sharedTempos ?? abcVoiceTempos([score]);
+  final tempoBars = sharedTempos ?? mergeStaffTempoChanges([score]);
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
     meter = measure.timeChange ?? meter;

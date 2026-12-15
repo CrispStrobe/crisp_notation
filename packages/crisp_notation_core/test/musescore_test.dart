@@ -113,6 +113,96 @@ void main() {
     expect(back, source);
   });
 
+  test('tempo changes survive during held notes, with their visibility', () {
+    final base = Score.simple(
+      notes: 'c4:h d4:h',
+      tempo: const Tempo(120),
+      timeSignature: TimeSignature.fourFour,
+    );
+    final events = [
+      InlineTempoChange(Fraction(1, 32), const Tempo(60, printed: false)),
+      InlineTempoChange(Fraction(3, 8),
+          const Tempo(100, beatUnit: DurationBase.eighth, dots: 1)),
+    ];
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(inlineTempos: events),
+    ]);
+    final mscx = scoreToMscx(source);
+    expect(mscx, contains('<fractions>1/32</fractions>'));
+    expect(mscx, contains('<fractions>-1/32</fractions>'));
+    expect(mscx, contains('<visible>0</visible>'));
+    expect(mscx, contains('<sym>metNote8thUp</sym>'));
+    final back = scoreFromMscx(mscx);
+    expect(back, source);
+    final schedule = playbackSchedule(back);
+    expect(schedule.tempoMap.secondsAt(schedule.timeline.last.start),
+        closeTo(1.8375, 1e-9));
+  });
+
+  test('a tempo in another staff follows its effective tuplet onset', () {
+    const mscx = '''
+<museScore version="4.20"><Score><Division>480</Division>
+  <Staff id="1"><Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Tempo><tempo>2</tempo></Tempo>
+    <Chord><durationType>whole</durationType><Note><pitch>72</pitch></Note></Chord>
+  </voice></Measure></Staff>
+  <Staff id="2"><Measure><voice>
+    <Tuplet><actualNotes>3</actualNotes><normalNotes>2</normalNotes><baseNote>eighth</baseNote></Tuplet>
+    <Rest><durationType>eighth</durationType></Rest>
+    <TempoText><tempo>1</tempo></TempoText>
+    <Chord><durationType>eighth</durationType><Note><pitch>62</pitch></Note></Chord>
+    <Rest><durationType>eighth</durationType></Rest>
+    <endTuplet/>
+    <Rest><durationType>half</durationType><dots>1</dots></Rest>
+  </voice></Measure></Staff>
+</Score></museScore>
+''';
+    final expected = [
+      InlineTempoChange(Fraction(1, 12), const Tempo(60)),
+    ];
+    final multi = multiPartScoreFromMscx(mscx);
+    final exported = multiPartToMscx(multi);
+    expect(RegExp(r'<Tempo>').allMatches(exported), hasLength(2));
+    for (final part in [
+      ...multi.parts,
+      ...multiPartScoreFromMscx(exported).parts,
+      scoreFromMscx(mscx, staffIndex: 1),
+    ]) {
+      expect(part.tempo, const Tempo(120));
+      expect(part.measures.single.inlineTempos, expected);
+    }
+  });
+
+  test('legacy tick tempos use the file division and the pickup length', () {
+    final score = scoreFromMscx('''
+<museScore version="2.06"><Score><Division>96</Division>
+  <Staff id="1">
+    <Measure len="1/4">
+      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch></Note></Chord>
+    </Measure>
+    <Measure>
+      <Tempo><tick>144</tick><tempo>1</tempo></Tempo>
+      <Chord><durationType>whole</durationType><Note><pitch>62</pitch></Note></Chord>
+    </Measure>
+  </Staff>
+</Score></museScore>
+''');
+    expect(score.tempo, isNull);
+    expect(score.measures.last.tempoChange, isNull);
+    expect(score.measures.last.inlineTempos,
+        [InlineTempoChange(Fraction(1, 8), const Tempo(60))]);
+  });
+
+  test('the first measure may supply a tempo without a score tempo', () {
+    final base = Score.simple(notes: 'c4:w');
+    final source = base.copyWith(measures: [
+      base.measures.single.copyWith(tempoChange: const Tempo(92)),
+    ]);
+    expect(scoreFromMscx(scoreToMscx(source)).tempo, const Tempo(92));
+  });
+
   test('tpc encodes the spelling (C=14, F=13, F#=20, B♭=12, C#=21)', () {
     expect(tpcOf(const Pitch(Step.c)), 14);
     expect(tpcOf(const Pitch(Step.f)), 13);
