@@ -85,6 +85,10 @@ The layout supports staff and percussion notation, grand staff,
 cross-staff notation, dynamics, lyrics, harmony symbols, and tablature with
 optional string assignments. For tablature, set a `Tuning` and preserve
 `TabVoicing` when you need the exact strings from an imported score.
+A `NoteElement.tieToNext` ties matching pitches on consecutive notes
+in the same voice. When a legacy Guitar Pro chord sustains some matching
+pitches and reattacks others, import keeps the frets and plays the chord
+tones as separate attacks.
 
 ## Read and write complete scores
 

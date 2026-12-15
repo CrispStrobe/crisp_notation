@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Recover tied frets and preserve same-voice sustains when importing legacy Guitar Pro files.
 - Draw tablature ties between matching pitches and carry their string assignments across chords and barlines.
 - Choose tablature strings across voices while honoring written assignments and accounting for held notes.
 - Render every voice in tablature with aligned onsets, separate rhythms, and spacing for simultaneous frets on one string.

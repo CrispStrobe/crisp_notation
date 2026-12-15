@@ -14,7 +14,7 @@
 /// notice, lyric, RSE and page-setup blocks, shared tempo events from mix-table
 /// changes, per-track tunings and master bars. It reads notes as
 /// **string + fret → pitch** through each track's tuning, with durations,
-/// rests, chords, both GP5 voices, and common techniques (bend, slide → glissando,
+/// rests, chords, ties, both GP5 voices, and common techniques (bend, slide → glissando,
 /// hammer-on/pull-off → slur, vibrato, palm-mute, let-ring, dead note and the
 /// natural / artificial / pinch harmonics). Blocks the model does not represent
 /// are parsed only as far as needed to stay byte-aligned, then discarded.
@@ -209,8 +209,10 @@ class _BeatFx {
   const _BeatFx(this.vibrato, this.harmonic);
 }
 
-/// Pending note-to-note techniques and open brackets in one voice.
+/// Previous notes and pending techniques in one voice.
 class _VoiceEffects {
+  final fretByString = <int, ({int fret, String elementId})>{};
+  ({List<MusicElement> lane, int index})? previous;
   String? hammer;
   String? slide;
   (String, String)? palmMute;
@@ -484,6 +486,9 @@ class _GpReader {
         }
         if (v5 && !c.atEnd) c.u8(); // per-measure/track separator
       }
+      for (final (voice, lane) in elements.indexed) {
+        if (lane.isEmpty) _voiceEffects[voice].previous = null;
+      }
       final measure = Measure(
         elements[0],
         voice2: elements[1],
@@ -544,6 +549,7 @@ class _GpReader {
       if (status == 2 || notes.isEmpty) {
         final id = _newId();
         target.add(RestElement(duration, id: id));
+        effects.previous = null;
         _advanceSpans(effects, id, palmMute: false, letRing: false);
       } else {
         _addBeatNotes(target, duration, notes, beatFx, effects);
@@ -554,13 +560,37 @@ class _GpReader {
 
   void _addBeatNotes(List<MusicElement> target, NoteDuration duration,
       List<_Note> notes, _BeatFx beatFx, _VoiceEffects effects) {
-    // Keep (pitch, string) paired through the by-pitch sort so the string
-    // assignment can be recorded as a TabVoicing (preserves the file's fingering).
-    final placed = [
-      for (final n in notes)
-        (_pitchFromMidi(_tuningOf(n.string) + n.fret), n.string, n),
-    ]..sort((a, b) => a.$1.midiNumber.compareTo(b.$1.midiNumber));
-    final pitches = [for (final p in placed) p.$1];
+    // A tie destination carries the fret of the last note on its string.
+    // The fret byte on the destination can be a placeholder.
+    final placed = notes.map((note) {
+      final tiedFret =
+          note.type == 2 ? effects.fretByString[note.string]?.fret : null;
+      final fret = tiedFret ?? note.fret;
+      return (
+        pitch: _pitchFromMidi(_tuningOf(note.string) + fret),
+        note: note,
+        fret: fret,
+      );
+    }).toList()
+      ..sort((a, b) => a.pitch.midiNumber.compareTo(b.pitch.midiNumber));
+
+    if (effects.previous case (:final lane, :final index)) {
+      final origin = lane[index] as NoteElement;
+      final oldPitches = origin.pitches.toSet();
+      final shared = placed.where((tone) => oldPitches.contains(tone.pitch));
+      // The score tie connects all matching pitches. When a chord attacks
+      // some of those pitches again, keep the attacks rather than tying them.
+      if (shared.isNotEmpty &&
+          shared.every((tone) =>
+              tone.note.type == 2 &&
+              effects.fretByString[tone.note.string]?.elementId == origin.id)) {
+        // The source may be in an earlier measure. Its lane is still owned
+        // by the reader until the score is returned.
+        lane[index] = origin.copyWith(tieToNext: true);
+      }
+    }
+
+    final pitches = [for (final tone in placed) tone.pitch];
     // Fingerings ride the same sort, so digit i belongs to pitch i. A partly
     // fingered chord yields nothing rather than a guess — see the same rule in
     // gpif.dart; a missing digit cannot be invented as 0 without claiming an
@@ -568,9 +598,9 @@ class _GpReader {
     final fingerings = <int>[];
     var anyFinger = false;
     for (final p in placed) {
-      final f = p.$3.leftFinger;
+      final f = p.note.leftFinger;
       if (f == null) {
-        if (p.$3.fret == 0) {
+        if (p.fret == 0) {
           fingerings.add(0);
           continue;
         }
@@ -591,7 +621,11 @@ class _GpReader {
         fingerings: fingerings,
       ),
     );
-    _voicings.add(TabVoicing(id, [for (final p in placed) p.$2]));
+    effects.previous = (lane: target, index: target.length - 1);
+    for (final tone in placed) {
+      effects.fretByString[tone.note.string] = (fret: tone.fret, elementId: id);
+    }
+    _voicings.add(TabVoicing(id, [for (final p in placed) p.note.string]));
 
     // A pending hammer / slide from an earlier beat resolves onto this note.
     if (effects.hammer case final start?) {

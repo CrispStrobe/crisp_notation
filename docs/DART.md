@@ -87,7 +87,8 @@ For legacy `.gp3`, `.gp4`, and `.gp5`, use `gpToMultiPart` or the
 version-specific `gp3ToScore`, `gp4ToScore`, or `gp5ToScore` with
 `trackIndex`. Each track uses the file's shared tempo changes. GP5 places
 the second voice in `Measure.voice2`, with its own tuplets and playing
-technique endpoints.
+technique endpoints. Legacy tie destinations recover their pitch and fret
+from the preceding note on the same string in that voice.
 For single-score MIDI export use `scoreToMidi`. For braille use
 `scoreToBraille` or `multiPartToBraille`. Conversion preserves the
 features both the model and the destination format can represent.
