@@ -907,7 +907,6 @@ String _element(MusicElement element, Map<String, String> slurStarts,
     return '$pre' '$kind${_dur(element.duration)}$slur$extra';
   }
   final note = element as NoteElement;
-  final tie = note.tieToNext ? '~' : '';
   // ⚠️ A note that STARTS a trill extension must not also emit `\trill`:
   // `\startTrillSpan` already draws the "tr" and the wavy line, so both would
   // print the sign twice. An extended trill is the span alone — the same
@@ -947,11 +946,17 @@ String _element(MusicElement element, Map<String, String> slurStarts,
   // and the duration.
   final forced = note.showAccidental == true ? '!' : '';
   if (note.pitches.length == 1) {
+    final pitch = note.pitches.single;
+    final tie = note.tiesPitchToNext(pitch) ? '~' : '';
     return '$pre$waitOn$arpDir$cueTweak$headTweak$grace'
-        '${_pitch(note.pitches.single)}$forced'
+        '${_pitch(pitch)}$forced'
         '${_dur(note.duration)}$trem$noteMarks$tie$slur$extra$waitOff';
   }
-  final inner = note.pitches.map((p) => '${_pitch(p)}$forced').join(' ');
+  final tie = note.tieToNext ? '~' : '';
+  final inner = note.pitches.map((p) {
+    final pitchTie = !note.tieToNext && note.tiedPitches.contains(p) ? '~' : '';
+    return '${_pitch(p)}$forced$pitchTie';
+  }).join(' ');
   return '$pre$waitOn$arpDir$cueTweak$headTweak$grace<$inner>'
       '${_dur(note.duration)}$trem$noteMarks$tie$slur$extra$waitOff';
 }

@@ -88,11 +88,14 @@ optional string assignments. For tablature, set a `Tuning` and preserve
 `NoteElement.tieToNext` ties all matching pitches on consecutive notes in
 the same voice. Use `withTiedPitches` to select which chord tones continue.
 Staff layout, tablature, and MIDI use that selection. MusicXML, MEI,
-MuseScore, Humdrum `**kern`, and GPIF read and write individual chord ties.
+MuseScore, Humdrum `**kern`, LilyPond, and GPIF read and write individual
+chord ties.
 The legacy Guitar Pro reader recovers them from each string's tie destination.
 MEI stores ties on individual notes within a chord. Humdrum marks the tied
 pitch's subtoken with `[` at the start, `_` in the middle, and `]` at the end.
 For example, `2c [2e` followed by `2c 2e]` sustains E4 and reattacks C4.
+In LilyPond, `<c' e'~>2 <c' e'>2` expresses the same tie. Putting the
+`~` after the chord duration ties every matching pitch.
 
 ## Read and write complete scores
 

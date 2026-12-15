@@ -447,8 +447,10 @@ class LilyPondParser {
         case LyNote(:final pitch, :final duration, :final scripts):
           list[j] = LyNote(pitch, duration, [...scripts, '~']);
           return true;
-        case LyChord(:final pitches, :final duration, :final scripts):
-          list[j] = LyChord(pitches, duration, [...scripts, '~']);
+        case final LyChord chord:
+          list[j] = LyChord(
+              chord.pitches, chord.duration, [...chord.scripts, '~'],
+              tiedPitchIndices: chord.tiedPitchIndices);
           return true;
         // Dynamics, `\fermata`, `\(`, a direction's text or markup.
         case LyCommand(:final args) when args.isEmpty:
@@ -476,6 +478,7 @@ class LilyPondParser {
 
   LyNode _parseChord() {
     final pitches = <String>[];
+    final tiedPitchIndices = <int>{};
     while (_pos < tokens.length) {
       final t = _peek();
       if (t.kind == TokenKind.eof) break;
@@ -503,7 +506,9 @@ class LilyPondParser {
         _advance(2);
         continue;
       }
-      if (t.kind == TokenKind.word) {
+      if (t.kind == TokenKind.symbol && t.value == '~' && pitches.isNotEmpty) {
+        tiedPitchIndices.add(pitches.length - 1);
+      } else if (t.kind == TokenKind.word) {
         // `<b,g>`: LilyPond needs no space after an octave mark or a forced
         // accidental, so one word can hold two pitches. Read as one, `b,g`
         // was no pitch at all and threw `\relative` two octaves off.
@@ -537,7 +542,8 @@ class LilyPondParser {
       duration = dur;
     }, scripts);
 
-    return LyChord(pitches, duration, scripts);
+    return LyChord(pitches, duration, scripts,
+        tiedPitchIndices: Set.unmodifiable(tiedPitchIndices));
   }
 
   /// A note or rest with its duration, run straight into the next word.

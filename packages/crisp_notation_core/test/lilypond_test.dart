@@ -1,8 +1,6 @@
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
 
-/// LilyPond is export-only (its input is a full language), so these assert the
-/// generated `.ly` contains the expected constructs rather than round-tripping.
 void main() {
   test('emits version, staff, clef, key and time', () {
     final ly = scoreToLilyPond(Score.simple(
@@ -42,6 +40,38 @@ void main() {
     expect(ly, contains('r4')); // rest
     expect(ly, contains("c'\\breve")); // breve
     expect(ly, contains("c'4~")); // tie
+  });
+
+  test('individual chord ties survive relative pitches and a barline', () {
+    final score = scoreFromLilyPond(r"""
+\language "english"
+\relative c' { \time 2/4 <c e fs~>2 | <c e fs>2 }
+""");
+    const fSharp = Pitch(Step.f, octave: 4, alter: 1);
+    final origin = score.measures.first.elements.single as NoteElement;
+    expect(origin.tiedPitches, {fSharp});
+    expect(origin.tieToNext, isFalse);
+    final ly = scoreToLilyPond(score);
+    expect(ly, contains("<c' e' fis'~>2"));
+    expect(ly, contains("<c' e' fis'>2"));
+    final back = scoreFromLilyPond(ly);
+    final chord = back.measures.first.elements.single as NoteElement;
+    expect(chord.pitches, origin.pitches);
+    expect(chord.tiedPitches, {fSharp});
+    expect((back.measures.last.elements.single as NoteElement).hasOutgoingTie,
+        isFalse);
+  });
+
+  test('only the final fragment of a split chord has its individual ties', () {
+    final score = scoreFromLilyPond(r"{ \time 4/4 r2 <c' e'~>1 <c' e'>2 }");
+    final chords = score.measures
+        .expand((m) => m.elements.whereType<NoteElement>())
+        .toList();
+    expect(chords, hasLength(3));
+    expect(chords.map((n) => n.tieToNext), [true, false, false]);
+    expect(chords[1].tiedPitches, {Pitch.parse('e4')});
+    expect(chords[2].tiedPitches, isEmpty);
+    expect(scoreToLilyPond(score), contains("<c' e'>2~"));
   });
 
   test('two voices use the polyphony construct', () {

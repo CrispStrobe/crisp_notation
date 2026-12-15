@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve individual chord ties when importing and exporting LilyPond.
 - Preserve individual chord ties across barlines and voices in Humdrum `**kern`.
 - Preserve individual chord ties and both tie endpoints in MuseScore files.
 - Preserve individual chord ties and their continuation across barlines in MEI.

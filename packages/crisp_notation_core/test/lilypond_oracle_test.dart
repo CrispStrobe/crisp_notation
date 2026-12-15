@@ -79,9 +79,7 @@ void main() {
         final fromGrace = e.pitchesTiedFromGrace;
         for (final p in e.pitches) {
           if (fromGrace.contains(p)) continue;
-          if (before is NoteElement &&
-              before.tieToNext &&
-              before.pitches.contains(p)) {
+          if (before is NoteElement && before.tiesPitchToNext(p)) {
             continue;
           }
           if (!struck.add((n.start, p.midiNumber))) continue;

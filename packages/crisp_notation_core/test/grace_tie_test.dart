@@ -119,6 +119,14 @@ void main() {
   });
 
   group('LilyPond', () {
+    test('a grace chord ties only the pitch marked inside the chord', () {
+      final e = _first(scoreFromLilyPond(r"""
+{ \grace { <d'' g''~>16 } <d'' g''>4 }"""));
+      expect(e.graceNotes, [_d5, _g5]);
+      expect(e.graceTiesToMain, {1});
+      expect(e.pitchesTiedFromGrace, [_g5]);
+    });
+
     test('under tieWaitForNote every tied grace reaches the principal', () {
       final e = _first(scoreFromLilyPond(r"""
 { \time 6/8 \set tieWaitForNote = ##t

@@ -94,8 +94,12 @@ class LyChord extends LyNode {
   /// Attached scripts/articulations shared by the chord.
   final List<String> scripts;
 
+  /// Indices of pitches marked with an individual tie inside the chord.
+  final Set<int> tiedPitchIndices;
+
   /// Builds a chord from its [pitches], optional [duration] and [scripts].
-  const LyChord(this.pitches, this.duration, this.scripts);
+  const LyChord(this.pitches, this.duration, this.scripts,
+      {this.tiedPitchIndices = const {}});
 }
 
 /// A double-quoted string literal (its [value] already unquoted).

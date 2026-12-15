@@ -153,8 +153,9 @@ LyNoteLanguage? _languageNamed(String name) =>
       }
       out.add(switch (n) {
         LyNote() => LyNote(spell(n.pitch), n.duration, n.scripts),
-        LyChord() =>
-          LyChord([for (final p in n.pitches) spell(p)], n.duration, n.scripts),
+        LyChord() => LyChord(
+            [for (final p in n.pitches) spell(p)], n.duration, n.scripts,
+            tiedPitchIndices: n.tiedPitchIndices),
         LyBlock() => LyBlock(walk(n.children)),
         LySimultaneous() => LySimultaneous(walk(n.children)),
         LyScore() => LyScore(walk(n.contents)),
@@ -4290,7 +4291,11 @@ class _LilyPondReader {
         _openGlissFrom = null;
       }
       final head = _takeHead();
-      final tied = chord.scripts.contains('~');
+      final tiedPitches = {
+        for (final index in chord.tiedPitchIndices) pitches[index],
+      };
+      final tied =
+          chord.scripts.contains('~') || pitches.every(tiedPitches.contains);
       _addAtRunning(
         _writtenDur,
         id,
@@ -4304,7 +4309,8 @@ class _LilyPondReader {
           fingerings: first ? _fingeringsFrom(chord.scripts) : const [],
           tremolo: _tremoloSlashes ?? _tremoloFrom(chord.scripts),
           notehead: head,
-          tieToNext: last ? tied : true,
+          tieToNext: !last || tied,
+          tiedPitches: last && !tied ? Set.unmodifiable(tiedPitches) : const {},
           showAccidental: first &&
                   (chord.scripts.contains('!') || chord.scripts.contains('?'))
               ? true
@@ -5413,8 +5419,9 @@ class _LilyPondReader {
       // As after any chord, `\relative` goes on from its FIRST note.
       if (_isRelative && written.isNotEmpty) _relativeBase = written.first;
       _lastGraceEventStart = _pendingGraces.length;
-      if (node.scripts.contains('~')) {
-        for (var k = 0; k < written.length; k++) {
+      final tied = node.scripts.contains('~');
+      for (var k = 0; k < written.length; k++) {
+        if (tied || node.tiedPitchIndices.contains(k)) {
           _pendingGraceTies.add(_pendingGraces.length + k);
         }
       }
