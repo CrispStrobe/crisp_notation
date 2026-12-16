@@ -204,8 +204,9 @@ graces interrupt an active smaller-value range, which resumes on the
 main note when needed.
 Braille uses a shape prefix for X-shaped and diamond-shaped noteheads.
 The prefix precedes a note's articulations, ornaments, and accidentals.
-A chord with a shared shape repeats the prefix before each interval
-and its accidental.
+In a chord, each affected tone receives its own shape prefix before
+its written note or interval and any accidental. MusicXML and staff
+layout preserve mixed shapes on the individual pitches.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

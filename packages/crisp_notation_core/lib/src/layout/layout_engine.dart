@@ -113,12 +113,9 @@ class LayoutEngine {
       ).build();
 }
 
-/// [score] with what a source states twice drawn once: a chord naming one
-/// pitch twice (two voices' unison merged into one chord, or a cross-staff
-/// chord read with its notes repeated) drew every head, dot, ledger line and
-/// tie twice; a hairpin listed twice drew twice. The model keeps both, as
-/// read; only the drawing merges them. Returns [score] itself when there is
-/// nothing to merge.
+/// [score] with duplicate chord heads and hairpins merged for drawing.
+/// Two heads at the same pitch can still carry different shapes. Returns
+/// [score] itself when there is nothing to merge.
 Score _withoutRepeats(Score score) {
   List<MusicElement> merged(List<MusicElement> voice) {
     if (!voice.any((e) =>
@@ -128,7 +125,7 @@ Score _withoutRepeats(Score score) {
     return [
       for (final e in voice)
         e is NoteElement && e.pitches.toSet().length != e.pitches.length
-            ? e.copyWith(pitches: e.pitches.toSet().toList())
+            ? _mergeRepeatedHeads(e)
             : e,
     ];
   }
@@ -159,6 +156,22 @@ Score _withoutRepeats(Score score) {
   return changed
       ? score.copyWith(measures: measures, hairpins: hairpins)
       : score;
+}
+
+NoteElement _mergeRepeatedHeads(NoteElement note) {
+  final seen = <(Pitch, NoteheadShape)>{};
+  final kept = [
+    for (final (index, pitch) in note.pitches.indexed)
+      if (seen.add((pitch, note.noteheadForPitch(index)))) index,
+  ];
+  if (kept.length == note.pitches.length) return note;
+  return note.copyWith(
+    pitches: [for (final index in kept) note.pitches[index]],
+    noteheadsByPitch: {
+      for (final (position, index) in kept.indexed)
+        if (note.noteheadsByPitch[index] case final shape?) position: shape,
+    },
+  );
 }
 
 class _LayoutBuilder {
@@ -1703,8 +1716,15 @@ class _LayoutBuilder {
       throw ArgumentError('NoteElement.pitches must not be empty');
     }
     final id = element.id;
-    final pitches = [...element.pitches]
-      ..sort((a, b) => a.staffPosition(_clef) - b.staffPosition(_clef));
+    final ordered = element.pitches.indexed.toList()
+      ..sort((a, b) {
+        final position = a.$2.staffPosition(_clef) - b.$2.staffPosition(_clef);
+        return position == 0 ? a.$1.compareTo(b.$1) : position;
+      });
+    final pitches = [for (final (_, pitch) in ordered) pitch];
+    final shapes = [
+      for (final (index, _) in ordered) element.noteheadForPitch(index)
+    ];
     final positions = [
       for (final pitch in pitches) _writtenPosition(pitch, id),
     ];
@@ -1720,14 +1740,15 @@ class _LayoutBuilder {
     final base = element.duration.base;
     // Cue / ossia notes draw small: head, stem, flag and dots are scaled.
     final scale = _cueIds.contains(id) ? 0.72 : 1.0;
-    final headGlyph = _noteheadGlyph(element.notehead, base);
-    final headWidth = _glyphWidth(headGlyph) * scale;
+    final headGlyphs = [
+      for (final shape in shapes) _noteheadGlyph(shape, base)
+    ];
+    final widths = [for (final glyph in headGlyphs) _glyphWidth(glyph) * scale];
+    final headWidth = widths.reduce(max);
     // A notehead scheme replaces the round head per pitch (by scale degree for
     // shapes, or with the pitch letter / solfège syllable), but never overrides
     // an explicit notehead shape (x, diamond, …).
-    final scheme = element.notehead == NoteheadShape.normal
-        ? s.noteheadScheme
-        : NoteheadScheme.normal;
+    final scheme = s.noteheadScheme;
     final useShapes =
         scheme == NoteheadScheme.sacredHarp || scheme == NoteheadScheme.aikin;
     final useText =
@@ -1802,16 +1823,30 @@ class _LayoutBuilder {
         columnX[current] = hasStem ? flippedX : noteX + headWidth;
       }
     }
+    // Keep each head's stem-side edge aligned, even when the head glyphs
+    // have different widths. Flipped heads use the opposite edge.
+    final headX = [
+      for (final (i, x) in columnX.indexed)
+        if (hasStem && (stemsDown ? x < noteX : x == noteX))
+          x + (headWidth - widths[i])
+        else
+          x,
+    ];
+    final headRight = [
+      for (final (i, x) in headX.indexed) x + widths[i],
+    ];
+    final headsLeft = headX.reduce(min);
+    final headsRight = headRight.reduce(max);
 
     for (var i = 0; i < positions.length; i++) {
-      if (useText) {
+      if (useText && shapes[i] == NoteheadShape.normal) {
         // Draw the pitch letter / solfège syllable centered in the head slot.
         final textSize = 1.25 * scale;
         _primitives.add(
           TextPrimitive(
             _noteheadLabel(pitches[i], scheme),
             Point(
-              columnX[i] + headWidth / 2,
+              headX[i] + widths[i] / 2,
               _yOf(positions[i]) + 0.34 * textSize,
             ),
             size: textSize,
@@ -1820,11 +1855,12 @@ class _LayoutBuilder {
         );
         continue;
       }
-      final glyph =
-          useShapes ? _shapeNoteGlyph(pitches[i], base, scheme) : headGlyph;
+      final glyph = useShapes && shapes[i] == NoteheadShape.normal
+          ? _shapeNoteGlyph(pitches[i], base, scheme)
+          : headGlyphs[i];
       _addGlyph(
         glyph,
-        columnX[i],
+        headX[i],
         _yOf(positions[i]),
         elementId: id,
         scale: scale,
@@ -1836,14 +1872,14 @@ class _LayoutBuilder {
         id: id,
         stemsDown: stemsDown,
         voice: voice,
-        left: columnX.reduce(min),
-        right: columnX.reduce(max) + headWidth,
+        left: headsLeft,
+        right: headsRight,
         heads: [
           for (var i = 0; i < positions.length; i++)
             (
               pitches[i],
-              columnX[i],
-              columnX[i] + headWidth,
+              headX[i],
+              headRight[i],
               _yOf(positions[i]),
             ),
         ],
@@ -1856,7 +1892,7 @@ class _LayoutBuilder {
         in _graceTieStarts.remove(element) ?? const <(double, double, int)>[]) {
       for (var i = 0; i < pitches.length; i++) {
         if (pitches[i].midiNumber != key) continue;
-        final x2 = columnX[i] - 0.1;
+        final x2 = headX[i] - 0.1;
         if (x2 <= x1 + 0.1) continue;
         final y2 = _yOf(positions[i]);
         final a = Point(x1 + 0.05, y1 + 0.45), b = Point(x2, y2 + 0.5);
@@ -1871,13 +1907,11 @@ class _LayoutBuilder {
     }
 
     // Rule 8: ledger lines.
-    final minColX = columnX.reduce(min);
-    final maxColX = columnX.reduce(max);
     _addLedgerLines(
       bottom,
       top,
-      minColX - s.legerLineExtension,
-      maxColX + headWidth + s.legerLineExtension,
+      headsLeft - s.legerLineExtension,
+      headsRight + s.legerLineExtension,
       id,
     );
 
@@ -1888,10 +1922,12 @@ class _LayoutBuilder {
     final stemThickness = s.stemThickness * scale;
     final stemLength = s.stemLength * scale;
     if (hasStem) {
+      final stemIndex = stemsDown ? positions.length - 1 : 0;
+      final headGlyph = headGlyphs[stemIndex];
       final anchors = meta.anchorsOf(headGlyph);
       if (stemsDown) {
         final anchor = anchors.stemDownNW ?? const Point(0.0, 0.0);
-        stemX = noteX + anchor.x * scale + stemThickness / 2;
+        stemX = headX[stemIndex] + anchor.x * scale + stemThickness / 2;
         final attachY = _yOf(top) - anchor.y * scale; // SMuFL y-up -> flip sign
         if (deferStem) {
           beamed = _BeamedNote(
@@ -1916,7 +1952,7 @@ class _LayoutBuilder {
         }
       } else {
         final anchor = anchors.stemUpSE ?? Point(_glyphWidth(headGlyph), 0.0);
-        stemX = noteX + anchor.x * scale - stemThickness / 2;
+        stemX = headX[stemIndex] + anchor.x * scale - stemThickness / 2;
         final attachY = _yOf(bottom) - anchor.y * scale;
         if (deferStem) {
           beamed = _BeamedNote(
@@ -1989,11 +2025,11 @@ class _LayoutBuilder {
 
     // Rule 10: augmentation dots right of the notehead; a dot for a
     // notehead on a line sits in the space above.
-    var inkRight = maxColX + headWidth;
+    var inkRight = headsRight;
     if (element.duration.dots > 0) {
       final dotWidth = _glyphWidth(SmuflGlyph.augmentationDot) * scale;
       final dotSpacing = s.dotSpacing * scale;
-      final dotStart = maxColX + headWidth + s.dotGap * scale;
+      final dotStart = headsRight + s.dotGap * scale;
       // Top down, each head takes a space: its own, or for a head on a line
       // the space above — the space below when the head above holds that one
       // (a second's two dots otherwise landed on one spot, drawn twice).
@@ -2022,7 +2058,7 @@ class _LayoutBuilder {
     return (
       noteX: noteX,
       inkRight: inkRight,
-      headsRight: maxColX + headWidth,
+      headsRight: headsRight,
       beamed: beamed,
     );
   }

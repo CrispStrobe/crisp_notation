@@ -263,14 +263,14 @@ String scoreToBraille(Score score) {
                 forced: element.showAccidental == true,
                 tiedFromPrevious: incomingTies.contains(pitch),
               );
-          final ref = pitches.first.$2;
+          final (refIndex, ref) = pitches.first;
           final acc = accidentalFor(ref);
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
           final articulation = _articulationPrefix(element);
           final ornament =
               _ornamentCells(element.ornament, trillStarts[element.id]);
-          final head = _noteheadCells(element.notehead);
+          final head = _noteheadCells(element.noteheadForPitch(refIndex));
           final note = _noteCell(ref.step, base);
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
@@ -289,10 +289,10 @@ String scoreToBraille(Score score) {
           // the distance from the preceding tone, including for unisons.
           final refPosition = _diatonic(ref);
           var previousTone = ref;
-          for (final (index, (_, tone)) in pitches.skip(1).indexed) {
+          for (final (index, (pitchIndex, tone)) in pitches.skip(1).indexed) {
             final position = _diatonic(tone);
             final gap = (_diatonic(previousTone) - position).abs();
-            buffer.write(head);
+            buffer.write(_noteheadCells(element.noteheadForPitch(pitchIndex)));
             buffer.write(accidentalFor(tone));
             if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
               buffer.write(_octaveMark(tone.octave));

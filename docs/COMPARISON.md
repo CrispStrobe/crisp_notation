@@ -149,8 +149,9 @@ such as half to 32nd and for short values in pickups and unmetered music.
 [crisp_notation rhythm tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §2.4.2](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/4_2.html) · [Music Braille Code §2.4.3](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/4_3.html)
 
 crisp_notation preserves X-shaped and diamond-shaped noteheads with
-the standard braille prefixes, including on chords that share one shape.
-[crisp_notation notehead tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §2.5](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/5.html)
+the standard braille prefixes, including individual tones of MusicXML
+chords with mixed noteheads.
+[crisp_notation notehead tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MusicXML notehead reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/notehead/) · [Music Braille Code §2.5](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/5.html)
 
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and

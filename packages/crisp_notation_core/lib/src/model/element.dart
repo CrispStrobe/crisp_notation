@@ -111,9 +111,8 @@ sealed class MusicElement {
   const MusicElement({required this.duration, this.id});
 }
 
-/// The shape of a note's head, overriding the default oval. Applies to the
-/// whole element (all pitches of a chord); the duration still selects the
-/// filled/open/whole/double-whole variant of the shape.
+/// The shape of a note's head, overriding the default oval. The duration
+/// still selects the filled/open/whole/double-whole variant of the shape.
 enum NoteheadShape {
   /// The normal oval notehead (default).
   normal,
@@ -270,8 +269,15 @@ class NoteElement extends MusicElement {
   /// only. Requires a stemmed note (ignored on whole notes and breves).
   final int? tremolo;
 
-  /// The notehead shape for this element (default [NoteheadShape.normal]).
+  /// The default head shape for the pitches in this element.
   final NoteheadShape notehead;
+
+  /// Head shapes that override [notehead], keyed by zero-based [pitches] index.
+  final Map<int, NoteheadShape> noteheadsByPitch;
+
+  /// The head shape of the pitch at [pitchIndex].
+  NoteheadShape noteheadForPitch(int pitchIndex) =>
+      noteheadsByPitch[pitchIndex] ?? notehead;
 
   /// The performed note-on velocity (0..127), when the source captures it (e.g.
   /// a MIDI import). Null for notated scores that express loudness through
@@ -305,6 +311,7 @@ class NoteElement extends MusicElement {
     this.arpeggio,
     this.tremolo,
     this.notehead = NoteheadShape.normal,
+    this.noteheadsByPitch = const {},
     this.velocity,
     this.stemsDown,
     super.id,
@@ -371,6 +378,7 @@ class NoteElement extends MusicElement {
     Arpeggio? arpeggio,
     int? tremolo,
     NoteheadShape? notehead,
+    Map<int, NoteheadShape>? noteheadsByPitch,
     int? velocity,
     bool? stemsDown,
     String? id,
@@ -392,6 +400,7 @@ class NoteElement extends MusicElement {
         arpeggio: arpeggio ?? this.arpeggio,
         tremolo: tremolo ?? this.tremolo,
         notehead: notehead ?? this.notehead,
+        noteheadsByPitch: noteheadsByPitch ?? this.noteheadsByPitch,
         velocity: velocity ?? this.velocity,
         stemsDown: stemsDown ?? this.stemsDown,
         id: id ?? this.id,
@@ -409,6 +418,9 @@ class NoteElement extends MusicElement {
       other.arpeggio == arpeggio &&
       other.tremolo == tremolo &&
       other.notehead == notehead &&
+      other.noteheadsByPitch.length == noteheadsByPitch.length &&
+      noteheadsByPitch.entries
+          .every((entry) => other.noteheadsByPitch[entry.key] == entry.value) &&
       other.velocity == velocity &&
       other.stemsDown == stemsDown &&
       other.graceStyle == graceStyle &&
@@ -429,6 +441,8 @@ class NoteElement extends MusicElement {
         arpeggio,
         tremolo,
         notehead,
+        Object.hashAllUnordered(noteheadsByPitch.entries
+            .map((entry) => Object.hash(entry.key, entry.value))),
         id,
         graceStyle,
         velocity,

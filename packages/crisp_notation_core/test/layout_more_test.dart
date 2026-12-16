@@ -1067,6 +1067,36 @@ void main() {
       expect(heads, isNot(contains(SmuflGlyph.noteheadBlack)));
     });
 
+    test('mixed chord heads survive pitch sorting and unison merging', () {
+      const low = Pitch(Step.c);
+      const high = Pitch(Step.e);
+      final score = Score(clef: Clef.treble, measures: [
+        const Measure([
+          NoteElement(
+            id: 'mixed',
+            pitches: [high, low, low, low],
+            duration: NoteDuration.quarter,
+            noteheadsByPitch: {0: NoteheadShape.x, 3: NoteheadShape.diamond},
+          ),
+        ]),
+      ]);
+      final heads = layoutOf(score)
+          .primitives
+          .whereType<GlyphPrimitive>()
+          .where((glyph) =>
+              glyph.elementId == 'mixed' &&
+              glyph.smuflName.startsWith('notehead'))
+          .toList();
+      expect(heads.map((head) => head.smuflName), [
+        SmuflGlyph.noteheadBlack,
+        SmuflGlyph.noteheadDiamondBlack,
+        SmuflGlyph.noteheadXBlack,
+      ]);
+      expect(heads[0].position.y, heads[1].position.y);
+      expect(heads[0].position.x, isNot(heads[1].position.x));
+      expect(heads[2].position.y, lessThan(heads[0].position.y));
+    });
+
     test('a slash head is one glyph regardless of duration', () {
       final q = layoutOf(Score.simple(notes: 'b4:q'));
       final layout = layoutOf(Score(

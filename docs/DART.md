@@ -109,8 +109,11 @@ of value range.
 Braille uses `Score.timeSignature`, measure time changes, and
 `Measure.pickup` when deciding which shorter values need explicit signs.
 Set `NoteElement.notehead` to `NoteheadShape.x` or `NoteheadShape.diamond`
-to include the corresponding braille shape sign. The field applies to
-all the pitches in the element.
+to include the corresponding braille shape sign for the whole chord.
+For mixed heads, set `noteheadsByPitch` with zero-based indices into
+`pitches`. A regular oval can override a special chord default with
+`NoteheadShape.normal`. MusicXML, staff layout, and braille export use
+the shape assigned to each tone.
 Set `Pitch.microtone` to a `MicrotonalAccidental` to give a note or chord
 tone a quarter-tone or three-quarter-tone alteration. Braille writes the
 corresponding accidental and carries it within the measure.

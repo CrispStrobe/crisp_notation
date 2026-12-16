@@ -1989,6 +1989,7 @@ class _PartReader {
                       list[k] = _addChordPitch(e, pitch,
                           tied: _startsTie(node),
                           fingerings: _fingeringsOf(node),
+                          notehead: _noteheadOf(node),
                           deduplicate: true);
                       chordSlot[voiceLabel] = v;
                       chordOf[v] = k;
@@ -2027,11 +2028,14 @@ class _PartReader {
               // An unpitched chord tone (a snare struck with the hi-hat) is
               // a tone of the chord too.
               final pitch = _soundingPitchOf(node);
+              final notehead = _noteheadOf(node);
               if (pitch != null &&
                   (node.child('unpitched') == null ||
-                      !last.pitches.contains(pitch))) {
+                      _matchingChordTone(last, pitch, notehead) == -1)) {
                 target[at] = _addChordPitch(last, pitch,
-                    tied: _startsTie(node), fingerings: _fingeringsOf(node));
+                    tied: _startsTie(node),
+                    fingerings: _fingeringsOf(node),
+                    notehead: notehead);
                 // A chord tone's marks belong to the chord: a slur stop on
                 // the second note of a double stop was dropped.
                 _readSpans(node, last.id!);
@@ -2845,13 +2849,20 @@ class _PartReader {
   static NoteElement _addChordPitch(NoteElement chord, Pitch pitch,
       {required bool tied,
       required List<int> fingerings,
+      required NoteheadShape notehead,
       bool deduplicate = false}) {
-    final duplicate = deduplicate ? chord.pitches.indexOf(pitch) : -1;
+    final duplicate =
+        deduplicate ? _matchingChordTone(chord, pitch, notehead) : -1;
     final pitchIndex = duplicate < 0 ? chord.pitches.length : duplicate;
-    var updated = chord.copyWith(pitches: [
-      ...chord.pitches,
-      if (duplicate < 0) pitch,
-    ]).withTiedPitches([
+    var updated = chord.copyWith(
+      pitches: [
+        ...chord.pitches,
+        if (duplicate < 0) pitch,
+      ],
+      noteheadsByPitch: duplicate < 0 && notehead != chord.notehead
+          ? {...chord.noteheadsByPitch, pitchIndex: notehead}
+          : null,
+    ).withTiedPitches([
       ...chord.pitches.where(chord.tiesPitchToNext),
       if (tied) pitch,
     ]);
@@ -2871,6 +2882,16 @@ class _PartReader {
       );
     }
     return updated;
+  }
+
+  static int _matchingChordTone(
+      NoteElement chord, Pitch pitch, NoteheadShape notehead) {
+    for (final (index, tone) in chord.pitches.indexed) {
+      if (tone == pitch && chord.noteheadForPitch(index) == notehead) {
+        return index;
+      }
+    }
+    return -1;
   }
 
   static bool _startsTie(XmlNode note) =>

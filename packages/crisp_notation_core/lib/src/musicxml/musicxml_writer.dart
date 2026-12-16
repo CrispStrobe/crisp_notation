@@ -1414,7 +1414,7 @@ class _PartWriter {
           if (element.stemsDown case final down?) {
             out.write('<stem>${down ? 'down' : 'up'}</stem>');
           }
-          final head = _noteheadName(element.notehead);
+          final head = _noteheadName(element.noteheadForPitch(p));
           if (head != null) out.write('<notehead>$head</notehead>');
           if (_beamOf[id] case final beam? when p == 0) {
             out.write('<beam number="1">$beam</beam>');

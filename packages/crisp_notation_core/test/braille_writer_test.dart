@@ -880,6 +880,29 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('MusicXML mixed heads follow chord reading order through export', () {
+      const xml = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <note><pitch><step>C</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+    <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>diamond</notehead></note>
+    <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notehead>x</notehead></note>
+  </measure></part>
+</score-partwise>
+''';
+      final score = scoreFromMusicXml(xml);
+      final chord = score.measures.single.elements.single as NoteElement;
+      expect(chord.noteheadsByPitch,
+          {1: NoteheadShape.diamond, 2: NoteheadShape.x});
+      const expected = '⠢⠃⠐⠳⠢⠇⠬⠩⠔';
+      expect(scoreToBraille(score), expected);
+      final back = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(back.measures.single.elements.single, chord);
+      expect(scoreToBraille(back), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(
