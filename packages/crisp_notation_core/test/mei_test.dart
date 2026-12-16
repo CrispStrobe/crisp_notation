@@ -306,6 +306,43 @@ void main() {
             source.copyWith(chordSymbols: [source.chordSymbols.first]))));
   });
 
+  test('MEI imports explicit chord lengths and preserves playback gaps', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="6" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="c" oct="4" dur="2" dots="1"/></layer></staff>
+      <harm tstamp="1.5" dur="4" dur.metrical="1.5">C</harm>
+      <harm tstamp="4" dur.metrical="invalid" dur="8 16">Dm</harm>
+      <harm tstamp="6" dur.metrical="0">G7</harm>
+      <harm tstamp="6.5">Am</harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      expect(score.chordSymbols.map(chordName), ['C', 'Dm', 'G7', 'Am']);
+      expect(score.chordSymbols.map((chord) => chord.duration),
+          [Fraction(3, 16), Fraction(3, 16), Fraction.zero, null]);
+      final voiced = playbackTimeline(score, voiceChordSymbols: true)
+          .where((note) => note.chordPitches != null);
+      expect(voiced.map((note) => note.start),
+          [Fraction(1, 16), Fraction(3, 8), Fraction(11, 16)]);
+      expect(voiced.map((note) => note.duration),
+          [Fraction(3, 16), Fraction(3, 16), Fraction(1, 16)]);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    final exported = scoreToMei(score);
+    expect(exported, contains('tstamp="1.5" dur.metrical="1.5">C</harm>'));
+    expect(exported, contains('tstamp="6" dur.metrical="0">G7</harm>'));
+    expect(exported, contains('tstamp="6.5">Am</harm>'));
+    check(scoreFromMei(exported));
+  });
+
   test('MEI exports positive and negative chord offsets across barlines', () {
     final seed = Score.simple(
       timeSignature: TimeSignature.fourFour,
@@ -322,7 +359,7 @@ void main() {
       ],
       chordSymbols: [
         ChordSymbol(fromPickup, const Pitch(Step.g), ChordSymbolKind.major,
-            offset: Fraction(5, 16)),
+            offset: Fraction(5, 16), duration: Fraction(1, 16)),
         ChordSymbol(fromLast, const Pitch(Step.f), ChordSymbolKind.major,
             offset: Fraction(-3, 4)),
         ChordSymbol(fromLast, const Pitch(Step.c), ChordSymbolKind.major,
@@ -332,7 +369,7 @@ void main() {
     final xml = scoreToMei(source);
     final measures = xml.split('</measure>');
     expect(measures[0], isNot(contains('<harm')));
-    expect(measures[1], contains('tstamp="1.5">G</harm>'));
+    expect(measures[1], contains('tstamp="1.5" dur.metrical="0.5">G</harm>'));
     expect(measures[1], contains('tstamp="1">F</harm>'));
     expect(measures[2], contains('<harm startid="#$fromLast">C</harm>'));
 
@@ -341,6 +378,7 @@ void main() {
     expect(back.chordSymbols.map(chordName), ['G', 'F', 'C']);
     expect(back.chordSymbols.map((chord) => chord.elementId),
         [anchor, anchor, back.measures[2].elements.single.id]);
+    expect(back.chordSymbols.first.duration, Fraction(1, 16));
     expect(back.chordSymbols.map((chord) => chord.offset),
         [Fraction(1, 16), Fraction.zero, Fraction.zero]);
     expect(

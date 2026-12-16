@@ -211,6 +211,13 @@ a timestamp with up to eight decimal places in the destination measure.
 The timestamp uses that measure's beat unit and keeps the anchor's staff
 and layer. If the onset falls outside the score or the destination layer
 has no event there, export uses the original anchor.
+MEI chord lengths use `dur.metrical`, a count of the containing
+measure's beat units. Import also accepts a written `dur` value or
+a space-separated sum of note values when a metrical length is absent
+or invalid. Import stores the length in `ChordSymbol.duration` in
+whole notes. Export writes it with up to eight decimal places, using the
+destination measure's meter for a displaced chord. An explicit zero
+keeps the chord label silent in chord-symbol playback.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

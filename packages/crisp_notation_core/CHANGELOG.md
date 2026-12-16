@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve explicit MEI chord lengths, including silence between chords.
 - Preserve beat-timestamped MEI chord labels and write chord offsets across barlines.
 - Preserve MEI trill-line timestamps and upper auxiliary accidentals.
 - Import MEI glissandos, portamentos, and octave brackets with beat timestamps.

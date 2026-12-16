@@ -783,8 +783,14 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
           }
         }
       }
-      (controls[bar] ??= StringBuffer())
-          .write('<harm $position>${_escape(chordName(chord))}</harm>');
+      var durationAttr = '';
+      if (chord.duration case final duration? when duration >= Fraction.zero) {
+        final beatUnit = layers[(bar, staff)]!.beatUnit;
+        final beats = duration * Fraction(beatUnit, 1);
+        durationAttr = ' dur.metrical="${_beatText(beats)}"';
+      }
+      (controls[bar] ??= StringBuffer()).write(
+          '<harm $position$durationAttr>${_escape(chordName(chord))}</harm>');
     }
   }
   return controls.map((bar, value) => MapEntry(bar, value.toString()));

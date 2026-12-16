@@ -85,6 +85,7 @@ MEI import also resolves beat-timestamped rehearsal labels, text
 directions, dynamics, hairpins, slurs, slides, octave brackets, and trill lines.
 MEI chord symbols keep entries between notes. If a chord offset crosses
 a barline, MEI export writes it at the beat in its destination measure.
+MEI also preserves explicit chord lengths through import and export.
 Converting that MEI to braille places the chord under its timed note or rest.
 
 | Input format | Input extension or selector | Writable from the CLI |

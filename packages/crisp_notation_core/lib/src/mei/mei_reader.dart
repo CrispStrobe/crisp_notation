@@ -1369,11 +1369,30 @@ class _MeiReader {
       if (anchorId != null) {
         _chordSymbols.add((
           ChordSymbol(anchorId, parsed.root, parsed.kind,
-              bass: parsed.bass, degrees: parsed.degrees, offset: offset),
+              bass: parsed.bass,
+              degrees: parsed.degrees,
+              offset: offset,
+              duration: _harmonyDuration(control)),
           sourceId == null,
         ));
       }
     }
+  }
+
+  Fraction? _harmonyDuration(XmlNode control) {
+    if (_decimalFraction(control.attributes['dur.metrical'])
+        case final beats?) {
+      return beats * Fraction(1, _time?.beatUnit ?? 4);
+    }
+    final written = control.attributes['dur']?.trim();
+    if (written == null || written.isEmpty) return null;
+    var duration = Fraction.zero;
+    for (final token in written.split(RegExp(r'\s+'))) {
+      final base = _durBases[token];
+      if (base == null) return null;
+      duration += NoteDuration(base).toFraction();
+    }
+    return duration;
   }
 
   void _readExpressionControls(XmlNode node, Measure measure) {
@@ -1473,7 +1492,7 @@ class _MeiReader {
     final match = RegExp(r'^(\d+)m\+(.+)$').firstMatch(text?.trim() ?? '');
     if (match == null) return null;
     final bars = int.tryParse(match[1]!);
-    final beat = _beatOf(match[2]);
+    final beat = _decimalFraction(match[2]);
     return bars == null || beat == null ? null : (bars, beat);
   }
 
@@ -1505,7 +1524,7 @@ class _MeiReader {
       {int? beatUnit}) {
     final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
     if (staves == null ? staffN != 1 : !staves.contains('$staffN')) return null;
-    final beat = _beatOf(control.attributes['tstamp']);
+    final beat = _decimalFraction(control.attributes['tstamp']);
     if (beat == null) return null;
     final declared = int.tryParse(control.attributes['layer'] ?? '');
     final layer = declared == null
@@ -1555,8 +1574,8 @@ class _MeiReader {
       final start = control.attributes['startid']?.replaceFirst('#', '');
       final gestural = control.attributes['tstamp.ges'];
       final written = control.attributes['tstamp'];
-      final stamp = _beatOf(gestural);
-      final beat = _beatOf(written);
+      final stamp = _decimalFraction(gestural);
+      final beat = _decimalFraction(written);
       final onset = (stamp == null ? null : _beatOffset(stamp)) ??
           anchors[_xmlIdToId[start]] ??
           (beat == null ? null : _beatOffset(beat));
@@ -1576,9 +1595,8 @@ class _MeiReader {
       ? Fraction.zero
       : (beat - Fraction(1, 1)) * Fraction(1, beatUnit ?? _time?.beatUnit ?? 4);
 
-  /// MEI timestamps count beats from 1. Parse the decimal as a fraction so
-  /// exact note positions stay exact when they can be expressed in decimal.
-  static Fraction? _beatOf(String? text) {
+  /// Parse MEI beat positions and lengths without floating-point rounding.
+  static Fraction? _decimalFraction(String? text) {
     if (text == null) return null;
     final match = RegExp(r'^\+?(\d*)(?:\.(\d*))?$').firstMatch(text.trim());
     if (match == null) return null;
