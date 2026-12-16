@@ -21,6 +21,80 @@ bool _contains(List<int> haystack, List<int> needle) {
 int _u16(Uint8List b, int at) => (b[at] << 8) | b[at + 1];
 
 void main() {
+  test('MIDI writes pedal retakes and final releases on each repeat pass', () {
+    final score = Score.simple(notes: '!repeat c4:q d4:q !endrepeat').copyWith(
+      pedals: const [Pedal('e0', 'e1'), Pedal('e1', 'e1')],
+    );
+    final midi = scoreToMidi(score, ticksPerQuarter: 4);
+    const press = [0, 0xB0, 64, 127];
+    const release = [0, 0xB0, 64, 0];
+    const pass = [
+      ...press,
+      0,
+      0x90,
+      60,
+      80,
+      4,
+      0x80,
+      60,
+      64,
+      ...release,
+      ...press,
+      0,
+      0x90,
+      62,
+      80,
+      4,
+      0x80,
+      62,
+      64,
+      ...release,
+    ];
+    expect(_contains(midi, [...pass, ...pass, 0, 0xFF, 0x2F, 0]), isTrue);
+  });
+
+  test('MIDI releases a pedal when a repeat skips its written endpoint', () {
+    final score = Score.simple(
+      notes: '!repeat c4:q | !volta=1 d4:q !endrepeat | !volta=2 e4:q',
+    ).copyWith(pedals: const [Pedal('e0', 'e1')]);
+    final midi = scoreToMidi(score, ticksPerQuarter: 4);
+    // On the second visit to C, D is skipped. Release before E sounds.
+    expect(
+        _contains(midi, [
+          0xB0,
+          64,
+          127,
+          0,
+          0x90,
+          60,
+          80,
+          4,
+          0x80,
+          60,
+          64,
+          0,
+          0xB0,
+          64,
+          0,
+          0,
+          0x90,
+          64,
+          80,
+        ]),
+        isTrue);
+  });
+
+  test('multipart MIDI sends pedal events to the assigned channel', () {
+    final lead = Score.simple(notes: 'c5:w');
+    final bass = Score.simple(notes: 'c3:w').copyWith(
+      pedals: const [Pedal('e0', 'e0')],
+    );
+    final midi = multiPartScoreToMidi(MultiPartScore([lead, bass]));
+    expect(_contains(midi, [0xB1, 64, 127]), isTrue);
+    expect(_contains(midi, [0xB1, 64, 0]), isTrue);
+    expect(_contains(midi, [0xB0, 64, 127]), isFalse);
+  });
+
   test('multipart MIDI uses one conductor and independent instrument channels',
       () {
     final lead = Score.simple(notes: 'c4:w ; e4:w', tempo: const Tempo(60))

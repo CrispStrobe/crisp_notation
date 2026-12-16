@@ -167,6 +167,11 @@ endpoints as `change` directions on a pedal line.
 A voiced pedal or octave shift opens on the next note in its named
 voice, and its stop uses the last note in that voice. Export writes
 the voice on both directions.
+MIDI export sends sustain controller 64 on the pitched voice's channel.
+A pedal retake releases and presses again before the shared note.
+Overlapping spans on a voice share a continuous hold.
+Repeated passes get their own controller events. If playback leaves
+a pedal span by a jump, it releases after the last played note in that span.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

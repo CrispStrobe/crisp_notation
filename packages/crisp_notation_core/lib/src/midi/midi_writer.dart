@@ -66,7 +66,8 @@ const Set<DynamicLevel> _momentary = {
 /// written on its own channel (voice 1→0 … voice 4→3). Chords emit one note per
 /// pitch. The timeline is unfolded ([playbackTimeline]), so a two-bar repeat
 /// exports as four bars of notes. Measure meter and tempo changes follow that
-/// same timeline. Grace notes carry no time and are omitted.
+/// same timeline. Sustain pedals use controller 64 on their voice's channel.
+/// Grace notes carry no time and are omitted.
 /// When [Score.metadata] carries a General-MIDI [ScoreMetadata.midiProgram]
 /// (e.g. from a MusicXML `<midi-program>` or a tab track's instrument), a
 /// program change is emitted on the voice channels at tick 0 so the file plays
@@ -148,7 +149,7 @@ Uint8List multiPartScoreToMidi(
 }
 
 // (tick, order, bytes). At equal ticks, meta and program changes are first,
-// followed by note-off and note-on so repeated notes reattack cleanly.
+// followed by note-off, pedal release, pedal press, and note-on.
 typedef _MidiEvent = (int, int, List<int>);
 
 Map<Fraction, TimeSignature> _initialMeter(Score score) => {
@@ -299,7 +300,7 @@ List<int> _scoreTrack(
           pending.onset == note.start;
       if (!continues) {
         if (pending != null) add(pending.tick, 1, [0x80 | channel, key, 0x40]);
-        add(onTick, 2, [0x90 | channel, key, velocity]);
+        add(onTick, 4, [0x90 | channel, key, velocity]);
       }
       if (targets[note.elementId] case final next?
           when element.tiesPitchToNext(pitch)) {
@@ -314,7 +315,80 @@ List<int> _scoreTrack(
       in releases.entries) {
     add(release.tick, 1, [0x80 | channels[voice]!, pitch, 0x40]);
   }
+  if (!score.metadata.isPercussion && score.pedals.isNotEmpty) {
+    events.addAll(_pedalEvents(score, timeline, channels, ticksPerQuarter));
+  }
   return _encodeTrack(events);
+}
+
+List<_MidiEvent> _pedalEvents(Score score, List<PlaybackNote> timeline,
+    Map<int, int> channels, int ticksPerQuarter) {
+  final written = <String, (int, int)>{};
+  for (final measure in score.measures) {
+    for (var voice = 0; voice < 4; voice++) {
+      for (final note in measure.voiceAt(voice).whereType<NoteElement>()) {
+        if (note.id case final id?) written[id] = (voice, written.length);
+      }
+    }
+  }
+  final endsByStart = <String, Set<int>>{};
+  for (final pedal in score.pedals) {
+    final start = written[pedal.startId];
+    final end = written[pedal.endId];
+    if (start != null &&
+        end != null &&
+        start.$1 == end.$1 &&
+        start.$2 <= end.$2) {
+      (endsByStart[pedal.startId] ??= {}).add(end.$2);
+    }
+  }
+  if (endsByStart.isEmpty) return const [];
+
+  final notesByVoice = <int, List<PlaybackNote>>{};
+  for (final note in timeline) {
+    if (!note.isRest) (notesByVoice[note.voice] ??= []).add(note);
+  }
+  final events = <_MidiEvent>[];
+  for (final entry in notesByVoice.entries) {
+    final notes = entry.value;
+    final controller = 0xB0 | channels[entry.key]!;
+    final spans = <(int, int)>[];
+    for (final (index, note) in notes.indexed) {
+      final ends = endsByStart[note.elementId];
+      if (ends == null) continue;
+      final on = _ticks(note.start, ticksPerQuarter);
+      for (final end in ends) {
+        var cursor = index;
+        var writtenIndex = written[note.elementId]!.$2;
+        // Stop at the span's end, or at the last played note before a jump
+        // leaves it. A repeated start gets its own span on the next pass.
+        while (writtenIndex < end && cursor + 1 < notes.length) {
+          final next = written[notes[cursor + 1].elementId]!.$2;
+          if (next <= writtenIndex || next > end) break;
+          cursor++;
+          writtenIndex = next;
+        }
+        final last = notes[cursor];
+        final retake = cursor > index &&
+            writtenIndex == end &&
+            endsByStart.containsKey(last.elementId);
+        final off = _ticks(retake ? last.start : last.end, ticksPerQuarter);
+        spans.add((on, off > on ? off : on + 1));
+      }
+    }
+    spans.sort((a, b) => a.$1.compareTo(b.$1));
+    var off = -1;
+    for (final (start, end) in spans) {
+      // Overlaps share a held pedal. A touching endpoint remains a retake.
+      if (start >= off) {
+        if (off >= 0) events.add((off, 2, [controller, 64, 0]));
+        events.add((start, 3, [controller, 64, 127]));
+      }
+      if (end > off) off = end;
+    }
+    if (off >= 0) events.add((off, 2, [controller, 64, 0]));
+  }
+  return events;
 }
 
 List<int> _encodeTrack(List<_MidiEvent> events) {

@@ -94,7 +94,9 @@ version-specific `gp3ToScore`, `gp4ToScore`, or `gp5ToScore` with
 the second voice in `Measure.voice2`, with its own tuplets and playing
 technique endpoints. Legacy tie destinations recover their pitch and fret
 from the preceding note on the same string in that voice.
-For single-score MIDI export use `scoreToMidi`. For braille use
+For single-score MIDI export use `scoreToMidi`. MIDI export writes
+`Score.pedals` as sustain controller events on pitched voice channels.
+For braille use
 `scoreToBraille` for one staff or `multiPartToBraille` to give each staff
 a labelled section in a multipart score. Each section transcribes voice 1,
 including visible `TupletSpan` groups, ties, `Slur` spans, `DynamicMarking`

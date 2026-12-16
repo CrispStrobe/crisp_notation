@@ -66,6 +66,8 @@ for programmatic import and writing.
 
 MusicXML output preserves timing for tuplets in every voice and for
 whole-bar rests in short or irregular measures.
+MIDI export writes sustain-pedal spans on the affected voice's MIDI
+channel, including pedal retakes and repeated passages.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |
