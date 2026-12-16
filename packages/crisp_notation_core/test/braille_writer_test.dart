@@ -607,6 +607,38 @@ void main() {
       expect(scoreToBraille(score), '⠐⠹⠈⠁ ⠇ ⠈⠁ ⠇ ⠱');
     });
 
+    test('fingerings follow duration dots and precede slurs and ties', () {
+      final score =
+          Score.simple(notes: 'c4:q.=2~( c4:q=3) {d4}e4:q=4 f4:q=0 g4:q=5');
+      expect(scoreToBraille(score), '⠐⠹⠄⠃⠉⠈⠉⠹⠇⠢⠑⠫⠂⠻⠅⠳⠅');
+    });
+
+    test('chord fingerings follow the same direction as the pitches', () {
+      const notes = 'c4+e4+g4:q=1,3,5';
+      final treble = Score.simple(notes: notes);
+      final bass = Score.simple(clef: Clef.bass, notes: notes);
+      expect(scoreToBraille(treble), '⠐⠳⠅⠬⠇⠔⠁');
+      expect(scoreToBraille(bass), '⠜⠼⠇⠐⠹⠁⠬⠇⠔⠅');
+      expect(scoreToBraille(scoreFromMusicXml(scoreToMusicXml(treble))),
+          scoreToBraille(treble));
+    });
+
+    test('a string thumb mark survives MusicXML import', () {
+      final base = Score.simple(notes: 'c4:q d4:q=9');
+      final bar = base.measures.single;
+      final first = bar.elements.first as NoteElement;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          first.copyWith(fingerings: [kFingeringThumb]),
+          bar.elements.last,
+        ]),
+      ]);
+      const expected = '⠐⠹⠡⠅⠱';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

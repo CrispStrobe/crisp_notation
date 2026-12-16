@@ -209,10 +209,12 @@ String scoreToBraille(Score score) {
           final ornament =
               _ornamentCells(element.ornament, trillStarts[element.id]);
           final note = _noteCell(ref.step, element.duration.base);
+          final fingerings = _fingeringCells(element, ascending: readsUp);
           _writeMusicCells(
               buffer, '$tuplet$articulation$ornament$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
+          if (fingerings.isNotEmpty) buffer.write(fingerings.first);
           if (pitches.length > 1) {
             buffer.write(slide);
             if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
@@ -229,6 +231,9 @@ String scoreToBraille(Score score) {
               buffer.write(_octaveMark(tone.octave));
             }
             buffer.write(_intervalSign((refPosition - position).abs() % 7));
+            if (index + 1 < fingerings.length) {
+              buffer.write(fingerings[index + 1]);
+            }
             if (index + 2 < pitches.length) {
               buffer.write(slide);
               if (!chordTie && tied.contains(tone)) buffer.write(_noteTie);
@@ -340,6 +345,26 @@ final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';
 const _slideSign = '⠈⠁';
+
+List<String> _fingeringCells(NoteElement note, {required bool ascending}) {
+  if (note.fingerings.isEmpty) return const [];
+  final marks = [
+    for (final finger in note.fingerings)
+      switch (finger) {
+        kFingeringThumb => '⠡⠅',
+        0 || 5 => '⠅', // Open string, or the fifth finger.
+        1 => '⠁',
+        2 => '⠃',
+        3 => '⠇',
+        4 => '⠂',
+        _ => '',
+      },
+  ];
+  // A full stack runs from the lowest pitch up. Retain the written stack
+  // on the reference note when there is no one-to-one assignment.
+  if (marks.length != note.pitches.length) return [marks.join()];
+  return ascending ? marks : marks.reversed.toList();
+}
 
 String _articulationPrefix(NoteElement note) {
   final marks = note.articulations;

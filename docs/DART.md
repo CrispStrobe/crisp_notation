@@ -119,6 +119,10 @@ use that value.
 Use `Glissando(startId, endId)` in `Score.glissandos` or
 `Portamento(startId, endId)` in `Score.portamentos` for a slide between
 written events. Braille uses the general glissando sign for both.
+For braille fingerings, use `Score.simple(notes: 'c4:q=2 c4+e4+g4:q=1,3,5')`.
+Give one number per chord tone from lowest to highest. Use `0` for an
+open string and `kFingeringThumb` in `NoteElement.fingerings` for the
+left-hand thumb.
 Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
 In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
 for a single unslashed grace note and use `graceTiesToMain` to identify
