@@ -135,6 +135,8 @@ tone a quarter-tone or three-quarter-tone alteration. Braille writes the
 corresponding accidental and carries it within the measure.
 The initial `Score.clef`, each `Measure.clefChange`, and any
 `Measure.inlineClefs` determine how chord intervals are read.
+MusicXML uses first-measure `clefChange`, `keyChange`, and `timeChange`
+as the opening signatures when set.
 Use `NoteElement.articulations` for staccato, staccatissimo, tenuto, accents,
 bowing, and fermatas. Set `NoteElement.arpeggio` for a rolled chord and
 anchor a `BreathMark` by element ID for a comma or caesura.

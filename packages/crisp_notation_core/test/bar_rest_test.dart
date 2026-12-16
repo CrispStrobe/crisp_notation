@@ -88,6 +88,35 @@ $bars
     expect(firstNote(back), Fraction(9, 8));
   });
 
+  test('the first measure supplies the opening MusicXML signatures', () {
+    final score = Score(
+      clef: Clef.treble,
+      keySignature: const KeySignature(0),
+      timeSignature: const TimeSignature(4, 4),
+      measures: [
+        const Measure(
+          [RestElement(NoteDuration.whole)],
+          clefChange: Clef.bass,
+          keyChange: KeySignature(2),
+          timeChange: TimeSignature(3, 8),
+        ),
+        Measure([
+          NoteElement.note(
+              const Pitch(Step.c), const NoteDuration(DurationBase.eighth),
+              id: 'after-rest'),
+        ]),
+      ],
+    );
+    final written = scoreToMusicXml(score);
+    expect(written, contains('<beats>3</beats><beat-type>8</beat-type>'));
+    final imported = scoreFromMusicXml(written);
+    expect(imported.clef, Clef.bass);
+    expect(imported.keySignature, const KeySignature(2));
+    expect(imported.timeSignature, const TimeSignature(3, 8));
+    expect(imported.measures.first.actualDuration, isNull);
+    expect(firstNote(imported), Fraction(3, 8));
+  });
+
   test('a pickup of one bar rest keeps the pickup\'s length', () {
     final score = scoreFromMusicXml(xml(
             '<beats>2</beats><beat-type>2</beat-type>',

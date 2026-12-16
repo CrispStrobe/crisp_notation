@@ -935,7 +935,7 @@ class _PartWriter {
         measure.measureRepeat != null) {
       out.writeln('      <attributes>');
       if (index == 0) out.writeln('        <divisions>$divisions</divisions>');
-      final key = index == 0 ? score.keySignature : measure.keyChange;
+      final key = measure.keyChange ?? (index == 0 ? score.keySignature : null);
       if (key != null) {
         final custom = key.custom;
         if (custom != null) {
@@ -951,7 +951,7 @@ class _PartWriter {
           out.writeln('        <key><fifths>${key.fifths}</fifths></key>');
         }
       }
-      final time = index == 0 ? score.timeSignature : measure.timeChange;
+      final time = index == 0 ? meter : measure.timeChange;
       if (time != null) {
         final timeSym = switch (time.symbol) {
           TimeSymbol.common => ' symbol="common"',
@@ -968,7 +968,7 @@ class _PartWriter {
         out.writeln('        <time$timeSym><beats>$beatsText</beats>'
             '<beat-type>${time.beatUnit}</beat-type>$inter</time>');
       }
-      final clef = index == 0 ? score.clef : measure.clefChange;
+      final clef = measure.clefChange ?? (index == 0 ? score.clef : null);
       if (clef != null) {
         out.writeln('        ${_clefXml(clef)}');
       }

@@ -45,6 +45,10 @@ MusicXML export preserves the relative timing of overlapping voices,
 including tuplets in secondary voices, whole-bar rests, and harmony
 offsets. [MusicXML timing tests](../packages/crisp_notation_core/test/musicxml_voice_tuplet_tempo_test.dart)
 
+MusicXML export uses the first measure's clef, key, and meter overrides
+as the opening signatures, including the meter used to size a bar rest.
+[MusicXML bar-rest tests](../packages/crisp_notation_core/test/bar_rest_test.dart)
+
 For braille music, crisp_notation writes Unicode cells for voice 1 of each
 staff and labels the sections in multipart scores. Its tie rules follow the
 same distinction as MuseScore's braille writer. A chord tie can hold multiple
