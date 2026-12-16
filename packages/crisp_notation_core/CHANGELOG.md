@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export simile bars as full-measure or backward numeral repeats in braille.
 - Preserve the counts of multi-measure rests in braille exports.
 - Preserve written repeat signs and numbered endings in braille exports.
 - Write braille tuplet signs for visible groups, including nested and mixed tuplets.

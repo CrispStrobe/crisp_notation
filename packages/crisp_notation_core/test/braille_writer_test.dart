@@ -246,6 +246,44 @@ void main() {
       );
     });
 
+    test('simile bars repeat one source bar at different lookbacks', () {
+      final base = Score.simple(notes: 'c4:q | d4 | | | | | e4');
+      final score = base.copyWith(measures: [
+        ...base.measures.take(2),
+        Measure([], measureRepeat: 2),
+        Measure([], measureRepeat: 1),
+        Measure([], measureRepeat: 4),
+        Measure([], measureRepeat: 2),
+        base.measures.last,
+      ]);
+      expect(scoreToBraille(score), '⠐⠹ ⠱ ⠼⠃⠼⠁ ⠶ ⠼⠙⠼⠁ ⠼⠑⠼⠁ ⠐⠫');
+    });
+
+    test('simile numbers count the measures in a compressed rest', () {
+      final score = Score.simple(notes: 'c4:q | !mrest=4').copyWith(
+        measures: [
+          Measure([NoteElement.note(Pitch.parse('c4'), NoteDuration.quarter)]),
+          Measure([], multiRest: 4),
+          Measure([], measureRepeat: 2),
+        ],
+      );
+      expect(scoreToBraille(score), '⠐⠹ ⠼⠙⠍ ⠼⠑⠼⠁');
+    });
+
+    test('MusicXML simile bars convert to braille repeat signs', () {
+      final base = Score.simple(
+        timeSignature: const TimeSignature(2, 4),
+        notes: 'c4:h | | d4:h',
+      );
+      final score = base.copyWith(measures: [
+        base.measures.first,
+        Measure([], measureRepeat: 1),
+        base.measures.last,
+      ]);
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(scoreToBraille(imported), '⠼⠃⠲ ⠐⠝ ⠶ ⠐⠕');
+    });
+
     test('volta ranges and lists use lower digits and separate following rests',
         () {
       final base = Score.simple(notes: 'r:q f4');

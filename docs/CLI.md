@@ -126,6 +126,8 @@ cancellation. A tied pitch keeps its alteration through the tie.
 Compressed rests keep their measure counts. Multipart MusicXML keeps
 silent bars separate to preserve alignment across staves. Use `--single`
 to export the first staff with its compressed rests.
+Measure-repeat signs from MusicXML become braille repeats that reference
+the earlier measure.
 
 ## Render an image or a page
 

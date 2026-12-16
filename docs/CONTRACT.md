@@ -126,6 +126,9 @@ is retained when it matches the ending's passes.
 Braille represents two or three measures of compressed silence with that
 many whole-rest cells. Four or more use a count and one whole-rest cell,
 with an octave mark on the next pitched note.
+Braille uses a full-measure repeat for a simile that refers to the previous
+bar. For a two- or four-bar lookback, a backward numeral repeat identifies
+the original bar and repeats it once at the simile's position.
 
 ## Read and write complete scores
 

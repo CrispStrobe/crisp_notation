@@ -36,6 +36,8 @@ String scoreToBraille(Score score) {
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   final (slursBefore, slursAfter) = _slurMarks(score);
   var elementIndex = 0;
+  var barNumber = 1;
+  final repeatSources = <int?>[];
   for (var m = 0; m < score.measures.length; m++) {
     if (m > 0) out.write(' '); // measure separator (blank cell)
     var afterWordSign = false;
@@ -69,6 +71,24 @@ String scoreToBraille(Score score) {
         ? _multiRestCells(count)
         : null;
     if (restRun != null && elements.isEmpty) buffer.write(restRun);
+    final repeat = measure.measureRepeat;
+    if (repeat != null && elements.isEmpty && restRun == null) {
+      // Resolve through simile marks to the written source. The model
+      // stores one bar per mark, even for a two- or four-bar lookback.
+      final source = repeat <= m ? repeatSources[m - repeat] : null;
+      repeatSources.add(source);
+      buffer.write(switch (source) {
+        null => _restCell(DurationBase.whole),
+        _ when repeat == 1 => '⠶',
+        _ => '$_numberSign${_upperDigits(barNumber - source)}$_numberSign⠁',
+      });
+      previous = null;
+      incomingTies = const {};
+    } else {
+      repeatSources
+          .add(restRun == null && elements.isNotEmpty ? barNumber : null);
+    }
+    barNumber += restRun == null ? 1 : count!;
     final tupletMarks = _tupletMarks(measure);
     for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
