@@ -101,6 +101,10 @@ and preserves the placement of dynamics and hairpins. Import resolves
 rehearsal labels, text directions, and dynamics with beat timestamps.
 [MEI expression tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI rehearsal reference](https://music-encoding.org/guidelines/v5/elements/reh.html)
 
+MEI imports timestamped hairpins with endpoints in the same or a later
+measure, using the meter at each endpoint.
+[MEI hairpin tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI hairpin reference](https://music-encoding.org/guidelines/v5/elements/hairpin.html)
+
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
 Hairpins produce a velocity ramp across that voice's note onsets.

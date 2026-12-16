@@ -233,6 +233,45 @@ void main() {
     expect(scoreToBraille(lower).split('\n'), contains('⠜⠠⠃⠼⠃⠜'));
   });
 
+  test('MEI hairpin timestamps use the meters of both endpoint measures', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1">
+          <note xml:id="first" pname="c" oct="4" dur="4"/>
+          <note pname="d" oct="4" dur="4"/><note pname="e" oct="4" dur="2"/>
+        </layer></staff>
+        <hairpin staff="1" tstamp="2" tstamp2="1m+3" form="cres" place="above"/>
+        <hairpin startid="#first" tstamp2="0m+2" form="dim"/>
+        <hairpin staff="1" tstamp="1" tstamp2="4m+1" form="cres"/>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1">
+          <meterSig count="3" unit="8"/>
+          <note pname="f" oct="4" dur="8"/><note pname="g" oct="4" dur="8"/>
+          <note pname="a" oct="4" dur="8"/>
+        </layer></staff>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(xml);
+    final [first, second] = score.measures;
+    expect(score.hairpins, [
+      Hairpin(
+          first.elements[1].id!, second.elements[2].id!, HairpinType.crescendo,
+          above: true),
+      Hairpin(
+          first.elements[0].id!, first.elements[1].id!, HairpinType.diminuendo),
+    ]);
+    expect(scoreFromMei(scoreToMei(score)).hairpins, score.hairpins);
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

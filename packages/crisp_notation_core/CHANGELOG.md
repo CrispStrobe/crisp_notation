@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI hairpins with beat timestamps and cross-measure endpoints.
 - Resolve timestamped MEI rehearsal labels, text directions, and dynamics by staff and layer.
 - Preserve note-anchored MEI rehearsal labels and staff-side placement for dynamics and hairpins.
 - Preserve MEI rest IDs so dynamics, text, pedals, and octave brackets keep their rest anchors.

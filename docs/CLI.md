@@ -82,7 +82,7 @@ anchored to rests.
 MEI keeps note- or rest-anchored rehearsal labels and the above- or
 below-staff placement of dynamics and hairpins.
 MEI import also resolves beat-timestamped rehearsal labels, text
-directions, and dynamics.
+directions, dynamics, and hairpins.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

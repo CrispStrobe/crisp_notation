@@ -824,12 +824,7 @@ class _MeiReader {
         for (final c in _chordSymbols)
           if (_xmlIdToId[c.elementId] case final id?) c.copyWith(elementId: id),
       ],
-      hairpins: [
-        for (final h in _hairpins)
-          if (_xmlIdToId[h.startId] case final start?)
-            if (_xmlIdToId[h.endId] case final end?)
-              Hairpin(start, end, h.type, above: h.above),
-      ],
+      hairpins: _hairpinsFromControls(measures, leadingTime),
       lyrics: _lyrics,
       tempo: scoreDef == null ? null : _tempoOf(scoreDef),
       metadata: ScoreMetadata(
@@ -850,7 +845,7 @@ class _MeiReader {
   var _tieStartIds = <String>{};
   // Slur control events (by source xml:id) accumulated across the document.
   final _slurs = <Slur>[];
-  final _hairpins = <Hairpin>[];
+  final _hairpinControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
   final _chordSymbols = <ChordSymbol>[];
   final _glissandos = <Glissando>[];
@@ -1078,18 +1073,7 @@ class _MeiReader {
                   }));
         }
       }
-      if (node.name == 'hairpin' && startid != null) {
-        final endid = node.attributes['endid'];
-        final form = node.attributes['form'];
-        if (endid != null) {
-          _hairpins.add(Hairpin(
-            startid.replaceFirst('#', ''),
-            endid.replaceFirst('#', ''),
-            form == 'dim' ? HairpinType.diminuendo : HairpinType.crescendo,
-            above: node.attributes['place'] == 'above',
-          ));
-        }
-      }
+      if (node.name == 'hairpin') _hairpinControls.add((bar, node));
       if (node.name == 'arpeg' && startid != null) {
         _arpeggios[startid.replaceFirst('#', '')] =
             node.attributes['order'] == 'down' ? Arpeggio.down : Arpeggio.up;
@@ -1426,14 +1410,8 @@ class _MeiReader {
         continue;
       }
       if (_timedControlPosition(control, measure) case final position?) {
-        var end = Fraction.zero;
-        for (final (index, event) in measure.voiceAt(position.layer).indexed) {
-          end += measure.effectiveDurationAt(index, voice: position.layer);
-          if (end <= position.onset || event is RestElement && event.hidden) {
-            continue;
-          }
-          if (event.id case final id?) _expressionControls.add((control, id));
-          break;
+        if (_anchorAt(measure, position.layer, position.onset) case final id?) {
+          _expressionControls.add((control, id));
         }
       }
     }
@@ -1465,8 +1443,86 @@ class _MeiReader {
     ));
   }
 
+  List<Hairpin> _hairpinsFromControls(
+      List<Measure> measures, TimeSignature? initialMeter) {
+    if (_hairpinControls.isEmpty) return const [];
+    final beatUnits = <int>[];
+    final positions = <String, (int, int, int)>{};
+    var meter = initialMeter;
+    for (final (bar, measure) in measures.indexed) {
+      meter = measure.timeChange ?? meter;
+      beatUnits.add(meter?.beatUnit ?? 4);
+      for (var layer = 0; layer < 4; layer++) {
+        for (final (index, event) in measure.voiceAt(layer).indexed) {
+          if (event.id case final id?) positions[id] = (bar, layer, index);
+        }
+      }
+    }
+
+    final hairpins = <Hairpin>[];
+    for (final (bar, control) in _hairpinControls) {
+      final sourceId = control.attributes['startid']?.replaceFirst('#', '');
+      String? start = _xmlIdToId[sourceId];
+      if (sourceId == null) {
+        if (_timedControlPosition(control, measures[bar],
+                beatUnit: beatUnits[bar])
+            case final position?) {
+          start = _anchorAt(measures[bar], position.layer, position.onset);
+        }
+      }
+      final first = positions[start];
+      if (start == null || first == null) continue;
+
+      final destinationId = control.attributes['endid']?.replaceFirst('#', '');
+      String? end = _xmlIdToId[destinationId];
+      if (destinationId == null) {
+        final stamp = _endBeat(control.attributes['tstamp2']);
+        if (stamp == null || stamp.$1 >= measures.length - bar) continue;
+        final endBar = bar + stamp.$1;
+        end = _anchorAt(measures[endBar], first.$2,
+            _beatOffset(stamp.$2, beatUnit: beatUnits[endBar]),
+            includeMeasureEnd: true);
+      }
+      final last = positions[end];
+      if (end == null || last == null || last.$1 < first.$1) continue;
+      if (last.$1 == first.$1 && last.$2 == first.$2 && last.$3 < first.$3) {
+        continue;
+      }
+      hairpins.add(Hairpin(
+          start,
+          end,
+          control.attributes['form'] == 'dim'
+              ? HairpinType.diminuendo
+              : HairpinType.crescendo,
+          above: control.attributes['place'] == 'above'));
+    }
+    return hairpins;
+  }
+
+  static (int, Fraction)? _endBeat(String? text) {
+    final match = RegExp(r'^(\d+)m\+(.+)$').firstMatch(text?.trim() ?? '');
+    if (match == null) return null;
+    final bars = int.tryParse(match[1]!);
+    final beat = _beatOf(match[2]);
+    return bars == null || beat == null ? null : (bars, beat);
+  }
+
+  String? _anchorAt(Measure measure, int layer, Fraction onset,
+      {bool includeMeasureEnd = false}) {
+    var end = Fraction.zero;
+    String? lastVisible;
+    for (final (index, event) in measure.voiceAt(layer).indexed) {
+      end += measure.effectiveDurationAt(index, voice: layer);
+      if (event is RestElement && event.hidden) continue;
+      lastVisible = event.id;
+      if (end > onset) return lastVisible;
+    }
+    return includeMeasureEnd && end == onset ? lastVisible : null;
+  }
+
   ({int layer, Fraction onset})? _timedControlPosition(
-      XmlNode control, Measure measure) {
+      XmlNode control, Measure measure,
+      {int? beatUnit}) {
     final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
     if (staves == null ? staffN != 1 : !staves.contains('$staffN')) return null;
     final beat = _beatOf(control.attributes['tstamp']);
@@ -1477,7 +1533,7 @@ class _MeiReader {
             orElse: () => 0)
         : declared - 1;
     if (layer < 0 || layer >= 4) return null;
-    return (layer: layer, onset: _beatOffset(beat));
+    return (layer: layer, onset: _beatOffset(beat, beatUnit: beatUnit));
   }
 
   void _readPedalControls(XmlNode node, Measure measure, int bar) {
@@ -1536,9 +1592,9 @@ class _MeiReader {
     return tempos.isEmpty ? measure : withMeasureTempoChanges(measure, tempos);
   }
 
-  Fraction _beatOffset(Fraction beat) => beat <= Fraction(1, 1)
+  Fraction _beatOffset(Fraction beat, {int? beatUnit}) => beat <= Fraction(1, 1)
       ? Fraction.zero
-      : (beat - Fraction(1, 1)) * Fraction(1, _time?.beatUnit ?? 4);
+      : (beat - Fraction(1, 1)) * Fraction(1, beatUnit ?? _time?.beatUnit ?? 4);
 
   /// MEI timestamps count beats from 1. Parse the decimal as a fraction so
   /// exact note positions stay exact when they can be expressed in decimal.
