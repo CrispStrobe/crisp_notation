@@ -79,7 +79,8 @@ pedal signs match the corresponding entries in MuseScore's braille symbol table.
 [crisp_notation pedal tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore pedal cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L696) · [Music Braille Code §29.10.1](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/29/10_1.html)
 
 crisp_notation writes MIDI sustain controller events for pedal presses,
-retakes, and releases on the affected voice's channel.
+retakes, and releases on the affected voice's channel. It imports these
+events as quantized note-anchored pedal spans.
 [MIDI export tests](../packages/crisp_notation_core/test/midi_test.dart) · [MIDI control change reference](https://midi.org/midi-1-0-control-change-messages)
 
 Both writers read chord intervals upward in bass and tenor clefs, and

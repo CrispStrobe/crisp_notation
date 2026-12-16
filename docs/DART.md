@@ -77,8 +77,10 @@ select one piece from a file of several scores. In a tunebook,
 Use `scoreFromMidi` to merge tracks into one imported staff, or pass
 `trackIndex` to select one musical track. The MIDI reader quantizes note
 rhythm to sixteenth notes and preserves tempo changes at their original
-tick positions. A meter change between barlines closes the preceding bar
-at the quantized position. A tempo change at that tick moves with the meter.
+tick positions. Sustain controller events in a musical track become
+`Score.pedals` anchored to its quantized notes. A meter change between
+barlines closes the preceding bar at the quantized position. A tempo
+change at that tick moves with the meter.
 Within each track, it assigns overlapping notes to up to four notation
 voices. A track needing more voices uses a single-voice approximation.
 Export sustains a tied pitch through its following notes.

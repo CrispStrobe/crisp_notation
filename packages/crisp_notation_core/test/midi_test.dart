@@ -95,6 +95,36 @@ void main() {
     expect(_contains(midi, [0xB0, 64, 127]), isFalse);
   });
 
+  test('MIDI import preserves a one-note pedal retake', () {
+    final score = Score.simple(notes: 'c4:q d4:q e4:q').copyWith(
+      pedals: const [Pedal('e0', 'e1'), Pedal('e1', 'e1')],
+    );
+    final imported = scoreFromMidi(scoreToMidi(score));
+    final notes = imported.measures.single.elements.whereType<NoteElement>();
+    expect(imported.pedals, [
+      Pedal(notes.first.id!, notes.elementAt(1).id!),
+      Pedal(notes.elementAt(1).id!, notes.elementAt(1).id!),
+    ]);
+    expect(
+        notes.map((note) => note.duration), everyElement(NoteDuration.quarter));
+    expect(scoreToBraille(imported), contains('⠡⠣⠉⠱⠡⠉'));
+    expect(
+        scoreFromMusicXml(scoreToMusicXml(imported)).pedals, imported.pedals);
+  });
+
+  test('multipart MIDI import keeps the pedal on its musical track', () {
+    final lead = Score.simple(notes: 'c5:w');
+    final bass = Score.simple(notes: 'c3:h d3:h').copyWith(
+      pedals: const [Pedal('e0', 'e1')],
+    );
+    final midi = multiPartScoreToMidi(MultiPartScore([lead, bass]));
+    final [upper, lower] = multiPartScoreFromMidi(midi).parts;
+    expect(upper.pedals, isEmpty);
+    final notes = lower.measures.single.elements.whereType<NoteElement>();
+    expect(lower.pedals, [Pedal(notes.first.id!, notes.last.id!)]);
+    expect(scoreFromMidi(midi, trackIndex: 1).pedals, hasLength(1));
+  });
+
   test('multipart MIDI uses one conductor and independent instrument channels',
       () {
     final lead = Score.simple(notes: 'c4:w ; e4:w', tempo: const Tempo(60))

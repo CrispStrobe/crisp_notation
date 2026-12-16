@@ -172,6 +172,10 @@ A pedal retake releases and presses again before the shared note.
 Overlapping spans on a voice share a continuous hold.
 Repeated passes get their own controller events. If playback leaves
 a pedal span by a jump, it releases after the last played note in that span.
+MIDI import reads controller 64 per track and channel. It anchors the
+pedal span to the note fragments it overlaps on the sixteenth-note
+grid, keeping written note lengths independent of the pedal. An
+immediate release and press share the next span's first note.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

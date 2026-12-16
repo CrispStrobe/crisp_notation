@@ -32,6 +32,7 @@ class _Note {
 
 class _Track {
   final notes = <_Note>[];
+  final pedalSpans = <int, List<(int, int)>>{};
   final tempos = <int, Tempo>{};
   String? name;
   final meters = <int, TimeSignature>{};
@@ -89,6 +90,7 @@ class _ChordSpan {
   int end;
   final List<int> keys;
   int velocity;
+  Set<(_Track, int)>? pedalSources;
 
   _ChordSpan(this.start, this.end, int key, this.velocity) : keys = [key];
 
@@ -111,8 +113,7 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
     final metadata = tracks.length == 1
         ? tracks.single.metadata(0, fallbackName: false)
         : const ScoreMetadata();
-    return _buildScore(tracks.expand((track) => track.notes),
-        file.ticksPerQuarter, file.meters,
+    return _buildScore(tracks, file.ticksPerQuarter, file.meters,
         metadata: metadata,
         tempos: file.tempos,
         separateVoices: tracks.length <= 1);
@@ -121,7 +122,7 @@ Score scoreFromMidi(Uint8List bytes, {int? trackIndex}) {
     throw FormatException('no MIDI musical track at index $trackIndex');
   }
   final track = tracks[trackIndex];
-  return _buildScore(track.notes, file.ticksPerQuarter,
+  return _buildScore([track], file.ticksPerQuarter,
       file.format == 2 ? track.meters : file.meters,
       metadata: track.metadata(trackIndex),
       tempos: file.format == 2 ? track.tempos : file.tempos,
@@ -171,7 +172,7 @@ MultiPartScore multiPartScoreFromMidi(Uint8List bytes) {
       maxBars: _maxMidiUnits ~/ tracks.length);
   return MultiPartScore([
     for (final (index, track) in tracks.indexed)
-      _buildScore(track.notes, tpq, meters,
+      _buildScore([track], tpq, meters,
           metadata: track.metadata(index),
           tempos: tempos,
           sharedGrid: grid,
@@ -213,6 +214,7 @@ _MidiFile _readMidi(Uint8List bytes) {
 _Track _readTrack(_ByteReader r) {
   final track = _Track();
   final programs = <int, int>{};
+  final pedalDown = <int, int>{};
   final pending = <int, Queue<({int start, int velocity, int? program})>>{};
   var tick = 0;
   int? status;
@@ -224,6 +226,10 @@ _Track _readTrack(_ByteReader r) {
     if (tick > start) {
       track.notes.add(_Note(start, tick, key, velocity, channel, program));
     }
+  }
+
+  void pedalUp(int channel, int start) {
+    if (tick > start) (track.pedalSpans[channel] ??= []).add((start, tick));
   }
 
   while (r.pos < r.bytes.length) {
@@ -279,8 +285,17 @@ _Track _readTrack(_ByteReader r) {
           (pending[channel << 8 | key] ??= Queue()).add(
               (start: tick, velocity: velocity, program: programs[channel]));
         }
-      case 0xA0:
       case 0xB0:
+        final controller = r.u8();
+        final value = r.u8();
+        if (controller == 64 && channel != 9) {
+          if (value >= 64) {
+            pedalDown.putIfAbsent(channel, () => tick);
+          } else if (pedalDown.remove(channel) case final start?) {
+            pedalUp(channel, start);
+          }
+        }
+      case 0xA0:
       case 0xE0:
         r.u8();
         r.u8();
@@ -293,6 +308,7 @@ _Track _readTrack(_ByteReader r) {
             'unexpected MIDI status 0x${b.toRadixString(16)}');
     }
   }
+  pedalDown.forEach(pedalUp);
   return track;
 }
 
@@ -399,7 +415,7 @@ _MidiGrid _measureGrid(
 }
 
 Score _buildScore(
-  Iterable<_Note> notes,
+  List<_Track> tracks,
   int tpq,
   Map<int, TimeSignature> meters, {
   ScoreMetadata metadata = const ScoreMetadata(),
@@ -409,9 +425,9 @@ Score _buildScore(
   bool separateVoices = false,
 }) {
   final voices = (separateVoices
-          ? _separateVoices(_chordSpans(notes, tpq, keepReleases: true))
+          ? _separateVoices(_chordSpans(tracks, tpq, keepReleases: true))
           : null) ??
-      [_chordSpans(notes, tpq, keepReleases: false)];
+      [_chordSpans(tracks, tpq, keepReleases: false)];
   var end = sharedGrid?.bars.last.end ?? 0;
   for (final voice in voices) {
     if (voice.isNotEmpty && voice.last.end > end) end = voice.last.end;
@@ -420,10 +436,17 @@ Score _buildScore(
   final grid = sharedGrid ?? _measureGrid(end, tpq, meters, tempos);
   var idCounter = 0;
   String id() => '$idPrefix${idCounter++}';
-  final packed = [
-    for (final (index, voice) in voices.indexed)
-      _packVoice(voice, grid.bars, end, id, primary: index == 0),
-  ];
+  final packed = <Map<int, List<MusicElement>>>[];
+  final pedals = <Pedal>{};
+  for (final (index, voice) in voices.indexed) {
+    final anchors = <(_Track, int), List<_PedalAnchor>>{};
+    packed.add(_packVoice(voice, grid.bars, end, id,
+        primary: index == 0, pedalAnchors: anchors));
+    for (final MapEntry(key: (track, channel), value: notes)
+        in anchors.entries) {
+      pedals.addAll(_anchorPedals(track.pedalSpans[channel]!, notes, tpq));
+    }
+  }
   final measures = <Measure>[
     for (final (index, bar) in grid.bars.indexed)
       Measure(
@@ -442,17 +465,20 @@ Score _buildScore(
     timeSignature: grid.initial,
     tempo: grid.tempo,
     measures: measures,
+    pedals: pedals.toList(),
     metadata: metadata,
   );
 }
 
 List<_ChordSpan> _chordSpans(
-  Iterable<_Note> notes,
+  List<_Track> tracks,
   int tpq, {
   required bool keepReleases,
 }) {
   final groups = <(int, int), _ChordSpan>{};
-  for (final note in notes) {
+  for (final (track, note) in tracks.expand(
+    (track) => track.notes.map((note) => (track, note)),
+  )) {
     final start = _sixteenthUnits(note.start, tpq);
     final release = _sixteenthUnits(note.end, tpq);
     final end = release > start ? release : start + 1;
@@ -465,6 +491,9 @@ List<_ChordSpan> _chordSpans(
       chord.include(note.key, end, note.velocity);
     } else {
       groups[key] = _ChordSpan(start, end, note.key, note.velocity);
+    }
+    if (track.pedalSpans.containsKey(note.channel)) {
+      (groups[key]!.pedalSources ??= {}).add((track, note.channel));
     }
   }
 
@@ -501,6 +530,39 @@ List<List<_ChordSpan>>? _separateVoices(List<_ChordSpan> chords) {
   return voices;
 }
 
+typedef _PedalAnchor = ({int start, int end, String id});
+
+/// Projects controller times onto note fragments of one notation voice.
+List<Pedal> _anchorPedals(
+    List<(int, int)> spans, List<_PedalAnchor> notes, int tpq) {
+  final pedals = <Pedal>[];
+  var first = 0;
+  int? precedingRelease;
+  for (final (press, release) in spans) {
+    final start = _sixteenthUnits(press, tpq);
+    final quantizedEnd = _sixteenthUnits(release, tpq);
+    final end = quantizedEnd > start ? quantizedEnd : start + 1;
+    while (first < notes.length && notes[first].end <= start) {
+      first++;
+    }
+    if (first == notes.length) break;
+    if (notes[first].start >= end) continue;
+    var last = first;
+    while (last + 1 < notes.length && notes[last + 1].start < end) {
+      last++;
+    }
+    // At a retake the release and next press share the new note's anchor.
+    final startId = notes[first].id;
+    if (press == precedingRelease) {
+      final previous = pedals.removeLast();
+      pedals.add(Pedal(previous.startId, startId));
+    }
+    pedals.add(Pedal(startId, notes[last].id));
+    precedingRelease = release;
+  }
+  return pedals;
+}
+
 /// Places one lane into bars, splitting notes with ties where necessary.
 /// The primary voice supplies the bar duration. Other voices only get
 /// transparent leading rests inside bars where they actually play.
@@ -510,6 +572,7 @@ Map<int, List<MusicElement>> _packVoice(
   int end,
   String Function() id, {
   required bool primary,
+  required Map<(_Track, int), List<_PedalAnchor>> pedalAnchors,
 }) {
   final bars = <int, List<MusicElement>>{};
   var barIndex = 0;
@@ -528,16 +591,23 @@ Map<int, List<MusicElement>> _packVoice(
       final stop = end < boundary ? end : boundary;
       final elements = bars.putIfAbsent(barIndex, () => []);
       for (final units in _decomposeUnits(stop - position)) {
+        final elementId = id();
+        if (chord?.pedalSources case final sources?) {
+          for (final source in sources) {
+            (pedalAnchors[source] ??= [])
+                .add((start: position, end: position + units, id: elementId));
+          }
+        }
         position += units;
         final duration = _durationOfUnits(units);
         elements.add(chord == null
-            ? RestElement(duration, id: id(), hidden: !primary)
+            ? RestElement(duration, id: elementId, hidden: !primary)
             : NoteElement(
                 pitches: pitches!,
                 duration: duration,
                 tieToNext: position < end,
                 velocity: chord.velocity,
-                id: id(),
+                id: elementId,
               ));
       }
     }
