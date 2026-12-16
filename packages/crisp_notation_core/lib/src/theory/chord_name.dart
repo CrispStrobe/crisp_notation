@@ -374,6 +374,9 @@ ChordSymbolKind? _kindOf(String rest) {
     _ => null,
   };
   if (step == null) return null;
+  if (s.length > 1 && s[1] == '♮') {
+    return (Pitch(step, octave: 4), s.substring(2));
+  }
   var i = 1;
   var alter = 0;
   // `#`/`b` and the unicode signs; `x` is a double sharp on chord charts.

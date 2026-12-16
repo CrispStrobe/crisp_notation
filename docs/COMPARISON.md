@@ -122,7 +122,8 @@ MEI also imports chord end beats across barlines and meter changes.
 Gestural start and end beats provide timing when the corresponding
 written timings are absent.
 MEI import preserves the chord spelling when a label splits its
-accidental, extension, or bass across styled text.
+accidental, extension, or bass across styled text. It also recognizes
+standard SMuFL accidental symbols encoded by glyph name or codepoint.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MEI import also resolves timestamped figured bass to its staff and layer,

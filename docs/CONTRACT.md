@@ -205,7 +205,10 @@ natural markings.
 MEI chord labels in `harm` accept `startid` or a one-based beat `tstamp`.
 Text inside `rend` and `seg` contributes to the chord name in source
 order. The chord parser keeps the root, quality, degrees and slash
-bass. MEI export writes the canonical chord name as text.
+bass. Within a chord label, a SMuFL `symbol` can name a flat, natural,
+sharp, double flat, or double sharp using `glyph.name` or `glyph.num`.
+Unsupported glyphs cause import to skip that chord label. MEI export
+writes the canonical chord name as text.
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
 remaining time in whole notes. Export resolves positive and negative

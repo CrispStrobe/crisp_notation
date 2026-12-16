@@ -124,8 +124,9 @@ When using `multiPartToMusicXml`, keep each chord symbol on the
 when the staves share one MusicXML part.
 Use `scoreFromMei` and `scoreToMei` for one staff, or the multipart
 MEI functions above to preserve staff assignments. Styled chord labels
-import as structured chord symbols. An MEI chord timestamp becomes a
-`ChordSymbol.offset` relative to the event in its layer. MEI export writes a displaced chord as a beat timestamp and can
+import as structured chord symbols, including standard SMuFL accidental
+glyphs. An MEI chord timestamp becomes a `ChordSymbol.offset` relative
+to the event in its layer. MEI export writes a displaced chord as a beat timestamp and can
 move it to an earlier or later measure on the same staff and layer.
 An entry in trailing silence imports as an offset from the last
 event in the layer. The offset can exceed the duration of that event.

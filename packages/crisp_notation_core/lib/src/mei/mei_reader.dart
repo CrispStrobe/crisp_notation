@@ -19,6 +19,8 @@ import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
 import '../musicxml/xml_reader.dart';
+import '../smufl/glyph_names.dart';
+import '../smufl/smufl_codepoints.dart';
 import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
@@ -1353,8 +1355,9 @@ class _MeiReader {
         continue;
       }
 
-      final label = _chordLabel(control).replaceAll(_chordLabelLineBreak, '');
-      final parsed = parseChordName(label);
+      final label = _chordLabel(control);
+      if (label == null) continue;
+      final parsed = parseChordName(label.replaceAll(_chordLabelLineBreak, ''));
       if (parsed == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
@@ -1390,13 +1393,50 @@ class _MeiReader {
 
   static final _chordLabelLineBreak = RegExp(r'[ \t]*[\r\n][ \t]*');
 
-  static String _chordLabel(XmlNode node) => [
-        for (final part in node.content)
-          if (part is String)
-            part
-          else if (part case XmlNode(name: 'rend' || 'seg'))
-            _chordLabel(part),
-      ].join();
+  static String? _chordLabel(XmlNode node) {
+    final label = StringBuffer();
+    for (final part in node.content) {
+      switch (part) {
+        case String():
+          label.write(part);
+        case XmlNode(name: 'rend' || 'seg'):
+          final text = _chordLabel(part);
+          if (text == null) return null;
+          label.write(text);
+        case XmlNode(name: 'symbol'):
+          final accidental = _chordAccidental(part);
+          if (accidental == null) return null;
+          label.write(accidental);
+      }
+    }
+    return label.toString();
+  }
+
+  static const _chordAccidentals = {
+    SmuflGlyph.accidentalDoubleFlat: 'bb',
+    SmuflGlyph.accidentalFlat: 'b',
+    SmuflGlyph.accidentalNatural: '♮',
+    SmuflGlyph.accidentalSharp: '#',
+    SmuflGlyph.accidentalDoubleSharp: '##',
+  };
+  static final _chordAccidentalsByCodepoint = {
+    for (final MapEntry(key: name, value: text) in _chordAccidentals.entries)
+      smuflCodepoints[name]!.codeUnitAt(0): text,
+  };
+  static final _hexGlyph =
+      RegExp(r'^(?:#x|u\+)([0-9a-f]+)$', caseSensitive: false);
+
+  static String? _chordAccidental(XmlNode symbol) {
+    final authority = symbol.attributes['glyph.auth']?.trim().toLowerCase();
+    if (authority != null && authority != 'smufl') return null;
+    final byName = _chordAccidentals[symbol.attributes['glyph.name']?.trim()];
+    if (byName != null) return byName;
+    final number = symbol.attributes['glyph.num']?.trim();
+    final hex = number == null ? null : _hexGlyph.firstMatch(number)?[1];
+    return hex == null
+        ? null
+        : _chordAccidentalsByCodepoint[int.tryParse(hex, radix: 16)];
+  }
 
   static String _figureText(XmlNode figure) {
     // A standalone repetition slash and slash-separated digits stay literal.

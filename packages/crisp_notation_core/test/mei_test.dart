@@ -349,6 +349,47 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI chord labels recognize SMuFL accidental symbols', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="c" oct="4" dur="4"/><note pname="d" oct="4" dur="4"/>
+        <note pname="e" oct="4" dur="4"/><note pname="f" oct="4" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1.5">E<symbol glyph.auth="smufl" glyph.name="accidentalFlat"/><rend>m7</rend>/G<symbol glyph.num="#xE260"/></harm>
+      <harm tstamp="2">F<symbol glyph.auth="smufl" glyph.num="U+E263"/>7/A<symbol glyph.name="accidentalDoubleFlat"/></harm>
+      <harm tstamp="3">C<symbol glyph.name="accidentalNatural"/>7(<symbol glyph.name="accidentalSharp"/>11)</harm>
+      <harm tstamp="4">G<symbol glyph.auth="smufl" glyph.name="accidentalQuarterToneFlatStein"/></harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+
+    void check(Score score) {
+      final symbols = score.chordSymbols;
+      expect(symbols.map((symbol) => (symbol.root.step, symbol.root.alter)),
+          [(Step.e, -1), (Step.f, 2), (Step.c, 0)]);
+      expect(symbols.map((symbol) => (symbol.bass?.step, symbol.bass?.alter)),
+          [(Step.g, -1), (Step.a, -2), (null, null)]);
+      expect(symbols.map((symbol) => symbol.quality), [
+        ChordSymbolKind.minorSeventh,
+        ChordSymbolKind.dominantSeventh,
+        ChordSymbolKind.dominantSeventh,
+      ]);
+      expect(symbols.last.degrees, [const ChordDegree.add(11, alter: 1)]);
+      expect(symbols.first.offset, Fraction(1, 8));
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(
