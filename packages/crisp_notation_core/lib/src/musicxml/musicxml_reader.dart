@@ -1738,10 +1738,7 @@ class _PartReader {
                 int.tryParse(clefNode.attributes['number'] ?? '1') ?? 1;
             if (number != staff) continue;
             final clef = _clefOf(clefNode);
-            final onset = voiceOnsets.fold<Fraction>(
-              Fraction.zero,
-              (best, value) => value > best ? value : best,
-            );
+            final onset = cursor * Fraction(1, 4);
             if (!_leadingSet && onset == Fraction.zero) {
               _clef = clef;
               _leadingClef = clef;

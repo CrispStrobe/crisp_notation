@@ -48,7 +48,8 @@ offsets. A secondary voice can begin at the barline with voice 1 empty.
 
 MusicXML export uses the first measure's clef, key, and meter overrides
 as the opening signatures, including the meter used to size a bar rest.
-An inline clef at offset zero is written at the barline.
+An inline clef at offset zero is written at the barline, and a later
+clef keeps its onset even within a sustained note.
 [MusicXML bar-rest tests](../packages/crisp_notation_core/test/bar_rest_test.dart) · [Inline clef tests](../packages/crisp_notation_core/test/inline_clef_roundtrip_test.dart)
 
 For braille music, crisp_notation writes Unicode cells for voice 1 of each

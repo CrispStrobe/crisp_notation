@@ -138,6 +138,8 @@ The initial `Score.clef`, each `Measure.clefChange`, and any
 MusicXML uses first-measure `clefChange`, `keyChange`, and `timeChange`
 as the opening signatures when set. An `InlineClefChange` at
 `Fraction.zero` supplies the clef at that measure's barline.
+Other offsets are measured in whole notes from the barline. MusicXML
+preserves these offsets even between note onsets.
 Use `NoteElement.articulations` for staccato, staccatissimo, tenuto, accents,
 bowing, and fermatas. Set `NoteElement.arpeggio` for a rolled chord and
 anchor a `BreathMark` by element ID for a comma or caesura.

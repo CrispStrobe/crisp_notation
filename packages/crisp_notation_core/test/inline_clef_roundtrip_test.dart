@@ -69,6 +69,49 @@ void main() {
     expect(imported.measures.expand((measure) => measure.inlineClefs), isEmpty);
   });
 
+  test('MusicXML keeps clef times between notes and in secondary voices', () {
+    final firstChange = InlineClefChange(Fraction(1, 12), Clef.bass);
+    final secondChange = InlineClefChange(Fraction(3, 8), Clef.alto);
+    final score = Score(clef: Clef.treble, measures: [
+      Measure([
+        NoteElement.note(const Pitch(Step.c), NoteDuration.half, id: 'a'),
+        NoteElement.note(const Pitch(Step.d), NoteDuration.half, id: 'b'),
+      ], inlineClefs: [
+        firstChange
+      ]),
+      Measure([], voice2: [
+        NoteElement.note(const Pitch(Step.e), NoteDuration.whole, id: 'c'),
+      ], inlineClefs: [
+        secondChange
+      ]),
+    ]);
+
+    final xml = scoreToMusicXml(score);
+    expect(xml, contains('<divisions>6</divisions>'));
+    final compact = xml.replaceAll(RegExp(r'\s+'), '');
+    expect(
+        compact,
+        contains('<backup><duration>10</duration></backup>'
+            '<attributes><clef><sign>F</sign><line>4</line></clef></attributes>'
+            '<forward><duration>10</duration></forward>'));
+    expect(
+        compact,
+        contains('<forward><duration>9</duration></forward>'
+            '<attributes><clef><sign>C</sign><line>3</line></clef></attributes>'
+            '<backup><duration>9</duration></backup>'));
+    final imported = scoreFromMusicXml(xml);
+    expect(imported.measures.first.inlineClefs, [firstChange]);
+    expect(imported.measures.last.inlineClefs, [secondChange]);
+    expect(
+        playbackTimeline(imported)
+            .map((note) => (note.voice, note.start, note.duration)),
+        [
+          (0, Fraction.zero, Fraction(1, 2)),
+          (0, Fraction(1, 2), Fraction(1, 2)),
+          (1, Fraction(1, 1), Fraction(1, 1)),
+        ]);
+  });
+
   test(
       'a bar with no inline clef emits none (byte-identity for the common case)',
       () {

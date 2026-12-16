@@ -365,6 +365,9 @@ int _divisionsFor(Score score) {
     for (final change in measure.inlineTempos) {
       include(_quarters(change.onset));
     }
+    for (final change in measure.inlineClefs) {
+      include(_quarters(change.onset));
+    }
     if (measure.multiRest != null && meter != null) {
       // The covered bars are written as whole-bar rests of the meter's length.
       include(_quarters(Fraction(meter.beats, meter.beatUnit)));
@@ -1059,10 +1062,11 @@ class _PartWriter {
     if (writesRest) {
       out.writeln(barRest);
     }
-    var cursor = (writesRest ? barRestDivisions : 0) +
-        _writeVoice(measure, measure.elements, '1', measure.tupletsForVoice(0),
-            inlineClefs: measure.inlineClefs,
-            barRest: _barRestLength(measure, measure.elements, meter));
+    var cursor = _writeVoice(
+        measure, measure.elements, '1', measure.tupletsForVoice(0),
+        inlineClefs: measure.inlineClefs,
+        startDivisions: writesRest ? barRestDivisions : 0,
+        barRest: _barRestLength(measure, measure.elements, meter));
     // Rewind the actual amount written before starting each subsequent voice.
     for (final (elements, label, voiceIndex) in [
       (measure.voice2, '2', 1),
@@ -1073,9 +1077,7 @@ class _PartWriter {
         _pendingTies.remove(label);
         continue;
       }
-      if (cursor > 0) {
-        out.writeln('      <backup><duration>$cursor</duration></backup>');
-      }
+      _moveCursor(-cursor);
       cursor = _writeVoice(
           measure, elements, label, measure.tupletsForVoice(voiceIndex),
           barRest: _barRestLength(measure, elements, meter));
@@ -1143,6 +1145,12 @@ class _PartWriter {
     return d.numerator ~/ d.denominator;
   }
 
+  void _moveCursor(int delta) {
+    if (delta == 0) return;
+    final tag = delta > 0 ? 'forward' : 'backup';
+    out.writeln('      <$tag><duration>${delta.abs()}</duration></$tag>');
+  }
+
   void _writeTempo(Tempo tempo, Fraction onset) {
     final sound = _bpmStr(tempo.quarterBpm);
     final divisionsOffset = onset * Fraction(4 * divisions, 1);
@@ -1169,18 +1177,36 @@ class _PartWriter {
     String voice,
     List<TupletSpan> tuplets, {
     List<InlineClefChange> inlineClefs = const [],
+    int startDivisions = 0,
     Fraction? barRest,
   }) {
     if (elements.isEmpty) _pendingTies.remove(voice);
-    // Onset of the current element as a fraction of a whole note from the bar
-    // start, used to place mid-measure clef changes right before their note.
     final pendingClefs = [
       for (final change in inlineClefs)
-        if (change.onset > Fraction.zero) change,
-    ]..sort((a, b) => a.onset.compareTo(b.onset));
+        if (change.onset > Fraction.zero)
+          (
+            at: (_quarters(change.onset) * Fraction(divisions, 1)).numerator,
+            clef: change.clef
+          ),
+    ]..sort((a, b) => a.at.compareTo(b.at));
     final levels = _tupletLevels(tuplets);
-    var onset = Fraction.zero;
-    var elapsedDivisions = 0;
+    var elapsedDivisions = startDivisions;
+    var clefIndex = 0;
+
+    // Temporarily move to each clef's score position, then restore the cursor
+    // for the next note or voice. A sustained note stays intact.
+    void writeClefs({bool flush = false}) {
+      var position = elapsedDivisions;
+      while (clefIndex < pendingClefs.length &&
+          (flush || pendingClefs[clefIndex].at <= elapsedDivisions)) {
+        final change = pendingClefs[clefIndex++];
+        _moveCursor(change.at - position);
+        out.writeln('      <attributes>${_clefXml(change.clef)}</attributes>');
+        position = change.at;
+      }
+      _moveCursor(elapsedDivisions - position);
+    }
+
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
       final previous = _pendingTies.remove(voice);
@@ -1188,21 +1214,12 @@ class _PartWriter {
         _pendingTies[voice] = element;
       }
       final id = element.id;
-      // A mid-bar clef change at this onset opens its own `<attributes>` block
-      // before the note. Changes between note onsets use the next available
-      // position in this voice. Opening clefs are written with the barline
-      // attributes.
-      while (pendingClefs.isNotEmpty && !(onset < pendingClefs.first.onset)) {
-        final ic = pendingClefs.removeAt(0);
-        out.writeln('      <attributes>${_clefXml(ic.clef)}</attributes>');
-      }
+      writeClefs();
       // Every voice's tuplets scale its durations — voices 2–4 once wrote
       // the written value, so a triplet in a lower voice ran long and the
       // notes after it came back late.
       final wholeNotes = barRest ??
           measure.effectiveDurationAt(i, voice: int.parse(voice) - 1);
-      onset =
-          onset + wholeNotes; // advance past this element for the next onset
       final quarters = _quarters(wholeNotes);
       final scaled = quarters * Fraction(divisions, 1);
       final durationDivisions = scaled.numerator ~/ scaled.denominator;
@@ -1430,12 +1447,7 @@ class _PartWriter {
         }
       }
     }
-    // ⚠️ A clef at the bar's END onset sits PAST the last element, so the loop
-    // never reaches it — that is where kern puts a `*clef` announced at the
-    // end of a measure, and it was 22 of 37 in one file.
-    for (final ic in pendingClefs) {
-      out.writeln('      <attributes>${_clefXml(ic.clef)}</attributes>');
-    }
+    writeClefs(flush: true);
     return elapsedDivisions;
   }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve the exact timing of mid-measure MusicXML clefs without splitting sustained notes.
 - Preserve inline clef changes at the start of a measure in MusicXML export.
 - Write MusicXML voice backups only when the cursor has advanced, using the duration already serialized.
 - Honor first-measure clef, key, and meter overrides in MusicXML export.
