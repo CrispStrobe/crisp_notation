@@ -120,7 +120,8 @@ output. The writer marks repeats and numbered endings, tuplets, ties, slurs,
 dynamic levels such as `mf`, and crescendo and diminuendo hairpins. It also
 carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,
-including an accidental on a trill's auxiliary note. Chords read down from
+including an accidental on a trill's auxiliary note. Grace pitches and their
+ties into the main note appear before it. Chords read down from
 their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,

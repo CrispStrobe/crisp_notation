@@ -495,6 +495,45 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('graces share the octave and accidental context of the measure', () {
+      final score = Score.simple(notes: '{f#4}g4:q f#4 f4 | {b4,c5,d5,e5}f5:q');
+      expect(scoreToBraille(score), '⠢⠩⠐⠛⠳⠻⠡⠻ ⠢⠢⠚⠙⠑⠢⠋⠻');
+    });
+
+    test('an unslashed grace tied into a chord survives MusicXML import', () {
+      final base = Score.simple(notes: '{f#4}c4+f#4:q');
+      final bar = base.measures.single;
+      final principal = bar.elements.single as NoteElement;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          principal.copyWith(
+            graceStyle: GraceStyle.appoggiatura,
+            graceTiesToMain: {0},
+          ),
+        ]),
+      ]);
+      const expected = '⠐⠢⠩⠐⠛⠈⠉⠻⠼';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a tuplet starts on the main note after its marked grace group', () {
+      final base = Score.simple(notes: '3[{d4,e4}f4:e g4 a4]');
+      final bar = base.measures.single;
+      final principal = bar.elements.first as NoteElement;
+      final score = base.copyWith(
+        dynamics: [DynamicMarking(principal.id!, DynamicLevel.f)],
+        measures: [
+          bar.copyWith(elements: [
+            principal.copyWith(graceStyle: GraceStyle.appoggiatura),
+            ...bar.elements.skip(1),
+          ]),
+        ],
+      );
+      expect(scoreToBraille(score), '⠜⠋⠄⠢⠐⠑⠢⠋⠆⠛⠓⠊');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

@@ -69,6 +69,12 @@ auxiliary accidental before the trill sign, independently of the main note's
 accidental.
 [crisp_notation ornament tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore ornament cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L233) · [Music Braille Code §16.3](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=137)
 
+Both writers use the same short and long appoggiatura signs. crisp_notation
+uses short signs for grouped graces and doubles the opening sign in a group
+of four or more. MuseScore's writer chooses a sign for each grace from its
+stem slash.
+[crisp_notation grace tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore grace writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2145) · [Music Braille Code §16.2](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=135)
+
 Both writers use single slur marks for short phrases, bracket marks for
 longer phrases, and convergence signs when consecutive phrases meet on a note.
 [crisp_notation slur tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore slur logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2956)

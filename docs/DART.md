@@ -110,6 +110,10 @@ writes accented staccato on C and a fermata on D.
 Set `NoteElement.ornament` to preserve a note-attached turn, mordent, or trill.
 In `Score.simple`, `%` marks a trill, `$` an upper mordent, `&` a lower mordent,
 and `?` a turn. In Dart, use a raw string for a token containing `$`.
+Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
+In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
+for a single unslashed grace note and use `graceTiesToMain` to identify
+grace pitches tied into the main note by index.
 
 ## Lay out notation and export it
 

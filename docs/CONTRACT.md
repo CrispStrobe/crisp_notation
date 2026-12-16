@@ -116,6 +116,12 @@ so a MusicXML breath mark represented in both places appears once.
 Braille writes a note-attached trill, mordent, or turn before the affected
 note's accidental and octave sign. An accidental on a trill's auxiliary
 note comes before the trill sign and leaves the measure's accidental state intact.
+Braille uses a long appoggiatura sign for a single unslashed grace and short
+signs for slashed or grouped graces. A group of four or more doubles its first
+sign and closes with a single sign. Grace pitches use eighth-note cells,
+matching the MusicXML writer's representation of the pitch-only model.
+Graces share octave and accidental context with the main note and contribute
+no counted duration. A tie sign follows each grace pitch tied into the main note.
 Braille uses single slur marks for short phrases and brackets for longer
 phrases. It counts rests within the phrase and distinguishes successive
 phrases that share an endpoint. An enclosing phrase uses brackets around

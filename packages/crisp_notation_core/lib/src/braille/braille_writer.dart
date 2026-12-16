@@ -148,6 +148,31 @@ String scoreToBraille(Score score) {
       final slurAfter = slursAfter[elementIndex] ?? '';
       switch (element) {
         case NoteElement():
+          final graces = element.graceNotes;
+          final graceSign = graces.length == 1 &&
+                  element.graceStyle == GraceStyle.appoggiatura
+              ? '⠐⠢'
+              : '⠢';
+          for (final (index, pitch) in graces.indexed) {
+            // Double the first sign in a run of four or more, then
+            // restate a single sign on the final grace.
+            final sign = graces.length < 4 || index == graces.length - 1
+                ? graceSign
+                : index == 0
+                    ? graceSign * 2
+                    : '';
+            final accidental = _accidentalFor(pitch, key, accidentals,
+                forced: false, tiedFromPrevious: false);
+            final octave = _needsOctaveMark(previous, pitch)
+                ? _octaveMark(pitch.octave)
+                : '';
+            final note = _noteCell(pitch.step, DurationBase.eighth);
+            _writeMusicCells(buffer, '$sign$accidental$octave$note',
+                afterWordSign: afterWordSign);
+            if (element.graceTiesInto(index)) buffer.write(_noteTie);
+            previous = pitch;
+            afterWordSign = false;
+          }
           final pitches = _pitchesInReadingOrder(element, ascending: readsUp);
           final next = i + 1 < elements.length
               ? elements[i + 1]
