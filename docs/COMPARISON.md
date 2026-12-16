@@ -48,9 +48,10 @@ shared pitches when they all sustain. If a shared pitch reattacks, each
 sustained pitch has its own tie sign.
 [crisp_notation braille export](../packages/crisp_notation_core/lib/src/braille/braille_writer.dart) · [MuseScore tie logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2704)
 
-Both writers use octave marks to distinguish wide intervals and unisons
-and use the doubled end signs for octaves 0 and 8.
-[crisp_notation interval tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore interval logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1898) · [MuseScore octave signs](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L457)
+Both writers read chord intervals upward in bass and tenor clefs, and
+downward in treble and alto clefs. They use octave marks to distinguish wide
+intervals and unisons and double the end signs for octaves 0 and 8.
+[crisp_notation interval tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore chord direction](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1167) · [MuseScore interval logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1898) · [MuseScore octave signs](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L457)
 
 Both writers emit independent dynamics with the word sign and place the
 hairpin closing sign after the final affected note and its ties.

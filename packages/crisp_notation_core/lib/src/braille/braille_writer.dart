@@ -9,7 +9,9 @@ import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
+import '../theory/clef.dart';
 import '../theory/duration.dart';
+import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/time_signature.dart';
@@ -17,15 +19,18 @@ import '../theory/time_signature.dart';
 /// Renders [score] as a string of Unicode braille-music cells (U+2800…), one
 /// run of notes/rests per measure with measures separated by a braille space.
 ///
-/// Exports voice 1 of the staff. A chord becomes its top note plus
-/// interval signs read downward (the treble convention). Standard key and time
-/// signatures print as a leading header. Octave signs cover octaves 0–8 and
-/// clamp outside that range.
+/// Exports voice 1 of the staff. Chords use intervals up from the lowest
+/// note in bass and tenor clefs, and down from the highest note in treble
+/// and alto clefs. A clef sign marks a change of reading direction. Standard
+/// key and time signatures print as a leading header. Octave signs cover
+/// octaves 0–8 and clamp outside that range.
 String scoreToBraille(Score score) {
   final out = StringBuffer();
   final header = _signatureHeader(score);
   if (header.isNotEmpty) out.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
+  var clef = score.clef;
+  var readsUp = false; // direction indicated to the reader
   Pitch? previous; // last note, for the octave-mark interval rule
   var incomingTies = const <Pitch>{};
   final dynamics = <String, List<DynamicLevel>>{};
@@ -43,6 +48,14 @@ String scoreToBraille(Score score) {
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
+    clef = measure.clefChange ?? clef;
+    final inlineClefs = measure.inlineClefs.indexed.toList()
+      ..sort((a, b) {
+        final order = a.$2.onset.compareTo(b.$2.onset);
+        return order == 0 ? a.$1.compareTo(b.$1) : order;
+      });
+    var clefIndex = 0;
+    var onset = Fraction.zero;
     final buffer = StringBuffer();
     final volta = voltaStartsAt(score.measures, m) ? _voltaCells(measure) : '';
     if (volta.isNotEmpty) previous = null;
@@ -92,6 +105,22 @@ String scoreToBraille(Score score) {
     final tupletMarks = _tupletMarks(measure);
     for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
+      while (clefIndex < inlineClefs.length &&
+          inlineClefs[clefIndex].$2.onset <= onset) {
+        clef = inlineClefs[clefIndex++].$2.clef;
+      }
+      if (clefIndex < inlineClefs.length) {
+        onset += measure.effectiveDurationAt(i);
+      }
+      if (element is NoteElement && element.pitches.length > 1) {
+        final ascending = _readsAscending(clef);
+        if (ascending != readsUp) {
+          buffer.write(_clefCells(clef));
+          previous = null;
+          afterWordSign = false;
+          readsUp = ascending;
+        }
+      }
       final tuplet = tupletMarks[i] ?? '';
       if (dynamics[element.id] case final levels?) {
         pendingDynamics.addAll(levels);
@@ -116,7 +145,7 @@ String scoreToBraille(Score score) {
       final slurAfter = slursAfter[elementIndex] ?? '';
       switch (element) {
         case NoteElement():
-          final pitches = _pitchesDescending(element);
+          final pitches = _pitchesInReadingOrder(element, ascending: readsUp);
           final next = i + 1 < elements.length
               ? elements[i + 1]
               : (m + 1 < score.measures.length
@@ -151,20 +180,20 @@ String scoreToBraille(Score score) {
           // the distance from the preceding tone, including for unisons.
           final refPosition = _diatonic(ref);
           var previousTone = ref;
-          for (final (index, lower) in pitches.skip(1).indexed) {
-            final position = _diatonic(lower);
-            final gap = _diatonic(previousTone) - position;
-            buffer.write(accidentalFor(lower));
+          for (final (index, tone) in pitches.skip(1).indexed) {
+            final position = _diatonic(tone);
+            final gap = (_diatonic(previousTone) - position).abs();
+            buffer.write(accidentalFor(tone));
             if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
-              buffer.write(_octaveMark(lower.octave));
+              buffer.write(_octaveMark(tone.octave));
             }
-            buffer.write(_intervalSign((refPosition - position) % 7));
+            buffer.write(_intervalSign((refPosition - position).abs() % 7));
             if (index + 2 < pitches.length &&
                 !chordTie &&
-                tied.contains(lower)) {
+                tied.contains(tone)) {
               buffer.write(_noteTie);
             }
-            previousTone = lower;
+            previousTone = tone;
           }
           buffer.write(slurAfter);
           if (chordTie) {
@@ -193,6 +222,8 @@ String scoreToBraille(Score score) {
         previous = null;
       }
     }
+    // A later clef may apply only to other voices within this bar.
+    if (inlineClefs.isNotEmpty) clef = inlineClefs.last.$2.clef;
     if (restRun != null && count! >= 4) previous = null;
     if (measure.endRepeat) {
       buffer.write('⠣⠆');
@@ -393,11 +424,35 @@ Map<int, String> _tupletMarks(Measure measure) {
   return marks;
 }
 
-/// The top note is written outright, followed by its downward intervals.
-List<Pitch> _pitchesDescending(NoteElement note) =>
+bool _readsAscending(Clef clef) => switch (clef) {
+      Clef.bass ||
+      Clef.bass8vb ||
+      Clef.tenor ||
+      Clef.baritone ||
+      Clef.subbass =>
+        true,
+      _ => false,
+    };
+
+String _clefCells(Clef clef) => switch (clef) {
+      Clef.bass || Clef.bass8vb => '⠜⠼⠇',
+      Clef.tenor => '⠜⠬⠐⠇',
+      Clef.baritone => '⠜⠼⠸⠇',
+      Clef.subbass => '⠜⠼⠨⠇',
+      Clef.alto => '⠜⠬⠇',
+      Clef.soprano => '⠜⠬⠈⠇',
+      Clef.mezzoSoprano => '⠜⠬⠘⠇',
+      Clef.frenchViolin => '⠜⠌⠈⠇',
+      _ => '⠜⠌⠇',
+    };
+
+List<Pitch> _pitchesInReadingOrder(NoteElement note,
+        {required bool ascending}) =>
     [...note.pitches]..sort((a, b) {
-        final order = _diatonic(b).compareTo(_diatonic(a));
-        return order == 0 ? b.midiNumber.compareTo(a.midiNumber) : order;
+        final position = _diatonic(a).compareTo(_diatonic(b));
+        final order =
+            position == 0 ? a.midiNumber.compareTo(b.midiNumber) : position;
+        return ascending ? order : -order;
       });
 
 /// The base note-name dots (a subset of {1,2,4,5}) — the eighth-note signs,

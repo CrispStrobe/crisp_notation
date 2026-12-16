@@ -132,6 +132,10 @@ the original bar and repeats it once at the simile's position.
 Braille uses distinct cells for common time and cut time. Additive meters
 keep their upper beat groups and shared denominator. An interchangeable
 meter appears immediately after its primary signature.
+Braille starts with downward chord intervals. Chord direction follows the
+clef at the chord's onset, including changes inside tuplets. Bass and tenor
+chords read upward. The first chord in a new direction gets a clef sign
+and an octave mark on its reference note.
 
 ## Read and write complete scores
 

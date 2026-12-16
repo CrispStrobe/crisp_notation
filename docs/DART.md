@@ -100,6 +100,8 @@ a labelled section in a multipart score. Each section transcribes voice 1,
 including visible `TupletSpan` groups, ties, `Slur` spans, `DynamicMarking`
 values, and `Hairpin` wedges anchored in that voice. The braille tuplet sign
 records the group number. Hidden timing spans use their written note values.
+The initial `Score.clef`, each `Measure.clefChange`, and any
+`Measure.inlineClefs` determine how chord intervals are read.
 
 ## Lay out notation and export it
 

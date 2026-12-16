@@ -371,6 +371,45 @@ void main() {
           ]));
     });
 
+    test('bass and tenor chords read upward from the lowest note', () {
+      const notes = 'c3+e3+g3:q';
+      expect(scoreToBraille(Score.simple(clef: Clef.bass, notes: notes)),
+          '⠜⠼⠇⠸⠹⠬⠔');
+      expect(scoreToBraille(Score.simple(clef: Clef.tenor, notes: notes)),
+          '⠜⠬⠐⠇⠸⠹⠬⠔');
+      expect(
+          scoreToBraille(Score.simple(clef: Clef.bass, notes: 'c3:q')), '⠸⠹');
+    });
+
+    test('an ascending chord keeps octave marks and ties on their pitches', () {
+      expect(scoreToBraille(Score.simple(clef: Clef.bass, notes: 'c3+c4+c5:q')),
+          '⠜⠼⠇⠸⠹⠤⠨⠤');
+      expect(
+          scoreToBraille(
+              Score.simple(clef: Clef.bass, notes: 'c4+e4~:h c4+e4:h')),
+          '⠜⠼⠇⠐⠝⠬⠈⠉⠝⠬');
+    });
+
+    test('barline clef changes switch chord direction when a chord arrives',
+        () {
+      final score = Score.simple(
+          notes: 'c4+e4:q | !clef=bass d4:q c4+e4:q | !clef=treble c4+e4:q');
+      expect(scoreToBraille(score), '⠐⠫⠬ ⠱⠜⠼⠇⠐⠹⠬ ⠜⠌⠇⠐⠫⠬');
+    });
+
+    test('inline clef changes use tuplet-adjusted time and carry forward', () {
+      final score =
+          Score.simple(notes: '3[c4+e4:e d4+f4 e4+g4] f4+g4:q | c4+e4:q');
+      final changed = score.copyWith(measures: [
+        score.measures.first.copyWith(inlineClefs: [
+          InlineClefChange(Fraction(1, 2), Clef.treble),
+          InlineClefChange(Fraction(1, 12), Clef.bass),
+        ]),
+        score.measures.last,
+      ]);
+      expect(scoreToBraille(changed), '⠆⠐⠋⠬⠜⠼⠇⠐⠑⠬⠋⠬⠻⠌ ⠜⠌⠇⠐⠫⠬');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

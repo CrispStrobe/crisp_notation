@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Follow the active clef when choosing the direction of braille chord intervals.
 - Preserve common time, cut time, additive beat groups, and interchangeable meters in braille exports.
 - Export simile bars as full-measure or backward numeral repeats in braille.
 - Preserve the counts of multi-measure rests in braille exports.

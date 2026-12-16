@@ -118,9 +118,10 @@ breaks. For visual delivery, render the score.
 Each staff contributes its first voice and receives a heading in multipart
 output. The writer marks repeats and numbered endings, tuplets, ties, slurs,
 dynamic levels such as `mf`, and crescendo and diminuendo hairpins. Chords read
-downward from their highest written note, with octave marks to distinguish wide
-intervals and unisons. Within each section, spaces separate measures on a
-continuous line.
+down from their highest note in treble and alto clefs, and up from their lowest
+note in bass and tenor clefs. A clef sign introduces a change in direction.
+Octave marks distinguish wide intervals and unisons. Within each section,
+spaces separate measures on a continuous line.
 An accidental applies to its written pitch until the next bar or a
 cancellation. A tied pitch keeps its alteration through the tie.
 Compressed rests keep their measure counts. Multipart MusicXML keeps
