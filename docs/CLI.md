@@ -77,6 +77,8 @@ across measures. MEI import also resolves pedal controls addressed by
 staff, layer, and beat.
 MEI keeps note-anchored glissandos, portamentos, octave brackets, and
 trill extensions across barlines.
+MEI also keeps dynamics, text directions, pedals, and octave brackets
+anchored to rests.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

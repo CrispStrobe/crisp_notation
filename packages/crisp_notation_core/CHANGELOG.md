@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MEI rest IDs so dynamics, text, pedals, and octave brackets keep their rest anchors.
 - Preserve MEI glissandos, portamentos, octave brackets, and trill extensions across barlines.
 - Correct the direction of MEI 8va and 8vb brackets.
 - Import timed MEI pedal controls by staff, layer, and beat.

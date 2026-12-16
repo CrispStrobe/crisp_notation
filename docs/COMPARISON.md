@@ -90,8 +90,11 @@ supports pedal controls addressed by staff, layer, and beat timestamp.
 
 MEI preserves glissandos, portamentos, octave brackets, and trill
 extensions across measures. Each imported span belongs to the staff
-that resolves both of its note references.
+that resolves both of its references.
 [MEI span tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI octave reference](https://music-encoding.org/guidelines/v5/elements/octave.html)
+
+MEI preserves rest anchors for dynamics, text, pedals, and octave brackets.
+[MEI rest-anchor tests](../packages/crisp_notation_core/test/mei_test.dart)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.

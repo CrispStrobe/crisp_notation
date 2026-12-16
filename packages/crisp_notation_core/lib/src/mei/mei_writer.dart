@@ -992,8 +992,10 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
     }
     if (element is RestElement) {
       // `<space>` is MEI's invisible rest.
+      final id = element.id;
+      final xmlId = id == null ? '' : 'xml:id="$idPrefix$id" ';
       out.write('<${element.hidden ? 'space' : 'rest'} '
-          '${_durAttrs(element.duration)}/>');
+          '$xmlId${_durAttrs(element.duration)}/>');
     } else if (element is NoteElement && crossSuppress.contains(element.id)) {
       // This half moved onto the other staff's merged chord; only its time
       // (for this layer's later onsets) still belongs here.
@@ -1187,20 +1189,25 @@ _SpanningControls _spanningControls(Score score,
       score.trillExtensions.isEmpty) {
     return (events: const {}, trillEnds: const {});
   }
-  final notes = <String, (int, NoteElement)>{
+  final anchors = <String, (int, MusicElement)>{
     for (final (bar, measure) in score.measures.indexed)
       for (var voice = 0; voice < 4; voice++)
-        for (final note in measure.voiceAt(voice).whereType<NoteElement>())
-          if (note.id != null && !suppressed.contains(note.id))
-            note.id!: (bar, note),
+        for (final event in measure.voiceAt(voice))
+          if (event.id != null && !suppressed.contains(event.id))
+            event.id!: (bar, event),
   };
   final events = <int, StringBuffer>{};
   final trillEnds = <String, String>{};
   void write(String tag, String startId, String endId,
       [String attributes = '']) {
-    final bar = notes[startId]?.$1;
-    if (bar == null || !notes.containsKey(endId)) return;
-    (events[bar] ??= StringBuffer()).write(
+    final start = anchors[startId];
+    final end = anchors[endId];
+    if (start == null || end == null) return;
+    if (tag != 'octave' &&
+        (start.$2 is! NoteElement || end.$2 is! NoteElement)) {
+      return;
+    }
+    (events[start.$1] ??= StringBuffer()).write(
         '<$tag startid="#$prefix$startId" endid="#$prefix$endId"$attributes/>');
   }
 
@@ -1215,8 +1222,10 @@ _SpanningControls _spanningControls(Score score,
     write('octave', span.startId, span.endId, ' dis="8" dis.place="$place"');
   }
   for (final span in score.trillExtensions) {
-    if (notes[span.startId]?.$2.ornament == Ornament.trill &&
-        notes.containsKey(span.endId)) {
+    final start = anchors[span.startId]?.$2;
+    if (start is NoteElement &&
+        start.ornament == Ornament.trill &&
+        anchors[span.endId]?.$2 is NoteElement) {
       trillEnds.putIfAbsent(
           '$prefix${span.startId}', () => '$prefix${span.endId}');
     } else {

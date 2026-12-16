@@ -186,6 +186,9 @@ MEI writes glissandos, portamentos, octave brackets, and trill extensions
 in the measure containing their start note. Their end references can
 point into a later measure. Octave brackets use `dis.place="above"` for
 8va and `dis.place="below"` for 8vb.
+MEI writes IDs on rests as well as notes. Dynamics, text directions,
+pedals, and octave brackets can reference those rests in single-staff
+and multipart scores.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

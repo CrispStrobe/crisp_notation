@@ -777,7 +777,8 @@ class _MeiReader {
       ],
       dynamics: [
         for (final d in _dynamics)
-          DynamicMarking(_xmlIdToId[d.elementId] ?? d.elementId, d.level),
+          if (_xmlIdToId[d.elementId] case final id?)
+            DynamicMarking(id, d.level),
       ],
       // A mark on a note this score did not read (another staff's, in a
       // one-staff read) is dropped: layout cannot place text on a note it

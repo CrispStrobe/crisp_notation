@@ -129,6 +129,33 @@ void main() {
     expect(lower.trillExtensions, [TrillExtension(ids[0], ids[2])]);
   });
 
+  test('MEI controls can reference rests in single and multipart scores', () {
+    final score = Score.simple(notes: 'r:q | c4:q').copyWith(
+      annotations: const [Annotation('e0', 'dolce')],
+      dynamics: const [DynamicMarking('e0', DynamicLevel.pp)],
+      pedals: const [Pedal('e0', 'e1')],
+      ottavas: const [Ottava('e0', 'e1')],
+    );
+    final xml = scoreToMei(score);
+    expect(xml, contains('<rest xml:id="e0" dur="4"/>'));
+    expect(scoreFromMei(xml), score);
+
+    final other = Score.simple(notes: 'c5:q | d5:q');
+    final multipart = multiPartToMei(MultiPartScore([other, score]));
+    expect(multipart, contains('<rest xml:id="p1_e0" dur="4"/>'));
+    final [upper, lower] = multiPartScoreFromMei(multipart).parts;
+    expect(upper.annotations, isEmpty);
+    expect(upper.dynamics, isEmpty);
+    expect(upper.pedals, isEmpty);
+    expect(upper.ottavas, isEmpty);
+    final rest = lower.measures.first.elements.single.id!;
+    final note = lower.measures.last.elements.single.id!;
+    expect(lower.annotations, [Annotation(rest, 'dolce')]);
+    expect(lower.dynamics, [DynamicMarking(rest, DynamicLevel.pp)]);
+    expect(lower.pedals, [Pedal(rest, note)]);
+    expect(lower.ottavas, [Ottava(rest, note)]);
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,
