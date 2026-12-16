@@ -112,6 +112,9 @@ MusicXML round trips preserve multiple supported dynamics at one anchor,
 including each mark's order and placement above or below the staff.
 A dynamic direction with a voice label waits for the next visible
 note or rest in that voice. Export writes the voice of the anchor.
+A voiced wedge starts at the next note in its named voice and ends on
+the last note in that voice at its stop. MusicXML export writes voice
+labels on both wedge directions.
 The next pitched note after a word sign receives an octave mark.
 Braille places bowing before an arpeggio, then writes staccato or staccatissimo,
 accents, and tenuto before the affected note's accidental and octave sign.

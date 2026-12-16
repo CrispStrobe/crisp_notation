@@ -1258,7 +1258,7 @@ class _PartWriter {
             final placement = hairpin.above ? ' placement="above"' : '';
             out.writeln('      <direction$placement><direction-type>'
                 '<wedge type="$type" number="${i % 6 + 1}"/>'
-                '</direction-type></direction>');
+                '</direction-type><voice>$voice</voice></direction>');
           }
         }
         for (var i = 0; i < score.ottavas.length; i++) {
@@ -1432,7 +1432,7 @@ class _PartWriter {
           if (score.hairpins[i].endId == id) {
             out.writeln('      <direction><direction-type>'
                 '<wedge type="stop" number="${i % 6 + 1}"/>'
-                '</direction-type></direction>');
+                '</direction-type><voice>$voice</voice></direction>');
           }
         }
         for (var i = 0; i < score.ottavas.length; i++) {

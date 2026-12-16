@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MusicXML voice assignments on crescendo and diminuendo wedges.
 - Preserve MusicXML voice assignments on text directions and rehearsal labels.
 - Preserve MusicXML voice assignments on dynamic directions.
 - Preserve multiple MusicXML dynamics at one note or rest, including order and staff placement.

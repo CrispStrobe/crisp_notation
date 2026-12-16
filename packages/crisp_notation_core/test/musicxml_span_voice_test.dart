@@ -60,6 +60,37 @@ $directions
     expect(voiceOf(s, h.endId), 0, reason: 'must not jump to voice 2');
   });
 
+  test('a voiced wedge waits for a note in its named voice', () {
+    final xml = twoVoices(
+      '<direction placement="above"><direction-type>'
+      '<wedge type="crescendo" number="1"/></direction-type>'
+      '<voice>2</voice></direction>',
+    )
+        .replaceFirst(
+          '<note><pitch><step>G</step>',
+          '<note><rest/><duration>1</duration><voice>2</voice><type>quarter</type></note>'
+              '<note><pitch><step>G</step>',
+        )
+        .replaceFirst(
+          '</measure>',
+          '<direction><direction-type><wedge type="stop" number="1"/>'
+              '</direction-type><voice>2</voice></direction></measure>',
+        );
+    final score = scoreFromMusicXml(xml);
+    final notes = score.measures.single.voice2.whereType<NoteElement>();
+    expect(score.hairpins, [
+      Hairpin(notes.first.id!, notes.last.id!, HairpinType.crescendo,
+          above: true),
+    ]);
+    expect(scoreToBraille(score), '⠼⠙⠲ ⠐⠹⠱');
+    final written = scoreToMusicXml(score);
+    expect(
+        RegExp(r'<wedge[^>]*/></direction-type><voice>2</voice>')
+            .allMatches(written),
+        hasLength(2));
+    expect(scoreFromMusicXml(written).hairpins, score.hairpins);
+  });
+
   test('a hairpin does not anchor to a REST', () {
     final s = scoreFromMusicXml(twoVoices('').replaceFirst(
       '<note><pitch><step>C</step>',

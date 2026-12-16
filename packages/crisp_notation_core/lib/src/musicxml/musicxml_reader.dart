@@ -939,7 +939,7 @@ class _PartReader {
   /// REST (so the hairpin anchored to something the note index does not
   /// contain, and the span read back as `@-1`), and nothing recorded which
   /// VOICE it landed in.
-  final _pendingWedges = <String, (HairpinType, bool)>{};
+  final _pendingWedges = <String, (HairpinType, bool, String?)>{};
 
   /// Wedges bound to a real note, with the voice that note is in (and
   /// whether the wedge stands above the staff).
@@ -1822,7 +1822,8 @@ class _PartReader {
           }
           final wedge = _directionChild(node, 'wedge');
           if (wedge != null) {
-            _handleWedge(wedge, elements, voice2,
+            _handleWedge(wedge,
+                voice: directionVoice,
                 above: node.attributes['placement'] == 'above');
           }
           final shift = _directionChild(node, 'octave-shift');
@@ -2150,7 +2151,7 @@ class _PartReader {
             // A note placed before music already read is not the voice's
             // last.
             if (fill == null) _lastNoteOfVoice[voiceIndex] = id;
-            _bindPendingSpans(id, voiceIndex);
+            _bindPendingSpans(id, voiceIndex, label.trim());
             pendingGraces = <Pitch>[];
             pendingGraceStyle = GraceStyle.acciaccatura;
             pendingGraceTies = <int>{};
@@ -3282,11 +3283,13 @@ class _PartReader {
   }
 
   /// Binds every span still awaiting a note to [id] in [voice].
-  void _bindPendingSpans(String id, int voice) {
-    for (final e in _pendingWedges.entries) {
-      _openWedges[e.key] = (id, voice, e.value);
-    }
-    _pendingWedges.clear();
+  void _bindPendingSpans(String id, int voice, String writtenVoice) {
+    _pendingWedges.removeWhere((number, pending) {
+      final (kind, above, label) = pending;
+      if (label != null && label != writtenVoice) return false;
+      _openWedges[number] = (id, voice, (kind, above));
+      return true;
+    });
     for (final number in _pendingPedals) {
       _openPedals[number] = (id, voice);
     }
@@ -3309,19 +3312,18 @@ class _PartReader {
   }
 
   void _handleWedge(
-    XmlNode wedge,
-    List<MusicElement> elements,
-    List<MusicElement> voice2, {
+    XmlNode wedge, {
+    String? voice,
     bool above = false,
   }) {
     final number = wedge.attributes['number'] ?? '1';
     final type = wedge.attributes['type'];
     if (type == 'crescendo' || type == 'diminuendo') {
-      // Bound when the next NOTE arrives (see _bindPendingWedges), not
-      // predicted — a rest must not take the anchor.
+      // Bind when the next note in the requested voice arrives.
       _pendingWedges[number] = (
         type == 'crescendo' ? HairpinType.crescendo : HairpinType.diminuendo,
         above,
+        voice,
       );
     } else if (type == 'stop') {
       _pendingWedges.remove(number); // opened and closed with no note between
