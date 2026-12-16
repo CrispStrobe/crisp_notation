@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI slurs with beat timestamps and cross-measure endpoints.
 - Import MEI hairpins with beat timestamps and cross-measure endpoints.
 - Resolve timestamped MEI rehearsal labels, text directions, and dynamics by staff and layer.
 - Preserve note-anchored MEI rehearsal labels and staff-side placement for dynamics and hairpins.

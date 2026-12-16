@@ -768,18 +768,14 @@ class _MeiReader {
       if (id != null) _bindExpression(control, id);
     }
 
+    final spans = _spansFromControls(measures, leadingTime);
     final instrument = staffDef?.attributes['label'];
     return Score(
       clef: leadingClef,
       keySignature: leadingKey,
       timeSignature: leadingTime,
       measures: measures,
-      slurs: [
-        for (final s in _slurs)
-          Slur(_xmlIdToId[s.startId] ?? s.startId,
-              _xmlIdToId[s.endId] ?? s.endId,
-              placement: s.placement),
-      ],
+      slurs: spans.slurs,
       dynamics: _dynamics,
       annotations: _annotations,
       trillExtensions: [
@@ -824,7 +820,7 @@ class _MeiReader {
         for (final c in _chordSymbols)
           if (_xmlIdToId[c.elementId] case final id?) c.copyWith(elementId: id),
       ],
-      hairpins: _hairpinsFromControls(measures, leadingTime),
+      hairpins: spans.hairpins,
       lyrics: _lyrics,
       tempo: scoreDef == null ? null : _tempoOf(scoreDef),
       metadata: ScoreMetadata(
@@ -844,8 +840,7 @@ class _MeiReader {
   /// `_readMeasure`).
   var _tieStartIds = <String>{};
   // Slur control events (by source xml:id) accumulated across the document.
-  final _slurs = <Slur>[];
-  final _hairpinControls = <(int, XmlNode)>[];
+  final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
   final _chordSymbols = <ChordSymbol>[];
   final _glissandos = <Glissando>[];
@@ -1061,19 +1056,9 @@ class _MeiReader {
           _ornaments[startid.replaceFirst('#', '')] = ornament;
         }
       }
-      if (node.name == 'slur') {
-        final endid = node.attributes['endid'];
-        if (startid != null && endid != null) {
-          _slurs.add(
-              Slur(startid.replaceFirst('#', ''), endid.replaceFirst('#', ''),
-                  placement: switch (node.attributes['curvedir']) {
-                    'above' => SlurPlacement.above,
-                    'below' => SlurPlacement.below,
-                    _ => SlurPlacement.auto,
-                  }));
-        }
+      if (node.name == 'slur' || node.name == 'hairpin') {
+        _spanControls.add((bar, node));
       }
-      if (node.name == 'hairpin') _hairpinControls.add((bar, node));
       if (node.name == 'arpeg' && startid != null) {
         _arpeggios[startid.replaceFirst('#', '')] =
             node.attributes['order'] == 'down' ? Arpeggio.down : Arpeggio.up;
@@ -1443,9 +1428,9 @@ class _MeiReader {
     ));
   }
 
-  List<Hairpin> _hairpinsFromControls(
+  ({List<Slur> slurs, List<Hairpin> hairpins}) _spansFromControls(
       List<Measure> measures, TimeSignature? initialMeter) {
-    if (_hairpinControls.isEmpty) return const [];
+    if (_spanControls.isEmpty) return (slurs: const [], hairpins: const []);
     final beatUnits = <int>[];
     final positions = <String, (int, int, int)>{};
     var meter = initialMeter;
@@ -1459,8 +1444,9 @@ class _MeiReader {
       }
     }
 
+    final slurs = <Slur>[];
     final hairpins = <Hairpin>[];
-    for (final (bar, control) in _hairpinControls) {
+    for (final (bar, control) in _spanControls) {
       final sourceId = control.attributes['startid']?.replaceFirst('#', '');
       String? start = _xmlIdToId[sourceId];
       if (sourceId == null) {
@@ -1488,15 +1474,24 @@ class _MeiReader {
       if (last.$1 == first.$1 && last.$2 == first.$2 && last.$3 < first.$3) {
         continue;
       }
-      hairpins.add(Hairpin(
-          start,
-          end,
-          control.attributes['form'] == 'dim'
-              ? HairpinType.diminuendo
-              : HairpinType.crescendo,
-          above: control.attributes['place'] == 'above'));
+      if (control.name == 'slur') {
+        slurs.add(Slur(start, end,
+            placement: switch (control.attributes['curvedir']) {
+              'above' => SlurPlacement.above,
+              'below' => SlurPlacement.below,
+              _ => SlurPlacement.auto,
+            }));
+      } else {
+        hairpins.add(Hairpin(
+            start,
+            end,
+            control.attributes['form'] == 'dim'
+                ? HairpinType.diminuendo
+                : HairpinType.crescendo,
+            above: control.attributes['place'] == 'above'));
+      }
     }
-    return hairpins;
+    return (slurs: slurs, hairpins: hairpins);
   }
 
   static (int, Fraction)? _endBeat(String? text) {

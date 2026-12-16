@@ -233,7 +233,7 @@ void main() {
     expect(scoreToBraille(lower).split('\n'), contains('⠜⠠⠃⠼⠃⠜'));
   });
 
-  test('MEI hairpin timestamps use the meters of both endpoint measures', () {
+  test('MEI span timestamps use the meters of both endpoint measures', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
   <music><body><mdiv><score>
@@ -249,6 +249,8 @@ void main() {
         <hairpin staff="1" tstamp="2" tstamp2="1m+3" form="cres" place="above"/>
         <hairpin startid="#first" tstamp2="0m+2" form="dim"/>
         <hairpin staff="1" tstamp="1" tstamp2="4m+1" form="cres"/>
+        <slur staff="1" tstamp="3" tstamp2="1m+2" curvedir="below"/>
+        <slur startid="#first" tstamp2="0m+2" curvedir="above"/>
       </measure>
       <measure n="2">
         <staff n="1"><layer n="1">
@@ -269,7 +271,16 @@ void main() {
       Hairpin(
           first.elements[0].id!, first.elements[1].id!, HairpinType.diminuendo),
     ]);
-    expect(scoreFromMei(scoreToMei(score)).hairpins, score.hairpins);
+    expect(score.slurs, [
+      Slur(first.elements[2].id!, second.elements[1].id!,
+          placement: SlurPlacement.below),
+      Slur(first.elements[0].id!, first.elements[1].id!,
+          placement: SlurPlacement.above),
+    ]);
+    final imported = scoreFromMei(scoreToMei(score));
+    expect(imported.hairpins, score.hairpins);
+    expect(imported.slurs, score.slurs);
+    expect(scoreToBraille(imported), scoreToBraille(score));
   });
 
   test('exact round-trip: ties across a barline', () {
