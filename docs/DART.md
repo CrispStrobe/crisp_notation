@@ -100,6 +100,10 @@ a labelled section in a multipart score. Each section transcribes voice 1,
 including visible `TupletSpan` groups, ties, `Slur` spans, `DynamicMarking`
 values, and `Hairpin` wedges anchored in that voice. The braille tuplet sign
 records the group number. Hidden timing spans use their written note values.
+Set `Score.tempo` for the printed metronome mark in the heading. Use
+`Measure.tempoChange` at a barline and `Measure.inlineTempos` with
+whole-note offsets inside a bar. `Tempo(80, dots: 1)` marks a dotted
+quarter at 80 beats per minute.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

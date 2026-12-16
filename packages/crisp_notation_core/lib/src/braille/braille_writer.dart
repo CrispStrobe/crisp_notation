@@ -15,6 +15,7 @@ import '../theory/duration.dart';
 import '../theory/fraction.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
+import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
 
 /// Renders [score] as a string of Unicode braille-music cells (U+2800…), one
@@ -27,6 +28,9 @@ import '../theory/time_signature.dart';
 /// octaves 0–8 and clamp outside that range.
 String scoreToBraille(Score score) {
   final out = StringBuffer();
+  final initialTempo = score.measures.firstOrNull?.tempoChange ?? score.tempo;
+  final metronome = _metronomeCells(initialTempo);
+  if (metronome.isNotEmpty) out.write('$metronome ');
   final header = _signatureHeader(score);
   if (header.isNotEmpty) out.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
@@ -71,8 +75,37 @@ String scoreToBraille(Score score) {
         return order == 0 ? a.$1.compareTo(b.$1) : order;
       });
     var clefIndex = 0;
+    final barTempo = m == 0 ? null : measure.tempoChange;
+    final tempoChanges = [
+      if (barTempo case final tempo?) InlineTempoChange(Fraction.zero, tempo),
+      ...measure.inlineTempos,
+    ].where((change) => change.tempo.printed).indexed.toList()
+      ..sort((a, b) {
+        final order = a.$2.onset.compareTo(b.$2.onset);
+        return order == 0 ? a.$1.compareTo(b.$1) : order;
+      });
+    var tempoIndex = 0;
     var onset = Fraction.zero;
     final buffer = StringBuffer();
+    void writeTemposThrough(Fraction limit, {required bool followedByMusic}) {
+      var wroteTempo = false;
+      while (tempoIndex < tempoChanges.length &&
+          tempoChanges[tempoIndex].$2.onset <= limit) {
+        final mark = _metronomeCells(tempoChanges[tempoIndex++].$2.tempo);
+        if (mark.isEmpty) continue;
+        if (buffer.isNotEmpty && !buffer.toString().endsWith(' ')) {
+          buffer.write(' ');
+        }
+        buffer.write('⠠⠄$mark⠠⠄');
+        wroteTempo = true;
+      }
+      if (wroteTempo) {
+        if (followedByMusic) buffer.write(' ');
+        previous = null;
+        afterWordSign = false;
+      }
+    }
+
     final volta = voltaStartsAt(score.measures, m) ? _voltaCells(measure) : '';
     if (volta.isNotEmpty) previous = null;
     if (measure.startRepeat) {
@@ -93,6 +126,7 @@ String scoreToBraille(Score score) {
       buffer.write('$signature ');
       previous = null;
     }
+    writeTemposThrough(Fraction.zero, followedByMusic: true);
     final elements = measure.elements;
     final barCapacity = meter?.toFraction();
     late final markShortValues = barCapacity == null ||
@@ -145,7 +179,8 @@ String scoreToBraille(Score score) {
           inlineClefs[clefIndex].$2.onset <= onset) {
         clef = inlineClefs[clefIndex++].$2.clef;
       }
-      if (clefIndex < inlineClefs.length) {
+      writeTemposThrough(onset, followedByMusic: true);
+      if (clefIndex < inlineClefs.length || tempoIndex < tempoChanges.length) {
         onset += measure.effectiveDurationAt(i);
       }
       if (element is NoteElement && element.pitches.length > 1) {
@@ -355,6 +390,7 @@ String scoreToBraille(Score score) {
         previous = null;
       }
     }
+    writeTemposThrough(onset, followedByMusic: false);
     // A later clef may apply only to other voices within this bar.
     if (inlineClefs.isNotEmpty) clef = inlineClefs.last.$2.clef;
     if (restRun != null && count! >= 4) previous = null;
@@ -970,6 +1006,26 @@ String _signatureHeader(Score score) =>
     (score.timeSignature == null
         ? ''
         : _timeSignatureCells(score.timeSignature!));
+
+String _metronomeCells(Tempo? tempo) {
+  if (tempo == null ||
+      !tempo.printed ||
+      !tempo.bpm.isFinite ||
+      tempo.bpm <= 0) {
+    return '';
+  }
+  final number = tempo.bpm.toString().replaceFirst(RegExp(r'\.0$'), '');
+  if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(number)) return '';
+  final digits = number
+      .split('')
+      .map((d) => d == '.' ? '⠲' : _cell(_upperDigit[d]!))
+      .join();
+  final base = tempo.beatUnit;
+  final value = _valueRange(base, null, ambiguous: base.flagCount >= 2);
+  final signature = _noteCell(Step.c, base);
+  return '${value?.cells ?? ''}$signature${_augmentationDots(tempo.dots)}'
+      '⠶$_numberSign$digits';
+}
 
 /// The braille cells for a standard key signature (empty for C major / atonal).
 String _keySignatureCells(KeySignature key) =>

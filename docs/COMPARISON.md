@@ -153,6 +153,12 @@ the standard braille prefixes, including individual tones of MusicXML
 chords with mixed noteheads.
 [crisp_notation notehead tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MusicXML notehead reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/notehead/) · [Music Braille Code §2.5](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/5.html)
 
+Both braille writers express a metronome beat as a C of the specified
+duration, followed by the music equals sign and BPM. crisp_notation
+places the initial mark before the signatures and parenthesizes later
+changes in the music line.
+[crisp_notation tempo tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore metronome writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2667) · [Music Braille Code §1.8](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=65)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.

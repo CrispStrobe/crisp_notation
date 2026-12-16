@@ -404,6 +404,39 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('a printed decimal metronome mark keeps its dotted beat unit', () {
+      final score = Score.simple(
+        tempo: const Tempo(72.5, dots: 1),
+        keySignature: const KeySignature(1),
+        timeSignature: const TimeSignature(3, 4),
+        notes: 'c4:q d4 e4',
+      );
+      const expected = '⠹⠄⠶⠼⠛⠃⠲⠑ ⠩⠼⠉⠲ ⠐⠹⠱⠫';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('printed tempo changes use the written tuplet time and bar starts',
+        () {
+      final base = Score.simple(notes: '3[c4:e d4 e4] | f4:q g4');
+      final score = base.copyWith(
+        tempo: const Tempo(112, printed: false),
+        measures: [
+          base.measures.first.copyWith(inlineTempos: [
+            InlineTempoChange(Fraction(1, 6), const Tempo(110, printed: false)),
+            InlineTempoChange(Fraction(1, 12), const Tempo(96)),
+          ]),
+          base.measures.last.copyWith(
+              tempoChange: const Tempo(84, beatUnit: DurationBase.half)),
+        ],
+      );
+      const expected = '⠆⠐⠙ ⠠⠄⠹⠶⠼⠊⠋⠠⠄ ⠐⠑⠋ ⠠⠄⠝⠶⠼⠓⠙⠠⠄ ⠐⠻⠳';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

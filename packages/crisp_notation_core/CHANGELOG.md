@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write initial, barline, and inline metronome marks in braille exports.
 - Preserve mixed chord noteheads in MusicXML, staff layout, and braille exports.
 - Preserve X-shaped and diamond-shaped noteheads in braille exports.
 - Mark ambiguous long and short braille values, including short pickups and unmetered rhythms.

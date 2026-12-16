@@ -207,6 +207,11 @@ The prefix precedes a note's articulations, ornaments, and accidentals.
 In a chord, each affected tone receives its own shape prefix before
 its written note or interval and any accidental. MusicXML and staff
 layout preserve mixed shapes on the individual pitches.
+Printed metronome marks retain the beat unit, augmentation dots, and BPM.
+The opening mark precedes the key and meter. Later marks use music
+parentheses and reset the octave context. Inline offsets use the written
+voice's tuplet-adjusted time. A change between onsets appears before the
+next written event. Playback-only tempos affect timing in playback.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.
