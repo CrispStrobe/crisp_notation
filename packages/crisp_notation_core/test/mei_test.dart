@@ -436,6 +436,65 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI imports local chord references with a label or named pitches', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+      <chordTable>
+        <chordDef xml:id="voiced">
+          <chordMember oct="3" pname="e"/>
+          <chordMember oct="3" pname="g" accid.ges="s"/>
+          <chordMember oct="4" pname="c" accid.ges="s"/>
+          <chordMember tab.fret="x"/>
+        </chordDef>
+        <chordDef xml:id="named" label="F#m7/A">
+          <chordMember oct="2" pname="a"/>
+          <chordMember oct="3" pname="e"/>
+          <chordMember oct="4" pname="c" accid.ges="s"/>
+          <chordMember oct="4" pname="f" accid.ges="s"/>
+        </chordDef>
+        <chordDef xml:id="partial">
+          <chordMember oct="3" pname="c"/>
+          <chordMember inth="M3"/>
+          <chordMember inth="P5"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="c" oct="5" dur="1"/></layer></staff>
+      <staff n="2"><layer n="1">
+        <note pname="e" oct="3" dur="4"/><note pname="a" oct="3" dur="4"/>
+        <note xml:id="third" pname="g" oct="3" dur="4"/><note pname="f" oct="3" dur="4"/>
+      </layer></staff>
+      <harm staff="2" tstamp="1.5" chordref="#voiced"/>
+      <harm staff="2" tstamp="2" chordref="#named"/>
+      <harm startid="#third" chordref="#voiced">G7</harm>
+      <harm staff="2" tstamp="4" chordref="#voiced"/>
+      <harm staff="2" tstamp="4" chordref="#partial"/>
+      <harm staff="2" tstamp="4" chordref="another.mei#named"/>
+      <harm staff="2" tstamp="4" chordref="#missing"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(MultiPartScore score) {
+      final [upper, lower] = score.parts;
+      expect(upper.chordSymbols, isEmpty);
+      expect(lower.chordSymbols.map(chordName),
+          ['C#m/E', 'F#m7/A', 'G7', 'C#m/E']);
+      expect(lower.chordSymbols.map((chord) => chord.elementId),
+          lower.measures.single.elements.map((event) => event.id));
+      expect(lower.chordSymbols.map((chord) => chord.offset),
+          [Fraction(1, 8), Fraction.zero, Fraction.zero, Fraction.zero]);
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    check(score);
+    check(multiPartScoreFromMei(multiPartToMei(score)));
+    check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

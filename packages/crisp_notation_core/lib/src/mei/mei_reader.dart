@@ -21,6 +21,7 @@ import '../model/score.dart';
 import '../musicxml/xml_reader.dart';
 import '../smufl/glyph_names.dart';
 import '../smufl/smufl_codepoints.dart';
+import '../theory/chord_analysis.dart';
 import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
@@ -860,6 +861,12 @@ class _MeiReader {
   final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
   final _chordSymbols = <(ChordSymbol, bool resolved, (int, Fraction)? end)>[];
+  late final _chordDefinitions = {
+    for (final node in score.descendants)
+      if (node.name == 'chordDef' && node.attributes['xml:id'] != null)
+        node.attributes['xml:id']!: node,
+  };
+  final _parsedChordDefinitions = <String, ParsedChordName?>{};
   final _laissezVibrer = <LaissezVibrer>[];
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
@@ -1355,13 +1362,7 @@ class _MeiReader {
         continue;
       }
 
-      final label = _chordLabel(control);
-      if (label == null) continue;
-      final spelling = label
-          .replaceAll(_chordLabelLineBreak, '')
-          .replaceAllMapped(
-              _majorSeventhExtension, (match) => 'maj${match[1] ?? '7'}');
-      final parsed = parseChordName(spelling);
+      final parsed = _parseHarmonyLabel(control);
       if (parsed == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
@@ -1393,6 +1394,49 @@ class _MeiReader {
         ));
       }
     }
+  }
+
+  ParsedChordName? _parseHarmonyLabel(XmlNode control) {
+    final label = _chordLabel(control);
+    if (label == null) return null;
+    final spelling = label
+        .replaceAll(_chordLabelLineBreak, '')
+        .replaceAllMapped(
+            _majorSeventhExtension, (match) => 'maj${match[1] ?? '7'}')
+        .trim();
+    if (spelling.isNotEmpty) return parseChordName(spelling);
+
+    final reference = control.attributes['chordref']?.trim();
+    if (reference == null || !reference.startsWith('#')) return null;
+    final id = reference.substring(1);
+    return _parsedChordDefinitions.putIfAbsent(id, () {
+      final definition = _chordDefinitions[id];
+      return definition == null ? null : _parseChordDefinition(definition);
+    });
+  }
+
+  static ParsedChordName? _parseChordDefinition(XmlNode definition) {
+    final label = definition.attributes['label'];
+    if (parseChordName(label ?? '') case final chord?) return chord;
+    final pitches = <Pitch>[];
+    for (final member in definition.childrenNamed('chordMember')) {
+      if (member.attributes['tab.fret'] == 'x') continue;
+      final step = Step.values.asNameMap()[member.attributes['pname']];
+      final octave = int.tryParse(member.attributes['oct'] ?? '');
+      final accidental = member.attributes['accid.ges'];
+      final alter = accidental == null ? 0 : _accidAlters[accidental];
+      if (step == null ||
+          octave == null ||
+          octave < 0 ||
+          octave > 9 ||
+          alter == null ||
+          accidental == 'fff') {
+        return null;
+      }
+      pitches.add(Pitch(step, octave: octave, alter: alter));
+    }
+    final name = chordSymbolFor(pitches);
+    return name == null ? null : parseChordName(name);
   }
 
   static final _chordLabelLineBreak = RegExp(r'[ \t]*[\r\n][ \t]*');

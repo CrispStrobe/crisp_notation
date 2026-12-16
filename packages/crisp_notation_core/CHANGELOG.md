@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI chord references from local definitions with names or written pitches.
 - Import SMuFL chord-quality signs, extension groups and bass slashes from MEI.
 - Recognize SMuFL accidental glyphs inside MEI chord labels.
 - Import MEI chord labels split across styled text, including slash bass and chord extensions.
