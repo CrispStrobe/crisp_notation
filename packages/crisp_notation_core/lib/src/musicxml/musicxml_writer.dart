@@ -674,6 +674,42 @@ class _PartWriter {
   final bool markIds;
   _PartWriter(this.score, this.divisions, this.out, {this.markIds = false});
 
+  late final List<Pedal> _pedals = () {
+    if (score.pedals.isEmpty) return const <Pedal>[];
+    final order = <String, (int, int)>{};
+    var position = 0;
+    for (final measure in score.measures) {
+      for (var voice = 0; voice < 4; voice++) {
+        for (final note in measure.voiceAt(voice).whereType<NoteElement>()) {
+          if (note.id case final id?) order[id] = (voice, position++);
+        }
+      }
+    }
+    return score.pedals.toSet().where((pedal) {
+      final start = order[pedal.startId];
+      final end = order[pedal.endId];
+      return start != null &&
+          end != null &&
+          start.$1 == end.$1 &&
+          start.$2 <= end.$2;
+    }).toList();
+  }();
+
+  late final Set<String> _pedalChanges = {
+    for (final pedal in _pedals)
+      if (pedal.startId != pedal.endId) pedal.startId,
+  }.intersection({
+    for (final pedal in _pedals)
+      if (pedal.startId != pedal.endId) pedal.endId,
+  });
+
+  void _writePedal(String type, String voice, {required bool line}) {
+    final number = voice == '1' ? '' : ' number="$voice"';
+    out.writeln('      <direction><direction-type>'
+        '<pedal type="$type" line="${line ? 'yes' : 'no'}"$number/>'
+        '</direction-type><voice>$voice</voice></direction>');
+  }
+
   /// Each note's primary `<beam>` value when the score states its beams:
   /// `begin`, `continue` or `end` along every stated group (and every beam
   /// over a barline), so a reader beams the same notes. Notes of no group
@@ -1243,10 +1279,12 @@ class _PartWriter {
                 '</direction-type></direction>');
           }
         }
-        for (final pedal in score.pedals) {
+        for (final pedal in _pedals) {
           if (pedal.startId == id) {
-            out.writeln('      <direction><direction-type>'
-                '<pedal type="start" line="no"/></direction-type></direction>');
+            final change =
+                pedal.startId != pedal.endId && _pedalChanges.contains(id);
+            _writePedal(change ? 'change' : 'start', voice,
+                line: change || _pedalChanges.contains(pedal.endId));
           }
         }
         for (final chord in _chordSymbolsById[id] ?? const <ChordSymbol>[]) {
@@ -1405,10 +1443,11 @@ class _PartWriter {
                 '</direction-type></direction>');
           }
         }
-        for (final pedal in score.pedals) {
-          if (pedal.endId == id) {
-            out.writeln('      <direction><direction-type>'
-                '<pedal type="stop" line="no"/></direction-type></direction>');
+        for (final pedal in _pedals) {
+          if (pedal.endId == id &&
+              (pedal.startId == pedal.endId || !_pedalChanges.contains(id))) {
+            _writePedal('stop', voice,
+                line: _pedalChanges.contains(pedal.startId));
           }
         }
       }

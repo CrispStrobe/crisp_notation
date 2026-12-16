@@ -706,7 +706,14 @@ void main() {
           Pedal('e3', 'missing'),
         ],
       );
-      expect(scoreToBraille(score), '⠣⠉⠐⠹⠡⠣⠉⠱⠫⠡⠉ ⠣⠉⠻⠡⠉');
+      const expected = '⠣⠉⠐⠹⠡⠣⠉⠱⠫⠡⠉ ⠣⠉⠻⠡⠉';
+      expect(scoreToBraille(score), expected);
+      final xml = scoreToMusicXml(score);
+      expect(xml, contains('<pedal type="start" line="yes"/>'));
+      expect(xml, contains('<pedal type="change" line="yes"/>'));
+      expect(xml, contains('<pedal type="stop" line="yes"/>'));
+      expect(RegExp('<pedal type="change"').allMatches(xml), hasLength(1));
+      expect(scoreToBraille(scoreFromMusicXml(xml)), expected);
     });
 
     test('an octave chord uses the octave interval sign', () {

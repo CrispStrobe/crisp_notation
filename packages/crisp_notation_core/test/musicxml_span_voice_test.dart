@@ -73,6 +73,36 @@ $directions
         reason: 'no stop, so nothing is emitted — but nothing crashes either');
   });
 
+  test('a pedal change waits for a note in the original voice across bars', () {
+    String direction(String type) =>
+        '<direction><direction-type><pedal type="$type" line="yes" number="2"/>'
+        '</direction-type></direction>';
+    final first = twoVoices('').replaceFirst('<note><pitch><step>G</step>',
+        '${direction('start')}<note><pitch><step>G</step>');
+    final second = twoVoices(direction('change'))
+        .split('</attributes>')
+        .last
+        .replaceFirst('</measure>', '${direction('stop')}</measure>');
+    final score = scoreFromMusicXml(first.replaceFirst(
+        '</part></score-partwise>', '<measure number="2">$second'));
+    final opening = score.measures.first.voice2.whereType<NoteElement>().first;
+    final changed = score.measures.last.voice2.whereType<NoteElement>();
+    expect(score.pedals, [
+      Pedal(opening.id!, changed.first.id!),
+      Pedal(changed.first.id!, changed.last.id!),
+    ]);
+    final xml = scoreToMusicXml(score);
+    expect(xml, contains('<pedal type="change" line="yes" number="2"/>'));
+    final back = scoreFromMusicXml(xml);
+    final openingAgain =
+        back.measures.first.voice2.whereType<NoteElement>().first;
+    final changedAgain = back.measures.last.voice2.whereType<NoteElement>();
+    expect(back.pedals, [
+      Pedal(openingAgain.id!, changedAgain.first.id!),
+      Pedal(changedAgain.first.id!, changedAgain.last.id!),
+    ]);
+  });
+
   for (final (name, start, stop) in [
     ('pedal', '<pedal type="start"/>', '<pedal type="stop"/>'),
     (

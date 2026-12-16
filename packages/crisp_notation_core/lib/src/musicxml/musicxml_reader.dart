@@ -931,6 +931,7 @@ class _PartReader {
   /// Same story as the wedges above: predicting `e{nextId}` can land on a rest,
   /// and "the last note read" jumps voices across a `<backup>`.
   final _pendingPedals = <String>{};
+  final _pendingPedalChanges = <String>{};
   final _openPedals = <String, (String, int)>{};
   final _pendingOttavas = <String, bool>{};
 
@@ -3178,8 +3179,11 @@ class _PartReader {
     switch (pedal.attributes['type']) {
       case 'start':
         _pendingPedals.add(number);
+      case 'change':
+        if (_openPedals.containsKey(number)) _pendingPedalChanges.add(number);
       case 'stop':
         _pendingPedals.remove(number);
+        _pendingPedalChanges.remove(number);
         final start = _openPedals.remove(number);
         if (start != null) {
           _pedals.add(Pedal(start.$1, _lastNoteOfVoice[start.$2] ?? start.$1));
@@ -3197,6 +3201,17 @@ class _PartReader {
       _openPedals[number] = (id, voice);
     }
     _pendingPedals.clear();
+    // A lift and retake closes and reopens the span on the same note, in
+    // the voice where the pedal started, even across a measure or backup.
+    _pendingPedalChanges.removeWhere((number) {
+      final open = _openPedals[number];
+      if (open == null) return true;
+      final (start, startVoice) = open;
+      if (startVoice != voice) return false;
+      _pedals.add(Pedal(start, id));
+      _openPedals[number] = (id, voice);
+      return true;
+    });
     for (final e in _pendingOttavas.entries) {
       _openOttavas[e.key] = (id, voice, e.value);
     }
