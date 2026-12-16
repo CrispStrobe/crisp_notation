@@ -42,6 +42,33 @@ void main() {
     );
   });
 
+  test('an inline clef at offset zero opens the measure', () {
+    final score = Score(clef: Clef.treble, measures: [
+      Measure([q(Step.c)],
+          clefChange: Clef.alto,
+          inlineClefs: const [InlineClefChange(Fraction.zero, Clef.bass)]),
+      Measure([], voice2: [
+        q(Step.d)
+      ], inlineClefs: const [
+        InlineClefChange(Fraction.zero, Clef.tenor),
+      ]),
+    ]);
+
+    final xml = scoreToMusicXml(score);
+    final firstNote = xml.indexOf('<note>');
+    expect(
+        xml.substring(0, firstNote), contains('<sign>F</sign><line>4</line>'));
+    final secondBar = xml.substring(xml.indexOf('<measure number="2">'));
+    expect(secondBar.substring(0, secondBar.indexOf('<note>')),
+        contains('<sign>C</sign><line>4</line>'));
+    expect(RegExp(r'<clef>').allMatches(xml), hasLength(2));
+    final imported = scoreFromMusicXml(xml);
+    expect(imported.clef, Clef.bass);
+    expect(imported.measures.last.clefChange, Clef.tenor);
+    expect(imported.measures.last.elements, isEmpty);
+    expect(imported.measures.expand((measure) => measure.inlineClefs), isEmpty);
+  });
+
   test(
       'a bar with no inline clef emits none (byte-identity for the common case)',
       () {

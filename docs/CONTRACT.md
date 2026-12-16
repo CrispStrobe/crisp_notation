@@ -243,6 +243,8 @@ already written. If the preceding voices are empty, the first written
 voice starts at the barline.
 Explicit clef, key, and meter changes on the first measure supply the
 opening MusicXML signatures. Import reads them as the score's starting values.
+An inline clef at onset zero takes precedence over the measure's clef
+change and is written in the leading attributes.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

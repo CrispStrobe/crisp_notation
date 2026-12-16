@@ -927,8 +927,12 @@ class _PartWriter {
     final implicit = measure.pickup ? ' implicit="yes"' : '';
     out.writeln('    <measure number="$number"$implicit>');
 
+    var clef = measure.clefChange ?? (index == 0 ? score.clef : null);
+    for (final change in measure.inlineClefs) {
+      if (change.onset == Fraction.zero) clef = change.clef;
+    }
     if (index == 0 ||
-        measure.clefChange != null ||
+        clef != null ||
         measure.keyChange != null ||
         measure.timeChange != null ||
         measure.multiRest != null ||
@@ -968,7 +972,6 @@ class _PartWriter {
         out.writeln('        <time$timeSym><beats>$beatsText</beats>'
             '<beat-type>${time.beatUnit}</beat-type>$inter</time>');
       }
-      final clef = measure.clefChange ?? (index == 0 ? score.clef : null);
       if (clef != null) {
         out.writeln('        ${_clefXml(clef)}');
       }
@@ -1171,8 +1174,10 @@ class _PartWriter {
     if (elements.isEmpty) _pendingTies.remove(voice);
     // Onset of the current element as a fraction of a whole note from the bar
     // start, used to place mid-measure clef changes right before their note.
-    final pendingClefs = [...inlineClefs]
-      ..sort((a, b) => a.onset.compareTo(b.onset));
+    final pendingClefs = [
+      for (final change in inlineClefs)
+        if (change.onset > Fraction.zero) change,
+    ]..sort((a, b) => a.onset.compareTo(b.onset));
     final levels = _tupletLevels(tuplets);
     var onset = Fraction.zero;
     var elapsedDivisions = 0;
@@ -1184,19 +1189,12 @@ class _PartWriter {
       }
       final id = element.id;
       // A mid-bar clef change at this onset opens its own `<attributes>` block
-      // before the note (onset 0 is a bar-start clef, handled in the leading
-      // attributes). The reader ties each `<clef>` to the position it reads it
-      // at, so this round-trips.
-      // // ⚠️ REACHED-OR-PASSED, not an exact match. An inline clef's onset is a
-      // position in the BAR, and it need not coincide with a boundary in THIS
-      // voice — a piano score whose left hand crosses staves puts clefs at 3/8
-      // and 1/8 while voice 1 holds longer notes. Requiring equality dropped 22
-      // of 37 clef changes in one corpus file, identically in every format.
+      // before the note. Changes between note onsets use the next available
+      // position in this voice. Opening clefs are written with the barline
+      // attributes.
       while (pendingClefs.isNotEmpty && !(onset < pendingClefs.first.onset)) {
         final ic = pendingClefs.removeAt(0);
-        if (onset != Fraction.zero) {
-          out.writeln('      <attributes>${_clefXml(ic.clef)}</attributes>');
-        }
+        out.writeln('      <attributes>${_clefXml(ic.clef)}</attributes>');
       }
       // Every voice's tuplets scale its durations — voices 2–4 once wrote
       // the written value, so a triplet in a lower voice ran long and the
