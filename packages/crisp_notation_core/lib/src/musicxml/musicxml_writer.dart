@@ -1400,8 +1400,14 @@ class _PartWriter {
           out.write('<voice>$voice</voice>');
           out.write(_typeAndDots(element.duration));
           if (element.showAccidental == true && p == 0) {
-            out.write('<accidental>'
-                '${_accidentalName(element.pitches[p].alter)}</accidental>');
+            final accidental = switch (pitch.microtone) {
+              MicrotonalAccidental.halfFlat => 'quarter-flat',
+              MicrotonalAccidental.halfSharp => 'quarter-sharp',
+              MicrotonalAccidental.sesquiFlat => 'three-quarters-flat',
+              MicrotonalAccidental.sesquiSharp => 'three-quarters-sharp',
+              null => _accidentalName(pitch.alter),
+            };
+            out.write('<accidental>$accidental</accidental>');
           }
           out.write(_tupletModification(spans));
           // `<stem>` sits between `<time-modification>` and `<notehead>`.

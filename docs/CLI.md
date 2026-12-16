@@ -139,7 +139,8 @@ bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,
 spaces separate measures on a continuous line.
 An accidental applies to its written pitch until the next bar or a
-cancellation. A tied pitch keeps its alteration through the tie.
+cancellation. This includes quarter-tone and three-quarter-tone accidentals
+imported from MusicXML. A tied pitch keeps its alteration through the tie.
 Compressed rests keep their measure counts. Multipart MusicXML keeps
 silent bars separate to preserve alignment across staves. Use `--single`
 to export the first staff with its compressed rests.

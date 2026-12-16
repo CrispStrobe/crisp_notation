@@ -742,6 +742,65 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('quarter-tone accidentals carry, change, and cancel in a measure', () {
+      final base = Score.simple(notes: 'c4:q c4 c4 c4 c4 c4 c4');
+      final alterations = [
+        MicrotonalAccidental.halfSharp,
+        MicrotonalAccidental.halfSharp,
+        null,
+        MicrotonalAccidental.halfFlat,
+        MicrotonalAccidental.sesquiSharp,
+        MicrotonalAccidental.sesquiFlat,
+        null,
+      ];
+      final bar = base.measures.single;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          for (final (index, note) in bar.elements.indexed)
+            (note as NoteElement).copyWith(
+                pitches: [Pitch(Step.c, microtone: alterations[index])]),
+        ]),
+      ]);
+      const expected = '⠈⠩⠐⠹⠹⠡⠹⠈⠣⠹⠸⠩⠹⠸⠣⠹⠡⠹';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a tied microtone crosses the bar without setting accidental carry',
+        () {
+      const raised = Pitch(Step.c, microtone: MicrotonalAccidental.halfSharp);
+      final base = Score.simple(notes: 'c4:q~ | c4:q c4 c4');
+      final first = base.measures.first;
+      final last = base.measures.last;
+      final score = base.copyWith(measures: [
+        first.copyWith(elements: [
+          (first.elements.single as NoteElement).copyWith(pitches: [raised]),
+        ]),
+        last.copyWith(elements: [
+          for (final note in last.elements.take(2))
+            (note as NoteElement).copyWith(pitches: [raised]),
+          last.elements.last,
+        ]),
+      ]);
+      expect(scoreToBraille(score), '⠈⠩⠐⠹⠈⠉ ⠹⠈⠩⠹⠡⠹');
+    });
+
+    test('a microtonal unison uses the actual pitch for chord direction', () {
+      final score = Score(clef: Clef.treble, measures: [
+        Measure([
+          const NoteElement(
+            pitches: [
+              Pitch(Step.c, microtone: MicrotonalAccidental.halfFlat),
+              Pitch(Step.c, microtone: MicrotonalAccidental.halfSharp),
+            ],
+            duration: NoteDuration.quarter,
+          ),
+        ]),
+      ]);
+      expect(scoreToBraille(score), '⠈⠩⠐⠹⠈⠣⠐⠤');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

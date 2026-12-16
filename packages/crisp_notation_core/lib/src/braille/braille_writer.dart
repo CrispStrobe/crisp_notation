@@ -734,8 +734,10 @@ List<(int, Pitch)> _pitchesInReadingOrder(NoteElement note,
         final (leftIndex, a) = left;
         final (rightIndex, b) = right;
         final position = _diatonic(a).compareTo(_diatonic(b));
-        final order =
-            position == 0 ? a.midiNumber.compareTo(b.midiNumber) : position;
+        final order = position == 0
+            ? (a.midiNumber * 100 + a.centsOffset)
+                .compareTo(b.midiNumber * 100 + b.centsOffset)
+            : position;
         if (order == 0) return leftIndex.compareTo(rightIndex);
         return ascending ? order : -order;
       });
@@ -808,11 +810,18 @@ String _augmentationDots(int dots) => _cell([3]) * dots;
 String _accidentalFor(Pitch pitch, KeySignature key, Map<int, int> accidentals,
     {required bool forced, required bool tiedFromPrevious}) {
   final position = _diatonic(pitch);
-  final keyAlter = key.isStandard ? key.alterFor(pitch.step) : 0;
+  final keyAlter = key.isStandard ? key.alterFor(pitch.step) * 100 : 0;
+  final alteration = pitch.alter * 100 + pitch.centsOffset;
   final current = accidentals[position] ?? keyAlter;
-  if (!forced && (tiedFromPrevious || pitch.alter == current)) return '';
-  final sign = _accidentalCells(pitch.alter);
-  if (sign.isNotEmpty) accidentals[position] = pitch.alter;
+  if (!forced && (tiedFromPrevious || alteration == current)) return '';
+  final sign = switch (pitch.microtone) {
+    MicrotonalAccidental.halfFlat => '⠈⠣',
+    MicrotonalAccidental.halfSharp => '⠈⠩',
+    MicrotonalAccidental.sesquiFlat => '⠸⠣',
+    MicrotonalAccidental.sesquiSharp => '⠸⠩',
+    null => _accidentalCells(pitch.alter),
+  };
+  if (sign.isNotEmpty) accidentals[position] = alteration;
   return sign;
 }
 

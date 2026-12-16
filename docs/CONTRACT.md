@@ -169,6 +169,11 @@ Braille accidentals carry within the measure at the same written step
 and octave. A tied continuation can inherit an alteration without setting
 the accidental for later attacks. Standard key changes cancel outgoing
 accidentals with natural signs. Custom key alterations appear on the notes.
+Quarter-tone and three-quarter-tone accidentals use distinct signs and
+participate in the same carry and cancellation rules. For written unisons
+with different accidentals, the sounding pitch orders the chord tones.
+MusicXML writes an explicit accidental with the corresponding quarter-tone
+name when the note requests one.
 Braille marks a visible tuplet before its first note or rest. An ordinary
 triplet uses the compact sign. Nested triplets and triplets in bars with
 other group sizes use the full numbered sign. The sign gives the group

@@ -100,6 +100,9 @@ a labelled section in a multipart score. Each section transcribes voice 1,
 including visible `TupletSpan` groups, ties, `Slur` spans, `DynamicMarking`
 values, and `Hairpin` wedges anchored in that voice. The braille tuplet sign
 records the group number. Hidden timing spans use their written note values.
+Set `Pitch.microtone` to a `MicrotonalAccidental` to give a note or chord
+tone a quarter-tone or three-quarter-tone alteration. Braille writes the
+corresponding accidental and carries it within the measure.
 The initial `Score.clef`, each `Measure.clefChange`, and any
 `Measure.inlineClefs` determine how chord intervals are read.
 Use `NoteElement.articulations` for staccato, staccatissimo, tenuto, accents,

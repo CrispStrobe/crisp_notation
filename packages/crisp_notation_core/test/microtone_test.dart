@@ -51,6 +51,27 @@ void main() {
       expect(MicrotonalAccidental.halfSharp.defaultGlyph,
           SmuflGlyph.accidentalQuarterToneSharpStein);
     });
+
+    test('MusicXML preserves the shape of an explicitly shown microtone', () {
+      const names = {
+        MicrotonalAccidental.halfFlat: 'quarter-flat',
+        MicrotonalAccidental.halfSharp: 'quarter-sharp',
+        MicrotonalAccidental.sesquiFlat: 'three-quarters-flat',
+        MicrotonalAccidental.sesquiSharp: 'three-quarters-sharp',
+      };
+      for (final entry in names.entries) {
+        final base = microtonalScore(entry.key);
+        final bar = base.measures.single;
+        final marked =
+            (bar.elements.single as NoteElement).copyWith(showAccidental: true);
+        final score = base.copyWith(measures: [
+          bar.copyWith(elements: [marked])
+        ]);
+        final xml = scoreToMusicXml(score);
+        expect(xml, contains('<accidental>${entry.value}</accidental>'));
+        expect(scoreFromMusicXml(xml).measures.single.elements.single, marked);
+      }
+    });
   });
 
   group('microtonal accidentals (layout)', () {
