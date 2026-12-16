@@ -98,6 +98,8 @@ MEI figured bass can use beat timestamps too. Conversion to MusicXML
 preserves the figure stack on the resolved bass note.
 Figured-bass extension lines travel between MEI and MusicXML and appear
 in staff rendering.
+Slashed figured-bass digits in MEI also keep their raised-number glyphs
+when converted to MusicXML.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

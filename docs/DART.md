@@ -145,6 +145,9 @@ Each `FiguredBass` stores the note ID and the figures in top-to-bottom order.
 Use a trailing underscore to extend a figure, as in
 `FiguredBass(noteId, ['6_', '4'])`. Use `'_'` for a continuation row
 without a printed number. MEI and MusicXML preserve both forms.
+Use a trailing backslash for a raised figure, as in `r'6\'`. MEI
+import uses this form for slash-styled digits, and MusicXML export
+writes the slash alteration.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

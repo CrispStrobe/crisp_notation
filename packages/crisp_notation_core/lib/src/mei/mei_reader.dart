@@ -1388,11 +1388,32 @@ class _MeiReader {
   }
 
   static String _figureText(XmlNode figure) {
-    final text = figure.deepText;
+    final text = _renderedFigureText(figure);
     final extender = figure.attributes['extender'];
     return (extender == 'true' || extender == '1') && !text.endsWith('_')
         ? '${text}_'
         : text;
+  }
+
+  static String _renderedFigureText(XmlNode node, {bool slashed = false}) {
+    final rendition = node.name == 'rend'
+        ? node.attributes['rend']?.trim().split(RegExp(r'\s+'))
+        : null;
+    final raise = slashed ||
+        (rendition?.contains('bslash') ?? false) ||
+        (rendition?.contains('fslash') ?? false);
+    // Keep an isolated repetition slash and slash-separated digits as written.
+    final plain = node.text
+        .replaceAllMapped(RegExp(r'(\d)/(?=_?$)'), (match) => match[1]! + r'\');
+    final text = raise
+        ? plain.replaceAllMapped(
+            RegExp(r'\d(?![\\/])'), (match) => match[0]! + r'\')
+        : plain;
+    return [
+      text,
+      for (final child in node.children)
+        _renderedFigureText(child, slashed: raise),
+    ].where((part) => part.isNotEmpty).join(' ');
   }
 
   String? _figuredBassAnchor(XmlNode control, Measure measure) {

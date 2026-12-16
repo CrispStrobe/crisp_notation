@@ -245,6 +245,10 @@ containing only `_` draws the line without a figure. MEI uses
 `f extender="true"` and MusicXML uses `figure/extend`. The engraver
 draws a numbered extension from the figure to the next figured-bass
 column, or just beyond the figure when it is the last column.
+MEI imports a slash following a figure number and `rend` styling with
+`bslash` or `fslash` as the model’s raised figure. Both directions use
+the same raised-number glyph. MEI export writes the backslash form,
+and MusicXML uses its slash suffix.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

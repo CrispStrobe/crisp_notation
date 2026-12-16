@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import slash-styled MEI figured-bass digits as raised figures.
 - Preserve and engrave figured-bass extension lines in MEI and MusicXML.
 - Resolve timestamped MEI figured bass on the specified staff and layer.
 - Import MEI chord timing from gestural beats when written timing is absent.

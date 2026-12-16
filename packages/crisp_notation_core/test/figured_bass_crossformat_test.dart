@@ -137,6 +137,58 @@ void main() {
     expect(line.to.x, greaterThan(line.from.x));
   });
 
+  test('MEI preserves raised figures written with a slash or rendition', () {
+    const source = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5" clef.shape="F" clef.line="4"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="c" oct="3" dur="4"/><note pname="d" oct="3" dur="4"/>
+        <note pname="e" oct="3" dur="4"/><note pname="f" oct="3" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1"><fb>
+        <f extender="true"><rend rend="bslash"><rend>6</rend></rend></f>
+        <f><rend rend="fslash">5</rend></f>
+        <f><rend rend="fslash">4/</rend></f>
+      </fb></harm>
+      <harm tstamp="2"><fb><f>7/</f><f>6/4</f><f>/</f></fb></harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(source);
+    expect(score.figuredBass.first.figures, [r'6\_', r'5\', r'4\']);
+    expect(score.figuredBass.last.figures, [r'7\', '6/4', '/']);
+
+    final mei = scoreToMei(score);
+    expect(mei, contains(r'<f extender="true">6\</f><f>5\</f><f>4\</f>'));
+    final back = scoreFromMei(mei);
+    expect(back.figuredBass, score.figuredBass);
+
+    final musicXml = scoreToMusicXml(score);
+    expect(musicXml, contains('<suffix>slash</suffix><extend/>'));
+    final converted = scoreFromMusicXml(musicXml);
+    expect(
+        converted.figuredBass.first.figures, score.figuredBass.first.figures);
+
+    final metadataJson =
+        File('../crisp_notation/assets/smufl/bravura_metadata.json')
+            .readAsStringSync();
+    final metadata = SmuflMetadata.fromJson(
+        jsonDecode(metadataJson) as Map<String, Object?>);
+    final settings = LayoutSettings(metadata: metadata);
+    final layout = const LayoutEngine().layout(converted, settings);
+    final first = converted.figuredBass.first.noteId;
+    final glyphs = layout.primitives
+        .whereType<GlyphPrimitive>()
+        .where((glyph) => glyph.elementId == first)
+        .map((glyph) => glyph.smuflName);
+    expect(glyphs,
+        containsAll(['figbass6Raised', 'figbass5Raised2', 'figbass4Raised']));
+  });
+
   test('a chord symbol and a figure are told apart in MEI', () {
     // ⚠️ MEI spells BOTH with `<harm>` — a chord label is text inside it, a
     // figure an `<fb>` element. Same element, two concepts.
