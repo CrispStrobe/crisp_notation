@@ -69,6 +69,7 @@ whole-bar rests in short or irregular measures.
 MIDI export writes sustain-pedal spans on the affected voice's MIDI
 channel, including pedal retakes and repeated passages.
 MIDI dynamics affect note velocities independently in each voice.
+Hairpins gradually change note velocities in the affected voice.
 MIDI import converts sustain events on each musical track into pedal
 spans on the quantized notes for MusicXML and braille export.
 

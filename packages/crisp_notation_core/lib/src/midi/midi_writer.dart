@@ -250,6 +250,9 @@ List<int> _scoreTrack(
   for (final mark in score.dynamics) {
     (dynAt[mark.elementId] ??= []).add(mark.level);
   }
+  final hairpinPoints = _hairpinPoints(score);
+  final ramps =
+      <int, ({String id, String endId, int from, int to, double progress})>{};
   final levels = List<int>.filled(4, _velocity);
   final accents = List<int?>.filled(4, null);
 
@@ -259,19 +262,58 @@ List<int> _scoreTrack(
   final releases = <(int, int), ({String target, Fraction onset, int tick})>{};
   for (final note in timeline) {
     final voice = note.voice;
+    var hasLevel = false;
     for (final mark in dynAt[note.elementId] ?? const <DynamicLevel>[]) {
       final velocity = _dynamicVelocity[mark] ?? _velocity;
       if (_momentary.contains(mark)) {
         accents[voice] = velocity;
       } else {
         levels[voice] = velocity;
+        hasLevel = true;
       }
     }
     if (note.isRest) continue;
     final element = byId[note.elementId];
     if (element == null) continue;
 
-    var baseVelocity = accents[voice] ?? levels[voice];
+    final point = hairpinPoints[note.elementId];
+    var baseVelocity = levels[voice];
+    if (point == null) {
+      ramps.remove(voice);
+    } else if (point.startId == note.elementId) {
+      if (!hasLevel && ramps[voice]?.endId == note.elementId) {
+        baseVelocity = ramps[voice]!.to;
+      }
+      final endLevel = dynAt[point.endId]
+          ?.where((mark) => !_momentary.contains(mark))
+          .lastOrNull;
+      final target = endLevel == null
+          ? (baseVelocity + point.delta).clamp(1, 127)
+          : _dynamicVelocity[endLevel] ?? _velocity;
+      ramps[voice] = (
+        id: point.startId,
+        endId: point.endId,
+        from: baseVelocity,
+        to: target,
+        progress: 0,
+      );
+    } else if (ramps[voice] case final ramp?
+        when ramp.id == point.startId && ramp.progress < point.progress) {
+      if (!hasLevel) {
+        baseVelocity =
+            (ramp.from + (ramp.to - ramp.from) * point.progress).round();
+      }
+      ramps[voice] = (
+        id: ramp.id,
+        endId: ramp.endId,
+        from: ramp.from,
+        to: ramp.to,
+        progress: point.progress,
+      );
+    } else {
+      ramps.remove(voice);
+    }
+    baseVelocity = accents[voice] ?? baseVelocity;
     accents[voice] = null;
     if (element.articulations.contains(Articulation.marcato)) {
       baseVelocity += 20;
@@ -320,6 +362,60 @@ List<int> _scoreTrack(
     events.addAll(_pedalEvents(score, timeline, channels, ticksPerQuarter));
   }
   return _encodeTrack(events);
+}
+
+typedef _HairpinPoint = ({
+  String startId,
+  String endId,
+  double progress,
+  int delta,
+});
+
+/// Finds the affected notes in written score order, so each repeat uses
+/// the same relative positions and a jump into the middle cannot start a ramp.
+Map<String, _HairpinPoint> _hairpinPoints(Score score) {
+  if (score.hairpins.isEmpty) return const {};
+  final voices = List.generate(4, (_) => <PlaybackNote>[]);
+  final positions = <String, (int, int)>{};
+  for (final event in playbackTimeline(score, expandRepeats: false)) {
+    final voice = voices[event.voice];
+    positions[event.elementId] = (event.voice, voice.length);
+    voice.add(event);
+  }
+  final points = <String, _HairpinPoint>{};
+  for (final hairpin in score.hairpins) {
+    final start = positions[hairpin.startId];
+    final end = positions[hairpin.endId];
+    if (start == null || end == null || start.$1 != end.$1) continue;
+    final voice = voices[start.$1];
+    var first = start.$2;
+    var last = end.$2;
+    while (first <= last && voice[first].isRest) {
+      first++;
+    }
+    while (first <= last && voice[last].isRest) {
+      last--;
+    }
+    if (first >= last) continue;
+    final opening = voice[first];
+    final closing = voice[last];
+    final length = (closing.start - opening.start).toDouble();
+    if (length <= 0) continue;
+    final delta = hairpin.type == HairpinType.crescendo ? 16 : -16;
+    for (var index = first; index <= last; index++) {
+      final event = voice[index];
+      if (event.isRest) continue;
+      final previous = points[event.elementId];
+      if (previous?.startId == event.elementId && index != first) continue;
+      points[event.elementId] = (
+        startId: opening.elementId,
+        endId: closing.elementId,
+        progress: (event.start - opening.start).toDouble() / length,
+        delta: delta,
+      );
+    }
+  }
+  return points;
 }
 
 List<_MidiEvent> _pedalEvents(Score score, List<PlaybackNote> timeline,

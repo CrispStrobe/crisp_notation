@@ -85,6 +85,7 @@ events as quantized note-anchored pedal spans.
 
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
+Hairpins produce a velocity ramp across that voice's note onsets.
 [MIDI dynamics tests](../packages/crisp_notation_core/test/midi_test.dart)
 
 Both writers read chord intervals upward in bass and tenor clefs, and

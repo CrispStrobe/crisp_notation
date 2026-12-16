@@ -933,6 +933,37 @@ void main() {
       expect(_contains(midi, [0x90, 62, 49]), isTrue);
     });
 
+    test('a hairpin interpolates in musical time within its own voice', () {
+      final score =
+          Score.simple(notes: 'c4:q d4:e e4:e f4:q ; c3:q d3:q e3:q').copyWith(
+        dynamics: const [
+          DynamicMarking('e0', DynamicLevel.p),
+          DynamicMarking('e3', DynamicLevel.f),
+        ],
+        hairpins: const [Hairpin('e0', 'e3', HairpinType.crescendo)],
+      );
+      final midi = scoreToMidi(score);
+      expect(_contains(midi, [0x90, 60, 49]), isTrue);
+      expect(_contains(midi, [0x90, 62, 73]), isTrue);
+      expect(_contains(midi, [0x90, 64, 84]), isTrue);
+      expect(_contains(midi, [0x90, 65, 96]), isTrue);
+      for (final key in [48, 50, 52]) {
+        expect(_contains(midi, [0x91, key, 80]), isTrue);
+      }
+    });
+
+    test('an unmarked hairpin endpoint uses the same ramp on each pass', () {
+      final score = Score.simple(notes: '!repeat c4:q d4 e4 !endrepeat')
+          .copyWith(hairpins: const [
+        Hairpin('e0', 'e2', HairpinType.diminuendo),
+      ]);
+      final imported = scoreFromMidi(scoreToMidi(score));
+      final velocities = imported.measures
+          .expand((measure) => measure.elements.whereType<NoteElement>())
+          .map((note) => note.velocity);
+      expect(velocities, [80, 72, 64, 80, 72, 64]);
+    });
+
     test('accent articulation bumps the attack (+15)', () {
       final midi = scoreToMidi(
         score([

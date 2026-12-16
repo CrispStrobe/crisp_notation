@@ -180,6 +180,11 @@ MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take
 precedence over notation-derived values.
+MIDI export interpolates hairpin velocities across written note onsets
+in the affected voice. A lasting dynamic at the ending note is the
+target. An unmarked endpoint uses a 16-point rise or fall in velocity,
+within the MIDI range, and leaves the voice's lasting level in force
+after the wedge.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,
