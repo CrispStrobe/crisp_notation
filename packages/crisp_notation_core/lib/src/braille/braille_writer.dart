@@ -44,6 +44,7 @@ String scoreToBraille(Score score) {
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   final (slursBefore, slursAfter) = _slurMarks(score);
   final (trillStarts, trillEnds) = _trillMarks(score);
+  final (slideStarts, slideEnds, slideBars) = _slideMarks(score);
   var elementIndex = 0;
   var barNumber = 1;
   final repeatSources = <int?>[];
@@ -81,6 +82,7 @@ String scoreToBraille(Score score) {
       previous = null;
     }
     final elements = measure.elements;
+    if (slideBars.contains(m)) buffer.write('⠇ $_slideSign ⠇');
     final count = measure.multiRest;
     // A collapsed import can retain a rest as an anchor. Write the run once
     // while still visiting any retained anchors for expression marks.
@@ -149,6 +151,11 @@ String scoreToBraille(Score score) {
       final slurAfter = slursAfter[elementIndex] ?? '';
       switch (element) {
         case NoteElement():
+          final slide = slideStarts[element.id] ?? '';
+          if (slideEnds.contains(element.id)) {
+            buffer.write(_slideSign);
+            afterWordSign = false;
+          }
           final graces = element.graceNotes;
           final graceSign = graces.length == 1 &&
                   element.graceStyle == GraceStyle.appoggiatura
@@ -206,8 +213,9 @@ String scoreToBraille(Score score) {
               buffer, '$tuplet$articulation$ornament$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
-          if (pitches.length > 1 && !chordTie && tied.contains(ref)) {
-            buffer.write(_noteTie);
+          if (pitches.length > 1) {
+            buffer.write(slide);
+            if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
           }
           // Intervals are measured from the written note. Octave marks use
           // the distance from the preceding tone, including for unisons.
@@ -221,14 +229,14 @@ String scoreToBraille(Score score) {
               buffer.write(_octaveMark(tone.octave));
             }
             buffer.write(_intervalSign((refPosition - position).abs() % 7));
-            if (index + 2 < pitches.length &&
-                !chordTie &&
-                tied.contains(tone)) {
-              buffer.write(_noteTie);
+            if (index + 2 < pitches.length) {
+              buffer.write(slide);
+              if (!chordTie && tied.contains(tone)) buffer.write(_noteTie);
             }
             previousTone = tone;
           }
           buffer.write(slurAfter);
+          buffer.write(slide);
           if (chordTie) {
             buffer.write(_chordTie);
           } else if (tied.contains(pitches.last)) {
@@ -331,6 +339,7 @@ final _noteTie = _cell([4]) + _cell([1, 4]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';
+const _slideSign = '⠈⠁';
 
 String _articulationPrefix(NoteElement note) {
   final marks = note.articulations;
@@ -438,6 +447,45 @@ Map<String, int> _noteOrder(Score score) => {
           in score.measures.expand((measure) => measure.elements).indexed)
         if (element is NoteElement && element.id != null) element.id!: index,
     };
+
+(Map<String, String>, Set<String>, Set<int>) _slideMarks(Score score) {
+  if (score.glissandos.isEmpty && score.portamentos.isEmpty) {
+    return (const {}, const {}, const {});
+  }
+  final order = _noteOrder(score);
+  final bars = {
+    for (final (index, measure) in score.measures.indexed)
+      for (final note in measure.elements.whereType<NoteElement>())
+        if (note.id case final id?) id: index,
+  };
+  final starts = <String, String>{};
+  final ends = <String>{};
+  final emptyBars = <int>{};
+  final spans = {
+    for (final span in score.glissandos) (span.startId, span.endId),
+    for (final span in score.portamentos) (span.startId, span.endId),
+  };
+  for (final (startId, endId) in spans) {
+    final start = order[startId];
+    final end = order[endId];
+    if (start == null || end == null || start >= end) continue;
+    if (end > start + 1) {
+      starts[startId] = _slideSign * 2;
+      ends.add(endId);
+    } else {
+      starts.putIfAbsent(startId, () => _slideSign);
+    }
+    for (var index = bars[startId]! + 1; index < bars[endId]!; index++) {
+      final measure = score.measures[index];
+      if (measure.elements.isEmpty &&
+          measure.multiRest == null &&
+          measure.measureRepeat == null) {
+        emptyBars.add(index);
+      }
+    }
+  }
+  return (starts, ends, emptyBars);
+}
 
 (Map<String, ({bool continues, int? auxiliaryAlter})>, Set<String>) _trillMarks(
     Score score) {

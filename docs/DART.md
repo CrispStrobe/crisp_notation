@@ -116,6 +116,9 @@ confined to one note. Pass `auxiliaryAlter` for an accidental on the upper
 auxiliary, with `0` for a printed natural and `-2` through `2` for the
 supported accidentals. MusicXML round trips, staff layout, and braille export
 use that value.
+Use `Glissando(startId, endId)` in `Score.glissandos` or
+`Portamento(startId, endId)` in `Score.portamentos` for a slide between
+written events. Braille uses the general glissando sign for both.
 Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
 In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
 for a single unslashed grace note and use `graceTiesToMain` to identify

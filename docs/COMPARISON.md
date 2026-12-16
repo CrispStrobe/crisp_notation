@@ -71,6 +71,11 @@ continuation and termination signs around the span and carries over an
 explicit accidental on the upper auxiliary.
 [crisp_notation ornament tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore ornament cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L233) · [Music Braille Code §16.3](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=137)
 
+Both writers use the same general glissando sign after the source note.
+crisp_notation uses the sign for MusicXML slides as well and marks both
+ends when music intervenes.
+[crisp_notation braille tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore glissando writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2130) · [Music Braille Code §16.6](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=140)
+
 Both writers use the same short and long appoggiatura signs. crisp_notation
 uses short signs for grouped graces and doubles the opening sign in a group
 of four or more. MuseScore's writer chooses a sign for each grace from its

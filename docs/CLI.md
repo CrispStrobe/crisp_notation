@@ -123,7 +123,8 @@ and caesuras. Note-attached trills, mordents, and turns retain their own signs,
 including an accidental on a trill's auxiliary note. Wavy trill lines from
 MusicXML keep their continuation across notes and barlines and retain an
 explicit accidental on the upper auxiliary. Grace pitches and their ties
-into the main note appear before it. Chords read down from
+into the main note appear before it. MusicXML glissandos and slides retain
+their endpoints, including across barlines. Chords read down from
 their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,

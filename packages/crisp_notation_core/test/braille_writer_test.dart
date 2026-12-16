@@ -575,6 +575,38 @@ void main() {
       expect(scoreToBraille(imported), expected);
     });
 
+    test('glissandos and portamentos follow slurs and cross barlines', () {
+      final score = Score.simple(notes: 'c4:q( d4:q) | e4:q f4:q').copyWith(
+        glissandos: const [Glissando('e0', 'e1')],
+        portamentos: const [Portamento('e1', 'e2')],
+      );
+      const expected = '⠐⠹⠉⠈⠁⠱⠈⠁ ⠫⠻';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a chord-wide glissando marks each pitch and brackets the passage',
+        () {
+      final score = Score.simple(notes: 'c4+e4:q f4:q | {g4}a4:q').copyWith(
+        glissandos: const [Glissando('e0', 'e2')],
+      );
+      expect(scoreToBraille(score), '⠐⠫⠈⠁⠈⠁⠬⠈⠁⠈⠁⠻ ⠈⠁⠢⠓⠪');
+    });
+
+    test('a glissando through an empty bar uses explicit barline signs', () {
+      final base = Score.simple(notes: 'c4:q | d4:q');
+      final score = base.copyWith(
+        measures: [base.measures.first, const Measure([]), base.measures.last],
+        glissandos: const [
+          Glissando('e0', 'e1'),
+          Glissando('e1', 'e0'),
+          Glissando('e1', 'missing'),
+        ],
+      );
+      expect(scoreToBraille(score), '⠐⠹⠈⠁ ⠇ ⠈⠁ ⠇ ⠱');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

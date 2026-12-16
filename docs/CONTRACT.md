@@ -122,6 +122,13 @@ The next pitched note receives an octave sign. An extension confined to one
 note uses the ordinary trill sign. MusicXML imports an upper auxiliary
 accidental attached to the trill mark or the start of its wavy line. MusicXML
 export writes it above the trill mark, and braille places it before the trill sign.
+Braille uses the general glissando sign for `Glissando` and `Portamento`.
+The sign follows an affected pitch and, for the last pitch of an event,
+its closing slur sign. Model spans attach to whole chords, so the glide
+sign follows each chord tone. A passage with intervening music uses a
+doubled opening sign and a single sign before the destination. An
+otherwise empty measure crossed by the slide encloses a glide sign
+between explicit barline signs.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,
