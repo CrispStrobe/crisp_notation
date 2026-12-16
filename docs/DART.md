@@ -107,6 +107,9 @@ bowing, and fermatas. Set `NoteElement.arpeggio` for a rolled chord and
 anchor a `BreathMark` by element ID for a comma or caesura.
 For example, `scoreToBraille(Score.simple(notes: "c4:q>' d4:q@"))`
 writes accented staccato on C and a fermata on D.
+Set `NoteElement.ornament` to preserve a note-attached turn, mordent, or trill.
+In `Score.simple`, `%` marks a trill, `$` an upper mordent, `&` a lower mordent,
+and `?` a turn. In Dart, use a raw string for a token containing `$`.
 
 ## Lay out notation and export it
 

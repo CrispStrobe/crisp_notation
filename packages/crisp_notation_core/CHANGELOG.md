@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve note-attached trills, trill accidentals, mordents, and turns in braille exports.
 - Preserve articulations, bowing, arpeggio direction, and pauses in braille exports.
 - Follow the active clef when choosing the direction of braille chord intervals.
 - Preserve common time, cut time, additive beat groups, and interchangeable meters in braille exports.

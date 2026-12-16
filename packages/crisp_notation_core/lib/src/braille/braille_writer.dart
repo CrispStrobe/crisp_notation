@@ -172,9 +172,11 @@ String scoreToBraille(Score score) {
           final acc = accidentalFor(ref);
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
-          final prefix = _articulationPrefix(element);
+          final articulation = _articulationPrefix(element);
+          final ornament = _ornamentCells(element.ornament);
           final note = _noteCell(ref.step, element.duration.base);
-          _writeMusicCells(buffer, '$tuplet$prefix$acc$octave$note',
+          _writeMusicCells(
+              buffer, '$tuplet$articulation$ornament$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (pitches.length > 1 && !chordTie && tied.contains(ref)) {
@@ -322,6 +324,21 @@ String _articulationPrefix(NoteElement note) {
     if (marks.contains(Articulation.tenuto)) '⠸⠦',
   ].join();
 }
+
+String _ornamentCells(Ornament? ornament) => switch (ornament) {
+      null => '',
+      Ornament.shortTrill => '⠐⠖',
+      Ornament.mordent => '⠐⠖⠇',
+      Ornament.turn => '⠠⠲',
+      Ornament.invertedTurn => '⠠⠲⠇',
+      // The auxiliary accidental precedes the trill sign and belongs only
+      // to the ornament. The written note retains its own accidental state.
+      Ornament.trill ||
+      Ornament.trillSharp ||
+      Ornament.trillFlat ||
+      Ornament.trillNatural =>
+        '${_accidentalCells(ornament.trillAccidentalAlter)}⠖',
+    };
 
 String _dynamicCells(DynamicLevel level) {
   const letters = {'f': '⠋', 'm': '⠍', 'p': '⠏', 'r': '⠗', 's': '⠎', 'z': '⠵'};
@@ -565,17 +582,19 @@ String _accidentalFor(Pitch pitch, KeySignature key, Map<int, int> accidentals,
   final keyAlter = key.isStandard ? key.alterFor(pitch.step) : 0;
   final current = accidentals[position] ?? keyAlter;
   if (!forced && (tiedFromPrevious || pitch.alter == current)) return '';
-  final sign = switch (pitch.alter) {
-    2 => '⠩⠩',
-    1 => '⠩',
-    0 => '⠡',
-    -1 => '⠣',
-    -2 => '⠣⠣',
-    _ => '',
-  };
+  final sign = _accidentalCells(pitch.alter);
   if (sign.isNotEmpty) accidentals[position] = pitch.alter;
   return sign;
 }
+
+String _accidentalCells(int? alter) => switch (alter) {
+      2 => '⠩⠩',
+      1 => '⠩',
+      0 => '⠡',
+      -1 => '⠣',
+      -2 => '⠣⠣',
+      _ => '',
+    };
 
 /// The octave sign for [octave], with doubled cells for octaves 0 and 8.
 String _octaveMark(int octave) {

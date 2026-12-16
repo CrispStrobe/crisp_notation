@@ -113,6 +113,9 @@ accents, and tenuto before the affected note's accidental and octave sign.
 Fermatas, breath marks, and caesuras follow the note and its chord intervals.
 An anchored `BreathMark` takes precedence over a note's breath articulation,
 so a MusicXML breath mark represented in both places appears once.
+Braille writes a note-attached trill, mordent, or turn before the affected
+note's accidental and octave sign. An accidental on a trill's auxiliary
+note comes before the trill sign and leaves the measure's accidental state intact.
 Braille uses single slur marks for short phrases and brackets for longer
 phrases. It counts rests within the phrase and distinguishes successive
 phrases that share an endpoint. An enclosing phrase uses brackets around

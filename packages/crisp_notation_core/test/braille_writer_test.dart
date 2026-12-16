@@ -455,6 +455,46 @@ void main() {
       expect(scoreToBraille(score), '⠜⠋⠄⠦⠐⠹');
     });
 
+    test('trills, mordents, and turns precede their written notes', () {
+      final base = Score.simple(notes: r'c4:q%> d4$ e4& f4? g4');
+      final bar = base.measures.single;
+      final last = bar.elements.last as NoteElement;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          ...bar.elements.take(4),
+          last.copyWith(ornament: Ornament.invertedTurn),
+        ]),
+      ]);
+      const expected = '⠨⠦⠖⠐⠹⠐⠖⠱⠐⠖⠇⠫⠠⠲⠻⠠⠲⠇⠳';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('trill inflections stay separate from written pitch accidentals', () {
+      final base = Score.simple(notes: 'eb4:q f4 e4 | d4:q d4 d4');
+      final first = base.measures.first;
+      final last = base.measures.last;
+      final score = base.copyWith(measures: [
+        first.copyWith(elements: [
+          (first.elements[0] as NoteElement)
+              .copyWith(ornament: Ornament.trillSharp),
+          ...first.elements.skip(1),
+        ]),
+        last.copyWith(elements: [
+          (last.elements[0] as NoteElement)
+              .copyWith(ornament: Ornament.trillFlat),
+          (last.elements[1] as NoteElement)
+              .copyWith(ornament: Ornament.trillNatural),
+          last.elements[2],
+        ]),
+      ]);
+      const expected = '⠩⠖⠣⠐⠫⠻⠡⠫ ⠣⠖⠱⠡⠖⠱⠱';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(
