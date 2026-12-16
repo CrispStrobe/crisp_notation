@@ -104,6 +104,8 @@ Set `Score.tempo` for the printed metronome mark in the heading. Use
 `Measure.tempoChange` at a barline and `Measure.inlineTempos` with
 whole-note offsets inside a bar. `Tempo(80, dots: 1)` marks a dotted
 quarter at 80 beats per minute.
+For braille, a printed inline mark at `Fraction.zero` supplies the
+tempo for that barline. The first bar's mark appears in the header.
 Anchor printed text with `Annotation(elementId, 'più mosso')`.
 Use `Annotation(elementId, 'B2', rehearsal: true)` for a rehearsal
 label. The rehearsal flag also controls MusicXML export.

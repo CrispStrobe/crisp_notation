@@ -169,7 +169,8 @@ chords with mixed noteheads.
 Both braille writers express a metronome beat as a C of the specified
 duration, followed by the music equals sign and BPM. crisp_notation
 places the initial mark before the signatures and parenthesizes later
-changes in the music line.
+changes in the music line. A printed inline mark at offset zero supplies
+the mark for that barline.
 [crisp_notation tempo tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore metronome writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2667) · [Music Braille Code §1.8](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=65)
 
 crisp_notation writes MusicXML text directions at their note or rest

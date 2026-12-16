@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Place printed braille tempo marks at offset zero with their barline or opening header.
 - Use first-measure key and meter overrides for braille opening signatures.
 - Apply MusicXML clefs in score order across voice backups and use the clef at each unpitched note's onset.
 - Preserve the exact timing of mid-measure MusicXML clefs without splitting sustained notes.

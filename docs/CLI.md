@@ -124,6 +124,7 @@ such as D.S. al Coda. It writes tuplets, ordinary and let-ring ties, slurs,
 dynamic levels such as `mf`, and crescendo and diminuendo hairpins.
 Printed metronome marks retain their beat unit and BPM, including dotted
 beats and tempo changes inside a bar.
+An inline metronome mark at offset zero is treated as a barline mark.
 Key and meter overrides on the first measure appear in the opening header.
 MusicXML text directions appear at their note or rest. A rehearsal
 label opens a new braille segment on its own line.

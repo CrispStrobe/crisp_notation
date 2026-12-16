@@ -442,6 +442,45 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('a printed tempo at offset zero supplies the barline mark', () {
+      final score = Score.simple(
+        notes: 'c4:q | d4:q',
+        timeSignature: const TimeSignature(1, 4),
+        tempo: const Tempo(72),
+      );
+      final changed = score.copyWith(measures: [
+        score.measures.first.copyWith(
+          tempoChange: const Tempo(88),
+          inlineTempos: const [
+            InlineTempoChange(Fraction.zero, Tempo(80, dots: 1)),
+            InlineTempoChange(Fraction.zero, Tempo(100, printed: false)),
+          ],
+        ),
+        score.measures.last.copyWith(
+          tempoChange: const Tempo(92),
+          inlineTempos: const [
+            InlineTempoChange(Fraction.zero, Tempo(64)),
+            InlineTempoChange(Fraction.zero, Tempo(60)),
+          ],
+        ),
+      ]);
+      expect(scoreToBraille(changed), '⠹⠄⠶⠼⠓⠚ ⠼⠁⠲ ⠐⠹ ⠠⠄⠹⠶⠼⠋⠚⠠⠄ ⠐⠱');
+    });
+
+    test('an opening inline tempo survives MusicXML import and braille export',
+        () {
+      final score = Score.simple(notes: 'c4:q');
+      final changed = score.copyWith(measures: [
+        score.measures.single.copyWith(inlineTempos: const [
+          InlineTempoChange(Fraction.zero, Tempo(88)),
+        ]),
+      ]);
+      const expected = '⠹⠶⠼⠓⠓ ⠐⠹';
+      expect(scoreToBraille(changed), expected);
+      expect(scoreToBraille(scoreFromMusicXml(scoreToMusicXml(changed))),
+          expected);
+    });
+
     test('printed tempo changes use the written tuplet time and bar starts',
         () {
       final base = Score.simple(notes: '3[c4:e d4 e4] | f4:q g4');

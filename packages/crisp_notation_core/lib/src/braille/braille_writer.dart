@@ -30,7 +30,7 @@ import '../theory/time_signature.dart';
 String scoreToBraille(Score score) {
   final out = StringBuffer();
   final first = score.measures.firstOrNull;
-  final initialTempo = first?.tempoChange ?? score.tempo;
+  final initialTempo = _barlineTempo(first) ?? score.tempo;
   final metronome = _metronomeCells(initialTempo);
   var key = first?.keyChange ?? score.keySignature;
   var meter = first?.timeChange ?? score.timeSignature;
@@ -104,10 +104,11 @@ String scoreToBraille(Score score) {
         return order == 0 ? a.$1.compareTo(b.$1) : order;
       });
     var clefIndex = 0;
-    final barTempo = m == 0 ? null : measure.tempoChange;
+    final barTempo = m == 0 ? null : _barlineTempo(measure);
     final tempoChanges = [
       if (barTempo case final tempo?) InlineTempoChange(Fraction.zero, tempo),
-      ...measure.inlineTempos,
+      for (final change in measure.inlineTempos)
+        if (change.onset != Fraction.zero) change,
     ].where((change) => change.tempo.printed).indexed.toList()
       ..sort((a, b) {
         final order = a.$2.onset.compareTo(b.$2.onset);
@@ -1314,6 +1315,18 @@ String _intervalSign(int steps) => switch (steps) {
       6 => _cell([2, 5]), // 7th
       _ => _cell([3, 6]), // octave or marked unison
     };
+
+/// At a barline, prefer the last printable inline mark at offset zero.
+Tempo? _barlineTempo(Measure? measure) {
+  if (measure == null) return null;
+  for (final change in measure.inlineTempos.reversed) {
+    if (change.onset == Fraction.zero &&
+        _metronomeCells(change.tempo).isNotEmpty) {
+      return change.tempo;
+    }
+  }
+  return measure.tempoChange;
+}
 
 String _metronomeCells(Tempo? tempo) {
   if (tempo == null ||

@@ -209,9 +209,10 @@ In a chord, each affected tone receives its own shape prefix before
 its written note or interval and any accidental. MusicXML and staff
 layout preserve mixed shapes on the individual pitches.
 Printed metronome marks retain the beat unit, augmentation dots, and BPM.
-The opening mark precedes the key and meter. Later marks use music
-parentheses and reset the octave context. Inline offsets use the written
-voice's tuplet-adjusted time. A change between onsets appears before the
+The opening mark precedes the key and meter. The last printable inline
+mark at offset zero supplies the barline mark when present. Later marks
+use music parentheses and reset the octave context. Inline offsets use
+the written voice's tuplet-adjusted time. A change between onsets appears before the
 next written event. Playback-only tempos affect timing in playback.
 Braille writes supported annotation text at its note or rest using
 uncontracted letters, numbers, common Latin accents, and punctuation.
