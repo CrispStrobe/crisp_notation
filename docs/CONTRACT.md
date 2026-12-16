@@ -189,6 +189,8 @@ point into a later measure. Octave brackets use `dis.place="above"` for
 MEI writes IDs on rests as well as notes. Dynamics, text directions,
 pedals, and octave brackets can reference those rests in single-staff
 and multipart scores.
+MEI round trips keep `reh` rehearsal labels distinct from ordinary
+`dir` text. Dynamics and hairpins retain their staff-side placement.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

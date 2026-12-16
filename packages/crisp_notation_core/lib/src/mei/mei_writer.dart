@@ -467,18 +467,12 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
   }
   for (final dyn in score.dynamics) {
     if (measureIds.contains(dyn.elementId)) {
-      controls.write('<dynam startid="#$prefix${dyn.elementId}">'
-          '${dyn.level.name}</dynam>');
+      controls.write(_dynamicControl(dyn, prefix));
     }
   }
-  // `<hairpin form="cres|dim">`, the same shape as `<slur>`. MEI has always
-  // been able to carry these; we simply never wrote them, which is why MEI is
-  // one of the four codecs that drops `Hairpin` today.
   for (final h in score.hairpins) {
     if (measureIds.contains(h.startId)) {
-      controls.write(
-          '<hairpin form="${h.type == HairpinType.crescendo ? 'cres' : 'dim'}"'
-          ' startid="#$prefix${h.startId}" endid="#$prefix${h.endId}"/>');
+      controls.write(_hairpinControl(h, prefix));
     }
   }
   // A breath is `<breath>`, a control event of its own — MEI has no @artic for
@@ -496,15 +490,9 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
       controls.write('<breath startid="#$prefix${e.id}"/>');
     }
   }
-  // A text mark is `<dir>`, anchored to its note by id. MEI has always had it;
-  // we simply never wrote one, so MusicXML was the ONLY format carrying
-  // annotations at all.
   for (final a in score.annotations) {
     if (measureIds.contains(a.elementId)) {
-      final place =
-          a.placement == AnnotationPlacement.below ? 'below' : 'above';
-      controls.write('<dir place="$place" startid="#$prefix${a.elementId}">'
-          '${_styledText(a)}</dir>');
+      controls.write(_textControl(a, prefix));
     }
   }
   // Harmony is `<harm>`, anchored the same way. Its content is the chord
@@ -673,20 +661,12 @@ void _writeMeasure(
   // dynamic word (pp…fff, sf…) carried as the element's text.
   for (final dyn in score.dynamics) {
     if (measureIds.contains(dyn.elementId)) {
-      controls.write('<dynam startid="#${dyn.elementId}">${dyn.level.name}'
-          '</dynam>');
+      controls.write(_dynamicControl(dyn, ''));
     }
   }
-  // `<hairpin form="cres|dim">`, the same shape as `<slur>`.
-  //
-  // ⚠️ This file has TWO control-event emitters — this one for a single Score
-  // and `_measureControls` for the multi-part path — and adding a control event
-  // to only one of them is a silent half-fix. Both carry hairpins now.
   for (final h in score.hairpins) {
     if (measureIds.contains(h.startId)) {
-      controls.write(
-          '<hairpin form="${h.type == HairpinType.crescendo ? 'cres' : 'dim'}"'
-          ' startid="#${h.startId}" endid="#${h.endId}"/>');
+      controls.write(_hairpinControl(h, ''));
     }
   }
   // Same for the single-Score emitter — see the two-emitter warning above.
@@ -702,15 +682,9 @@ void _writeMeasure(
       controls.write('<breath startid="#${e.id}"/>');
     }
   }
-  // A text mark is `<dir>`, anchored to its note by id. MEI has always had it;
-  // we simply never wrote one, so MusicXML was the ONLY format carrying
-  // annotations at all.
   for (final a in score.annotations) {
     if (measureIds.contains(a.elementId)) {
-      final place =
-          a.placement == AnnotationPlacement.below ? 'below' : 'above';
-      controls.write('<dir place="$place" startid="#${a.elementId}">'
-          '${_styledText(a)}</dir>');
+      controls.write(_textControl(a, ''));
     }
   }
   // Harmony is `<harm>`, anchored the same way. Its content is the chord
@@ -1269,6 +1243,26 @@ String _curvedir(Slur slur) => switch (slur.placement) {
       SlurPlacement.below => ' curvedir="below"',
       SlurPlacement.auto => '',
     };
+
+String _dynamicControl(DynamicMarking mark, String prefix) {
+  final place = mark.above ? ' place="above"' : '';
+  return '<dynam startid="#$prefix${mark.elementId}"$place>${mark.level.name}</dynam>';
+}
+
+String _hairpinControl(Hairpin wedge, String prefix) {
+  final form = wedge.type == HairpinType.crescendo ? 'cres' : 'dim';
+  final place = wedge.above ? ' place="above"' : '';
+  return '<hairpin form="$form" startid="#$prefix${wedge.startId}" '
+      'endid="#$prefix${wedge.endId}"$place/>';
+}
+
+String _textControl(Annotation annotation, String prefix) {
+  final tag = annotation.rehearsal ? 'reh' : 'dir';
+  final place =
+      annotation.placement == AnnotationPlacement.below ? 'below' : 'above';
+  return '<$tag place="$place" startid="#$prefix${annotation.elementId}">'
+      '${_styledText(annotation)}</$tag>';
+}
 
 /// [a]'s text, in a `<rend>` carrying its style when it has one.
 String _styledText(Annotation a) {

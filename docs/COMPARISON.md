@@ -96,6 +96,10 @@ that resolves both of its references.
 MEI preserves rest anchors for dynamics, text, pedals, and octave brackets.
 [MEI rest-anchor tests](../packages/crisp_notation_core/test/mei_test.dart)
 
+MEI keeps note-anchored rehearsal labels distinct from text directions
+and preserves the placement of dynamics and hairpins.
+[MEI expression tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI rehearsal reference](https://music-encoding.org/guidelines/v5/elements/reh.html)
+
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
 Hairpins produce a velocity ramp across that voice's note onsets.

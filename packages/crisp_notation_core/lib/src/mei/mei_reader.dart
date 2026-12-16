@@ -778,7 +778,7 @@ class _MeiReader {
       dynamics: [
         for (final d in _dynamics)
           if (_xmlIdToId[d.elementId] case final id?)
-            DynamicMarking(id, d.level),
+            DynamicMarking(id, d.level, above: d.above),
       ],
       // A mark on a note this score did not read (another staff's, in a
       // one-staff read) is dropped: layout cannot place text on a note it
@@ -787,7 +787,10 @@ class _MeiReader {
         for (final a in _annotations)
           if (_xmlIdToId[a.elementId] case final id?)
             Annotation(id, a.text,
-                placement: a.placement, italic: a.italic, bold: a.bold),
+                placement: a.placement,
+                italic: a.italic,
+                bold: a.bold,
+                rehearsal: a.rehearsal),
       ],
       trillExtensions: [
         for (final t in _trillExtensions)
@@ -833,9 +836,9 @@ class _MeiReader {
       ],
       hairpins: [
         for (final h in _hairpins)
-          Hairpin(_xmlIdToId[h.startId] ?? h.startId,
-              _xmlIdToId[h.endId] ?? h.endId, h.type,
-              above: h.above),
+          if (_xmlIdToId[h.startId] case final start?)
+            if (_xmlIdToId[h.endId] case final end?)
+              Hairpin(start, end, h.type, above: h.above),
       ],
       lyrics: _lyrics,
       tempo: scoreDef == null ? null : _tempoOf(scoreDef),
@@ -1088,7 +1091,8 @@ class _MeiReader {
       if (node.name == 'dynam' && startid != null) {
         final level = _dynamicLevels[node.text.trim()];
         if (level != null) {
-          _dynamics.add(DynamicMarking(startid.replaceFirst('#', ''), level));
+          _dynamics.add(DynamicMarking(startid.replaceFirst('#', ''), level,
+              above: node.attributes['place'] == 'above'));
         }
       }
       if (node.name == 'hairpin' && startid != null) {
@@ -1099,10 +1103,11 @@ class _MeiReader {
             startid.replaceFirst('#', ''),
             endid.replaceFirst('#', ''),
             form == 'dim' ? HairpinType.diminuendo : HairpinType.crescendo,
+            above: node.attributes['place'] == 'above',
           ));
         }
       }
-      if (node.name == 'dir' && startid != null) {
+      if ((node.name == 'dir' || node.name == 'reh') && startid != null) {
         // Styled text sits in `<rend>`: its text is the mark's, its
         // fontstyle/fontweight the mark's style.
         final text = node.deepText;
@@ -1119,6 +1124,7 @@ class _MeiReader {
                 : AnnotationPlacement.above,
             italic: rends.any((n) => n.attributes['fontstyle'] == 'italic'),
             bold: rends.any((n) => n.attributes['fontweight'] == 'bold'),
+            rehearsal: node.name == 'reh',
           ));
         }
       }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve note-anchored MEI rehearsal labels and staff-side placement for dynamics and hairpins.
 - Preserve MEI rest IDs so dynamics, text, pedals, and octave brackets keep their rest anchors.
 - Preserve MEI glissandos, portamentos, octave brackets, and trill extensions across barlines.
 - Correct the direction of MEI 8va and 8vb brackets.

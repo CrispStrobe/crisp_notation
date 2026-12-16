@@ -156,6 +156,42 @@ void main() {
     expect(lower.ottavas, [Ottava(rest, note)]);
   });
 
+  test('MEI distinguishes rehearsal labels and preserves expression placement',
+      () {
+    final score = Score.simple(notes: 'c4:q | r:q d4:q e4:q').copyWith(
+      annotations: const [
+        Annotation('e0', 'dolce', placement: AnnotationPlacement.below),
+        Annotation('e1', 'B2', rehearsal: true, bold: true),
+      ],
+      dynamics: const [DynamicMarking('e1', DynamicLevel.pp, above: true)],
+      hairpins: const [
+        Hairpin('e2', 'e3', HairpinType.crescendo, above: true),
+      ],
+    );
+    final xml = scoreToMei(score);
+    expect(xml, contains('<reh place="above" startid="#e1">'));
+    expect(xml, contains('<dynam startid="#e1" place="above">pp</dynam>'));
+    expect(
+        xml,
+        contains(
+            '<hairpin form="cres" startid="#e2" endid="#e3" place="above"/>'));
+    final imported = scoreFromMei(xml);
+    expect(imported, score);
+    expect(scoreToBraille(imported).split('\n'), contains('⠜⠠⠃⠼⠃⠜'));
+
+    final plain = Score.simple(notes: 'c5:q | d5:q');
+    final [upper, lower] = multiPartScoreFromMei(
+      multiPartToMei(MultiPartScore([plain, score])),
+    ).parts;
+    expect(upper.annotations, isEmpty);
+    expect(upper.dynamics, isEmpty);
+    expect(upper.hairpins, isEmpty);
+    expect(lower.annotations.last.rehearsal, isTrue);
+    expect(lower.annotations.last.bold, isTrue);
+    expect(lower.dynamics.single.above, isTrue);
+    expect(lower.hairpins.single.above, isTrue);
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

@@ -79,6 +79,8 @@ MEI keeps note-anchored glissandos, portamentos, octave brackets, and
 trill extensions across barlines.
 MEI also keeps dynamics, text directions, pedals, and octave brackets
 anchored to rests.
+MEI keeps note- or rest-anchored rehearsal labels and the above- or
+below-staff placement of dynamics and hairpins.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |
