@@ -379,6 +379,31 @@ void main() {
           ])));
     });
 
+    test('first-measure key and meter changes supply the braille header', () {
+      const key = KeySignature(-2);
+      const meter = TimeSignature(3, 8);
+      final score = Score.simple(
+        notes: 'bb4:q c5:e | !key=1 f#4:q',
+        keySignature: key,
+        timeSignature: meter,
+        tempo: const Tempo(80),
+      );
+      final changed = score.copyWith(
+        keySignature: const KeySignature(3),
+        timeSignature: TimeSignature.cutTime,
+        measures: [
+          score.measures.first.copyWith(keyChange: key, timeChange: meter),
+          score.measures.last,
+        ],
+      );
+      final expected = scoreToBraille(score);
+      expect(expected, startsWith('⠹⠶⠼⠓⠚ ⠣⠣⠼⠉⠦ '));
+      expect(expected, contains(' ⠡⠡⠩ '));
+      expect(scoreToBraille(changed), expected);
+      expect(scoreToBraille(scoreFromMusicXml(scoreToMusicXml(changed))),
+          expected);
+    });
+
     test('common and cut time use different signs from numeric 4/4', () {
       final score = Score.simple(
         notes: 'c4:w | d4:w',

@@ -136,7 +136,8 @@ corresponding accidental and carries it within the measure.
 The initial `Score.clef`, each `Measure.clefChange`, and any
 `Measure.inlineClefs` determine how chord intervals are read.
 MusicXML uses first-measure `clefChange`, `keyChange`, and `timeChange`
-as the opening signatures when set. An `InlineClefChange` at
+as the opening signatures when set. Braille uses first-measure
+`keyChange` and `timeChange` in its opening header. An `InlineClefChange` at
 `Fraction.zero` supplies the clef at that measure's barline.
 Other offsets are measured in whole notes from the barline. MusicXML
 preserves these offsets even between note onsets.

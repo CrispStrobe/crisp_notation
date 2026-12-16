@@ -168,7 +168,8 @@ its inner phrase.
 Braille accidentals carry within the measure at the same written step
 and octave. A tied continuation can inherit an alteration without setting
 the accidental for later attacks. Standard key changes cancel outgoing
-accidentals with natural signs. Custom key alterations appear on the notes.
+accidentals with natural signs. A first-measure key or meter override
+supplies the opening signature. Custom key alterations appear on the notes.
 Quarter-tone and three-quarter-tone accidentals use distinct signs and
 participate in the same carry and cancellation rules. For written unisons
 with different accidentals, the sounding pitch orders the chord tones.

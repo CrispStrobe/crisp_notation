@@ -54,7 +54,8 @@ clefs across voice backups, import applies them in score order.
 [MusicXML bar-rest tests](../packages/crisp_notation_core/test/bar_rest_test.dart) · [Inline clef tests](../packages/crisp_notation_core/test/inline_clef_roundtrip_test.dart)
 
 For braille music, crisp_notation writes Unicode cells for voice 1 of each
-staff and labels the sections in multipart scores. Its tie rules follow the
+staff and labels the sections in multipart scores. First-measure key and
+meter overrides appear in the opening header. Its tie rules follow the
 same distinction as MuseScore's braille writer. A chord tie can hold multiple
 shared pitches when they all sustain. If a shared pitch reattacks, each
 sustained pitch has its own tie sign.

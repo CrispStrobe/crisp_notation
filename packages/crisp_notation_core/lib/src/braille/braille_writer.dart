@@ -29,13 +29,15 @@ import '../theory/time_signature.dart';
 /// Written chord symbols appear on a companion line below their measure.
 String scoreToBraille(Score score) {
   final out = StringBuffer();
-  final initialTempo = score.measures.firstOrNull?.tempoChange ?? score.tempo;
+  final first = score.measures.firstOrNull;
+  final initialTempo = first?.tempoChange ?? score.tempo;
   final metronome = _metronomeCells(initialTempo);
-  final header = _signatureHeader(score);
+  var key = first?.keyChange ?? score.keySignature;
+  var meter = first?.timeChange ?? score.timeSignature;
+  final header = _keySignatureCells(key) +
+      (meter == null ? '' : _timeSignatureCells(meter));
   out.write([metronome, header].where((part) => part.isNotEmpty).join(' '));
-  var key = score.keySignature; // the running key, tracking mid-score changes
   var clef = score.clef;
-  var meter = score.timeSignature;
   var readsUp = false; // direction indicated to the reader
   _ValueRange? valueRange;
   DurationBase? previousValue;
@@ -148,13 +150,15 @@ String scoreToBraille(Score score) {
     }
     // Keep an inline signature separate from the music cells that follow.
     final signature = StringBuffer();
-    if (measure.keyChange case final newKey?) {
-      signature.write(_keyChangeCells(key, newKey));
-      key = newKey;
-    }
-    if (measure.timeChange case final time?) {
-      signature.write(_timeSignatureCells(time));
-      meter = time;
+    if (m > 0) {
+      if (measure.keyChange case final newKey?) {
+        signature.write(_keyChangeCells(key, newKey));
+        key = newKey;
+      }
+      if (measure.timeChange case final time?) {
+        signature.write(_timeSignatureCells(time));
+        meter = time;
+      }
     }
     if (signature.isNotEmpty) {
       buffer.write('$signature ');
@@ -1310,15 +1314,6 @@ String _intervalSign(int steps) => switch (steps) {
       6 => _cell([2, 5]), // 7th
       _ => _cell([3, 6]), // octave or marked unison
     };
-
-/// The leading signature header: the standard key signature then the time
-/// signature, or empty when there is neither (a custom/atonal key prints no
-/// signature here — its accidentals ride on the notes).
-String _signatureHeader(Score score) =>
-    _keySignatureCells(score.keySignature) +
-    (score.timeSignature == null
-        ? ''
-        : _timeSignatureCells(score.timeSignature!));
 
 String _metronomeCells(Tempo? tempo) {
   if (tempo == null ||
