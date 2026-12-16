@@ -90,6 +90,8 @@ that event as the anchor to avoid rounding the beat.
 MEI also preserves explicit chord lengths and entries in the silence
 after a layer’s last note or rest. For an entry during a note or rest,
 braille places the chord under that event.
+MEI import also recognizes chord end beats in the same or a later
+measure and preserves the resulting length on MEI export.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

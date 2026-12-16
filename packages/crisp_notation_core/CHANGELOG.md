@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI chord lengths from end timestamps across barlines and meter changes.
 - Preserve MEI chord entries in trailing silence within a layer’s measure.
 - Keep MEI chord entries exact at tuplet notes and rests with event IDs.
 - Preserve explicit MEI chord lengths, including silence between chords.

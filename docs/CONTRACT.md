@@ -225,6 +225,12 @@ or invalid. Import stores the length in `ChordSymbol.duration` in
 whole notes. Export writes it with up to eight decimal places, using the
 destination measure's meter for a displaced chord. An explicit zero
 keeps the chord label silent in chord-symbol playback.
+When a chord has no valid explicit length, MEI import can derive it
+from `tstamp2`. A plain beat or `0m+beat` ends it in its own measure.
+`1m+beat` ends it in the next measure and uses that measure’s beat
+unit. The calculation uses the written bar lengths, including pickups.
+An invalid endpoint leaves the chord’s length unspecified. Export
+writes the resulting duration as `dur.metrical`.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

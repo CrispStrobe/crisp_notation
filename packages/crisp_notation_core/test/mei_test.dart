@@ -402,6 +402,52 @@ void main() {
     check(scoreFromMei(exported));
   });
 
+  test('MEI imports chord end beats across a pickup and meter change', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="0" metcon="false">
+        <staff n="1"><layer n="1"><note pname="c" oct="4" dur="4"/></layer></staff>
+        <harm tstamp="1.5" tstamp2="1m + 2.5">C</harm>
+      </measure>
+      <measure n="1">
+        <staff n="1"><layer n="1">
+          <meterSig count="6" unit="8"/>
+          <note pname="d" oct="4" dur="4"/>
+          <note xml:id="second" pname="e" oct="4" dur="2"/>
+        </layer></staff>
+        <harm startid="#second" tstamp2="4.5">F</harm>
+        <harm tstamp="5" tstamp2="0m+7" dur.metrical="0.5">Am</harm>
+        <harm tstamp="6" tstamp2="0m+5">G7</harm>
+        <harm tstamp="6.5" tstamp2="2m+1">Dm</harm>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      expect(score.chordSymbols.map(chordName), ['C', 'F', 'Am', 'G7', 'Dm']);
+      expect(score.chordSymbols.map((chord) => chord.duration),
+          [Fraction(5, 16), Fraction(3, 16), Fraction(1, 16), null, null]);
+      final voiced = playbackTimeline(score, voiceChordSymbols: true)
+          .where((note) => note.chordPitches != null)
+          .toList();
+      expect(voiced[0].start, Fraction(1, 8));
+      expect(voiced[0].end, Fraction(7, 16));
+      expect(voiced[1].start, Fraction(1, 2));
+      expect(voiced[1].end, Fraction(11, 16));
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    final exported = scoreToMei(score);
+    expect(exported, contains('tstamp="1.5" dur.metrical="1.25">C</harm>'));
+    check(scoreFromMei(exported));
+  });
+
   test('MEI exports positive and negative chord offsets across barlines', () {
     final seed = Score.simple(
       timeSignature: TimeSignature.fourFour,

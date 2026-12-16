@@ -27,6 +27,7 @@ import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import 'mei_timing.dart';
 
 const _durBases = {
   'maxima': DurationBase.maxima,
@@ -831,12 +832,7 @@ class _MeiReader {
         for (final c in _cueNoteIds) _xmlIdToId[c] ?? c,
       ],
       glissandos: glissandos,
-      chordSymbols: [
-        for (final (chord, resolved) in _chordSymbols)
-          if ((resolved ? chord.elementId : _xmlIdToId[chord.elementId])
-              case final id?)
-            chord.copyWith(elementId: id),
-      ],
+      chordSymbols: _resolvedHarmony(measures, leadingTime),
       hairpins: hairpins,
       lyrics: _lyrics,
       tempo: scoreDef == null ? null : _tempoOf(scoreDef),
@@ -859,7 +855,7 @@ class _MeiReader {
   // Slur control events (by source xml:id) accumulated across the document.
   final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
-  final _chordSymbols = <(ChordSymbol, bool resolved)>[];
+  final _chordSymbols = <(ChordSymbol, bool resolved, (int, Fraction)? end)>[];
   final _laissezVibrer = <LaissezVibrer>[];
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
@@ -1369,16 +1365,82 @@ class _MeiReader {
         }
       }
       if (anchorId != null) {
+        final duration = _harmonyDuration(control);
         _chordSymbols.add((
           ChordSymbol(anchorId, parsed.root, parsed.kind,
               bass: parsed.bass,
               degrees: parsed.degrees,
               offset: offset,
-              duration: _harmonyDuration(control)),
+              duration: duration),
           sourceId == null,
+          duration == null ? _endBeat(control.attributes['tstamp2']) : null,
         ));
       }
     }
+  }
+
+  List<ChordSymbol> _resolvedHarmony(
+      List<Measure> measures, TimeSignature? meter) {
+    final chords = [
+      for (final (chord, resolved, end) in _chordSymbols)
+        if ((resolved ? chord.elementId : _xmlIdToId[chord.elementId])
+            case final id?)
+          (chord.copyWith(elementId: id), end),
+    ];
+    final timedAnchors = {
+      for (final (chord, end) in chords)
+        if (end != null) chord.elementId,
+    };
+    if (timedAnchors.isEmpty) return [for (final (chord, _) in chords) chord];
+
+    final measuresAt = <({Fraction start, Fraction length, int beatUnit})>[];
+    final eventsAt = <String, (int, Fraction)>{};
+    var start = Fraction.zero;
+    for (final (bar, measure) in measures.indexed) {
+      meter = measure.timeChange ?? meter;
+      final capacity = measure.capacityGiven(meter);
+      var length = measure.pickup && measure.actualDuration == null
+          ? Fraction.zero
+          : capacity ?? Fraction.zero;
+      for (var voice = 0; voice < 4; voice++) {
+        var onset = Fraction.zero;
+        for (final (index, event) in measure.voiceAt(voice).indexed) {
+          final id = event.id;
+          if (id != null && timedAnchors.contains(id)) {
+            eventsAt[id] = (bar, start + onset);
+          }
+          onset += meiEventDuration(measure, voice, index, capacity);
+        }
+        if (onset > length) length = onset;
+      }
+      measuresAt
+          .add((start: start, length: length, beatUnit: meter?.beatUnit ?? 4));
+      start += length;
+    }
+
+    return [
+      for (final (chord, end) in chords)
+        if (end != null && eventsAt.containsKey(chord.elementId))
+          _harmonyWithEnd(chord, end, eventsAt[chord.elementId]!, measuresAt)
+        else
+          chord,
+    ];
+  }
+
+  ChordSymbol _harmonyWithEnd(
+      ChordSymbol chord,
+      (int, Fraction) end,
+      (int, Fraction) anchor,
+      List<({Fraction start, Fraction length, int beatUnit})> measures) {
+    final (bar, onset) = anchor;
+    final (bars, beat) = end;
+    if (bars >= measures.length - bar) return chord;
+    final target = measures[bar + bars];
+    final release = _beatOffset(beat, beatUnit: target.beatUnit);
+    final duration = target.start + release - onset - chord.offset;
+    return release <= target.length && duration >= Fraction.zero
+        ? chord.copyWith(duration: duration)
+        : chord;
   }
 
   bool _withinHarmonyMeasure(Measure measure, Fraction onset) {
@@ -1498,9 +1560,10 @@ class _MeiReader {
   }
 
   static (int, Fraction)? _endBeat(String? text) {
-    final match = RegExp(r'^(\d+)m\+(.+)$').firstMatch(text?.trim() ?? '');
+    final match =
+        RegExp(r'^(?:(\d+)m\s*\+\s*)?(.+)$').firstMatch(text?.trim() ?? '');
     if (match == null) return null;
-    final bars = int.tryParse(match[1]!);
+    final bars = int.tryParse(match[1] ?? '0');
     final beat = _decimalFraction(match[2]);
     return bars == null || beat == null ? null : (bars, beat);
   }

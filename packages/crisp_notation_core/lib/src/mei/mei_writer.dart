@@ -28,6 +28,7 @@ import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import 'mei_timing.dart';
 
 const _meiNs = 'http://www.music-encoding.org/ns/mei';
 
@@ -729,14 +730,7 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
           if (id != null && chordIds[staff].contains(id)) {
             anchors[(staff, id)] = (bar: index, voice: voice, onset: onset);
           }
-          final barRest = layer.length == 1 &&
-              event is RestElement &&
-              !event.hidden &&
-              event.duration.base == DurationBase.whole &&
-              event.duration.dots == 0;
-          onset += barRest && capacity != null
-              ? capacity
-              : measure.effectiveDurationAt(i, voice: voice);
+          onset += meiEventDuration(measure, voice, i, capacity);
         }
         if (onset > staffLength) staffLength = onset;
       }

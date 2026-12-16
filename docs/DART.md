@@ -135,6 +135,8 @@ Set `ChordSymbol.duration` in whole notes to give a chord an explicit
 length. MEI import and export preserve it. Use
 `playbackTimeline(score, voiceChordSymbols: true)` to schedule chords and
 keep gaps where a chord ends before the next entry.
+MEI import also derives `ChordSymbol.duration` from an end beat when
+the file gives a valid `tstamp2` and no explicit length.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.
