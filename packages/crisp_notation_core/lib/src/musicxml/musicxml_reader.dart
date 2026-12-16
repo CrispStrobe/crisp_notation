@@ -927,10 +927,10 @@ class _PartReader {
   /// Pedals and ottavas awaiting a note, then bound to one with its voice.
   /// Same story as the wedges above: predicting `e{nextId}` can land on a rest,
   /// and "the last note read" jumps voices across a `<backup>`.
-  final _pendingPedals = <String>{};
+  final _pendingPedals = <String, String?>{};
   final _pendingPedalChanges = <String>{};
   final _openPedals = <String, (String, int)>{};
-  final _pendingOttavas = <String, bool>{};
+  final _pendingOttavas = <String, (bool, String?)>{};
 
   /// Wedges whose start has been seen but not yet BOUND to a note.
   ///
@@ -1827,9 +1827,9 @@ class _PartReader {
                 above: node.attributes['placement'] == 'above');
           }
           final shift = _directionChild(node, 'octave-shift');
-          if (shift != null) _handleOctaveShift(shift);
+          if (shift != null) _handleOctaveShift(shift, directionVoice);
           final pedal = _directionChild(node, 'pedal');
-          if (pedal != null) _handlePedal(pedal);
+          if (pedal != null) _handlePedal(pedal, directionVoice);
           final metronome = _directionChild(node, 'metronome');
           // A printed <metronome> wins; <sound tempo="..."> is the fallback.
           // That order matters: when a file carries both they can disagree (a
@@ -3265,11 +3265,11 @@ class _PartReader {
     }
   }
 
-  void _handlePedal(XmlNode pedal) {
+  void _handlePedal(XmlNode pedal, String? voice) {
     final number = pedal.attributes['number'] ?? '1';
     switch (pedal.attributes['type']) {
       case 'start':
-        _pendingPedals.add(number);
+        _pendingPedals[number] = voice;
       case 'change':
         if (_openPedals.containsKey(number)) _pendingPedalChanges.add(number);
       case 'stop':
@@ -3290,10 +3290,11 @@ class _PartReader {
       _openWedges[number] = (id, voice, (kind, above));
       return true;
     });
-    for (final number in _pendingPedals) {
+    _pendingPedals.removeWhere((number, label) {
+      if (label != null && label != writtenVoice) return false;
       _openPedals[number] = (id, voice);
-    }
-    _pendingPedals.clear();
+      return true;
+    });
     // A lift and retake closes and reopens the span on the same note, in
     // the voice where the pedal started, even across a measure or backup.
     _pendingPedalChanges.removeWhere((number) {
@@ -3305,10 +3306,12 @@ class _PartReader {
       _openPedals[number] = (id, voice);
       return true;
     });
-    for (final e in _pendingOttavas.entries) {
-      _openOttavas[e.key] = (id, voice, e.value);
-    }
-    _pendingOttavas.clear();
+    _pendingOttavas.removeWhere((number, pending) {
+      final (down, label) = pending;
+      if (label != null && label != writtenVoice) return false;
+      _openOttavas[number] = (id, voice, down);
+      return true;
+    });
   }
 
   void _handleWedge(
@@ -3339,14 +3342,14 @@ class _PartReader {
     }
   }
 
-  void _handleOctaveShift(XmlNode shift) {
+  void _handleOctaveShift(XmlNode shift, String? voice) {
     final number = shift.attributes['number'] ?? '1';
     switch (shift.attributes['type']) {
       // MusicXML "down" writes the notes lower → 8va bracket above.
       case 'down':
-        _pendingOttavas[number] = false;
+        _pendingOttavas[number] = (false, voice);
       case 'up':
-        _pendingOttavas[number] = true;
+        _pendingOttavas[number] = (true, voice);
       case 'stop':
         _pendingOttavas.remove(number);
         final open = _openOttavas.remove(number);

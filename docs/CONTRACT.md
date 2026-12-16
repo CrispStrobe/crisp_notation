@@ -163,6 +163,9 @@ before and a release after that note.
 MusicXML imports a pedal `change` as a release and retake on the next
 pitched note in the pedal's original voice. MusicXML export writes shared
 endpoints as `change` directions on a pedal line.
+A voiced pedal or octave shift opens on the next note in its named
+voice, and its stop uses the last note in that voice. Export writes
+the voice on both directions.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

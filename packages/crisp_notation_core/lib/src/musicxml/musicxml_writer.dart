@@ -1267,7 +1267,7 @@ class _PartWriter {
             out.writeln('      <direction><direction-type>'
                 '<octave-shift type="${ottava.down ? 'up' : 'down'}" '
                 'size="8" number="${i % 6 + 1}"/>'
-                '</direction-type></direction>');
+                '</direction-type><voice>$voice</voice></direction>');
           }
         }
         for (final pedal in _pedals) {
@@ -1439,7 +1439,7 @@ class _PartWriter {
           if (score.ottavas[i].endId == id) {
             out.writeln('      <direction><direction-type>'
                 '<octave-shift type="stop" size="8" number="${i % 6 + 1}"/>'
-                '</direction-type></direction>');
+                '</direction-type><voice>$voice</voice></direction>');
           }
         }
         for (final pedal in _pedals) {

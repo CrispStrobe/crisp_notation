@@ -104,6 +104,44 @@ $directions
         reason: 'no stop, so nothing is emitted — but nothing crashes either');
   });
 
+  test('voiced pedal and octave-shift starts wait for their own notes', () {
+    String direction(String mark) =>
+        '<direction><direction-type>$mark</direction-type>'
+        '<voice>2</voice></direction>';
+    final xml = twoVoices(
+      direction('<pedal type="start" number="2" line="yes"/>') +
+          direction('<octave-shift type="up" size="8"/>'),
+    )
+        .replaceFirst(
+          '<note><pitch><step>A</step>',
+          '${direction('<pedal type="change" number="2" line="yes"/>')}'
+              '<note><pitch><step>A</step>',
+        )
+        .replaceFirst(
+          '</measure>',
+          '<note><pitch><step>B</step><octave>3</octave></pitch>'
+              '<duration>1</duration><voice>2</voice><type>quarter</type></note>'
+              '${direction('<pedal type="stop" number="2" line="yes"/>')}'
+              '${direction('<octave-shift type="stop" size="8"/>')}</measure>',
+        );
+    final score = scoreFromMusicXml(xml);
+    final notes = score.measures.single.voice2;
+    expect(score.pedals, [
+      Pedal(notes.first.id!, notes[1].id!),
+      Pedal(notes[1].id!, notes.last.id!),
+    ]);
+    expect(
+        score.ottavas, [Ottava(notes.first.id!, notes.last.id!, down: true)]);
+    final written = scoreToMusicXml(score);
+    expect(
+        RegExp(r'<octave-shift[^>]*/></direction-type><voice>2</voice>')
+            .allMatches(written),
+        hasLength(2));
+    final imported = scoreFromMusicXml(written);
+    expect(imported.pedals, score.pedals);
+    expect(imported.ottavas, score.ottavas);
+  });
+
   test('a pedal change waits for a note in the original voice across bars', () {
     String direction(String type) =>
         '<direction><direction-type><pedal type="$type" line="yes" number="2"/>'
