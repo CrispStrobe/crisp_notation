@@ -218,6 +218,13 @@ Multiword directions sit between word signs, with a music hyphen when
 they interrupt a measure. Rehearsal labels retain capitals and open a
 new segment above the associated music. MusicXML round-trips the
 distinction between `words` and `rehearsal` directions.
+Braille writes a companion line below each measure with voice 1
+`ChordSymbol` anchors. Chord names follow the model's printed spellings
+and align with the associated notes or rests. Positive offsets add a
+hyphen, and multiple symbols on one anchor follow offset order. The
+hyphen indicates a delayed entry. The line uses the stored anchor
+for placement.
+MusicXML import attaches harmony to the next visible note or rest.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

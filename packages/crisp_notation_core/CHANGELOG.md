@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Align chord symbols under their notes or rests in braille and preserve harmony anchored to MusicXML rests.
 - Export braille text directions and preserve MusicXML rehearsal labels as segment markers.
 - Write initial, barline, and inline metronome marks in braille exports.
 - Preserve mixed chord noteheads in MusicXML, staff layout, and braille exports.

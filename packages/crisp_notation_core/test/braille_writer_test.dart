@@ -470,6 +470,51 @@ void main() {
       expect(scoreToBraille(score), '⠐⠹⠐\n⠜⠼⠙⠜\n⠧⠐⠱');
     });
 
+    test('lead-sheet harmony aligns under notes and rests', () {
+      final score = Score.simple(notes: 'c4:q r:q d4:h | e4:w').copyWith(
+        chordSymbols: [
+          const ChordSymbol(
+              'e0', Pitch(Step.d, alter: -1), ChordSymbolKind.majorSeventh,
+              bass: Pitch(Step.a, alter: -1)),
+          ChordSymbol(
+              'e1', const Pitch(Step.g), ChordSymbolKind.dominantSeventh,
+              offset: Fraction(1, 8),
+              degrees: const [ChordDegree.add(9, alter: -1)]),
+          const ChordSymbol('e2', Pitch(Step.c), ChordSymbolKind.none),
+        ],
+      );
+      final braille = scoreToBraille(score);
+      final [music, harmony, nextBar] = braille.split('\n');
+      expect(music, startsWith('⠼⠁ ⠐⠹⠐ '));
+      expect(harmony, startsWith('   ⠠⠙⠣⠍⠁⠚⠼⠛⠌⠠⠁⠣ '));
+      expect(harmony, contains('⠤⠠⠛⠼⠛⠶⠣⠼⠊⠶'));
+      expect(harmony, endsWith(' ⠠⠠⠝⠉'));
+      expect(harmony.indexOf('⠤'), music.indexOf('⠧'));
+      expect(harmony.indexOf('⠠⠠⠝⠉'), music.indexOf('⠕'));
+      expect(nextBar, startsWith('⠐'));
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), braille);
+    });
+
+    test('harmony preserves a rehearsal heading and same-note chord order', () {
+      final score = Score.simple(notes: 'c4:q d4:h e4:q').copyWith(
+        annotations: const [Annotation('e1', 'B', rehearsal: true)],
+        chordSymbols: [
+          const ChordSymbol('e0', Pitch(Step.c), ChordSymbolKind.major),
+          ChordSymbol('e1', const Pitch(Step.g), ChordSymbolKind.major,
+              offset: Fraction(1, 4)),
+          const ChordSymbol('e1', Pitch(Step.d), ChordSymbolKind.minor),
+        ],
+      );
+      expect(scoreToBraille(score).split('\n'), [
+        '⠼⠁ ⠐⠹⠐',
+        '   ⠠⠉',
+        '⠜⠠⠃⠜',
+        '⠐⠕⠫',
+        '⠠⠙⠍⠤⠠⠛',
+      ]);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

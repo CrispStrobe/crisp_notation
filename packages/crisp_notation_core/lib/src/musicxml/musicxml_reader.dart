@@ -1421,8 +1421,7 @@ class _PartReader {
     var pendingDynamicAbove = _carriedDynamicAbove;
     _carriedDynamic = null;
     _carriedDynamicAbove = false;
-    // Every harmony before the next note, each with its `<offset>`: a chord
-    // track denser than the melody sets several over one note.
+    // Harmony before the next note or rest, each with its own offset.
     final pendingChords = <(
       ({
         Pitch root,
@@ -2170,19 +2169,6 @@ class _PartReader {
               }
               pendingDynamic = null;
             }
-            for (final (chord, offset) in pendingChords) {
-              _chordSymbols.add(
-                ChordSymbol(
-                  id,
-                  chord.root,
-                  chord.quality,
-                  bass: chord.bass,
-                  offset: offset,
-                  degrees: chord.degrees,
-                ),
-              );
-            }
-            pendingChords.clear();
             for (final (text, placement, italic, bold, rehearsal)
                 in pendingAnnotations) {
               _annotations.add(Annotation(id, text,
@@ -2210,6 +2196,21 @@ class _PartReader {
             if (breath != null) _breathMarks.add(BreathMark(id, breath));
             final lv = _laissezVibrerOf(node, id);
             if (lv != null) _laissezVibrer.add(lv);
+          }
+          if (!hidden) {
+            for (final (chord, offset) in pendingChords) {
+              _chordSymbols.add(
+                ChordSymbol(
+                  id,
+                  chord.root,
+                  chord.quality,
+                  bass: chord.bass,
+                  offset: offset,
+                  degrees: chord.degrees,
+                ),
+              );
+            }
+            pendingChords.clear();
           }
           // Placed into gap rests, it takes their time rather than adding.
           if (fill == null) {

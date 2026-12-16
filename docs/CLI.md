@@ -123,6 +123,9 @@ Printed metronome marks retain their beat unit and BPM, including dotted
 beats and tempo changes inside a bar.
 MusicXML text directions appear at their note or rest. A rehearsal
 label opens a new braille segment on its own line.
+MusicXML chord symbols appear on a second line under the notes or rests
+they accompany. The export keeps qualities, accidentals, altered degrees,
+and slash basses. A chord that starts after its anchor has a hyphen.
 
 The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,
@@ -140,8 +143,8 @@ become pedal signs in the staff that carries them.
 Chords read down from
 their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
-Octave marks distinguish wide intervals and unisons. Within each section,
-spaces separate measures on a continuous line.
+Octave marks distinguish wide intervals and unisons. Spaces separate
+ordinary measures. Measures with chord symbols open a numbered segment.
 Written breves have their own note and rest signs. A value sign marks
 passages of 256th notes and rests and distinguishes the following rhythm.
 Value signs also distinguish adjoining long and short values that share

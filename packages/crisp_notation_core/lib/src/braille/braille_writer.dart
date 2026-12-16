@@ -26,6 +26,7 @@ import '../theory/time_signature.dart';
 /// and alto clefs. A clef sign marks a change of reading direction. Standard
 /// key and time signatures print as a leading header. Octave signs cover
 /// octaves 0–8 and clamp outside that range.
+/// Written chord symbols appear on a companion line below their measure.
 String scoreToBraille(Score score) {
   final out = StringBuffer();
   final initialTempo = score.measures.firstOrNull?.tempoChange ?? score.tempo;
@@ -52,6 +53,10 @@ String scoreToBraille(Score score) {
     final marks = annotation.rehearsal ? rehearsals : expressions;
     (marks[annotation.elementId] ??= []).add(cells);
   }
+  final chordSymbols = <String, List<ChordSymbol>>{};
+  for (final chord in score.chordSymbols) {
+    (chordSymbols[chord.elementId] ??= []).add(chord);
+  }
   final breaths = {
     for (final mark in score.breathMarks) mark.noteId: mark.symbol
   };
@@ -63,25 +68,36 @@ String scoreToBraille(Score score) {
   final (slideStarts, slideEnds, slideBars) = _slideMarks(score);
   final (pedalDown, pedalUp, pedalChanges) = _pedalMarks(score);
   var elementIndex = 0;
-  var barNumber = 1;
+  var barNumber = score.measures.firstOrNull?.pickup == true ? 0 : 1;
+  var followingChordLine = false;
   final repeatSources = <int?>[];
   for (var m = 0; m < score.measures.length; m++) {
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
+    final hasChordLine = chordSymbols.isNotEmpty &&
+        measure.elements.any((element) => chordSymbols.containsKey(element.id));
+    final measureLabel =
+        hasChordLine ? '$_numberSign${_upperDigits(barNumber)} ' : '';
     final openingRehearsal = rehearsals[measure.elements.firstOrNull?.id];
     if (openingRehearsal != null) {
       if (out.isNotEmpty) out.write('\n');
       out.writeln(_rehearsalLines(openingRehearsal));
       previous = null;
+    } else if (hasChordLine || followingChordLine) {
+      if (out.isNotEmpty) out.write('\n');
+      previous = null;
     } else if (m > 0 || out.isNotEmpty) {
       out.write(' '); // measure separator (blank cell)
     }
+    followingChordLine = hasChordLine;
     final navigation = measure.navigation;
-    if (navigation != null && navigation.isTarget) {
-      out.write(navigation == NavigationMark.segno ? '⠬ ' : '⠬⠇ ');
-      previous = null;
-    }
+    final target = switch (navigation) {
+      NavigationMark.segno => '⠬ ',
+      NavigationMark.coda => '⠬⠇ ',
+      _ => '',
+    };
+    if (target.isNotEmpty) previous = null;
     clef = measure.clefChange ?? clef;
     final inlineClefs = measure.inlineClefs.indexed.toList()
       ..sort((a, b) {
@@ -101,6 +117,7 @@ String scoreToBraille(Score score) {
     var tempoIndex = 0;
     var onset = Fraction.zero;
     final buffer = StringBuffer();
+    final chordColumns = <int, List<ChordSymbol>>{};
     void writeTemposThrough(Fraction limit, {required bool followedByMusic}) {
       var wroteTempo = false;
       while (tempoIndex < tempoChanges.length &&
@@ -203,6 +220,14 @@ String scoreToBraille(Score score) {
         previous = null;
         afterWordSign = false;
       }
+      final chordStart = buffer.length;
+      final chordMarks = chordSymbols[element.id];
+      void placeChords(int column) {
+        if (chordMarks != null) {
+          (chordColumns[column] ??= []).addAll(chordMarks);
+        }
+      }
+
       if (element is NoteElement && element.pitches.length > 1) {
         final ascending = _readsAscending(clef);
         if (ascending != readsUp) {
@@ -343,6 +368,7 @@ String scoreToBraille(Score score) {
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
           final ring = letRing.contains(element.id) ? '⠰⠉' : '';
+          placeChords(graces.isEmpty ? chordStart : buffer.length);
           _writeMusicCells(buffer,
               '$tuplet$head$articulation$ornament$valueSign$acc$octave$note',
               afterWordSign: afterWordSign);
@@ -393,6 +419,7 @@ String scoreToBraille(Score score) {
           previous = endsTrill ? null : ref;
           incomingTies = tied;
         case RestElement():
+          placeChords(chordStart);
           if (restRun == null) {
             _writeMusicCells(buffer, '$tuplet$valueSign${_restCell(base)}',
                 afterWordSign: afterWordSign);
@@ -443,12 +470,15 @@ String scoreToBraille(Score score) {
       buffer.write(' $_wordSign${_uncontractedCells(label)}$_wordSign');
       previous = null;
     }
-    out.write(volta);
     final music = buffer.toString();
-    if (volta.isNotEmpty && music.isNotEmpty && _hasLeftDots(music)) {
-      out.write('⠄');
-    }
-    out.write(music);
+    final prefix = target +
+        volta +
+        (volta.isNotEmpty && music.isNotEmpty && _hasLeftDots(music)
+            ? '⠄'
+            : '');
+    out.write(chordColumns.isEmpty
+        ? prefix + music
+        : _withChordLines(measureLabel + prefix, music, chordColumns));
   }
   return out.toString();
 }
@@ -625,6 +655,92 @@ String _dynamicCells(DynamicLevel level) =>
     '$_wordSign${_uncontractedCells(level.name)}';
 
 const _brailleLetters = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
+
+/// Lays out each pair of lines independently across rehearsal breaks.
+String _withChordLines(
+    String prefix, String music, Map<int, List<ChordSymbol>> columns) {
+  final lines = <String>[];
+  final entries = columns.entries.toList();
+  var index = 0;
+  var lineStart = 0;
+  for (final (lineIndex, line) in music.split('\n').indexed) {
+    final lineEnd = lineStart + line.length;
+    final notes = StringBuffer(lineIndex == 0 ? prefix : '');
+    final chords = StringBuffer();
+    var cursor = 0;
+    var separate = false;
+    while (index < entries.length && entries[index].key <= lineEnd) {
+      final entry = entries[index++];
+      final column = entry.key - lineStart;
+      notes.write(line.substring(cursor, column));
+      final ordered = entry.value.indexed.toList()
+        ..sort((a, b) {
+          final order = a.$2.offset.compareTo(b.$2.offset);
+          return order != 0 ? order : a.$1.compareTo(b.$1);
+        });
+      final minimum = chords.length +
+          ((separate || ordered.first.$2.quality == ChordSymbolKind.none)
+              ? 1
+              : 0);
+      final gap = minimum - notes.length;
+      if (gap > 0) {
+        notes.write(switch (gap) {
+          1 => ' ',
+          > 6 => '⠐ ${'⠄' * (gap - 3)} ',
+          _ => '⠐${' ' * (gap - 1)}',
+        });
+      }
+      chords.write(' ' * (notes.length - chords.length));
+      separate = false;
+      for (final (groupIndex, (_, chord)) in ordered.indexed) {
+        final noChord = chord.quality == ChordSymbolKind.none;
+        if (groupIndex > 0 && (separate || noChord)) chords.write(' ');
+        if (chord.offset > Fraction.zero) chords.write('⠤');
+        chords.write(_chordSymbolCells(chord));
+        separate = chord.bass != null || noChord;
+      }
+      cursor = column;
+    }
+    notes.write(line.substring(cursor));
+    lines.add(notes.toString());
+    if (chords.isNotEmpty) lines.add(chords.toString());
+    lineStart = lineEnd + 1;
+  }
+  return lines.join('\n');
+}
+
+String _chordSymbolCells(ChordSymbol chord) {
+  if (chord.quality == ChordSymbolKind.none) return '⠠⠠⠝⠉';
+  String pitchCells(Pitch pitch) => '⠠${_uncontractedCells(pitch.step.name)}'
+      '${pitch.alter == 0 ? '' : _accidentalCells(pitch.alter)}';
+  final out = StringBuffer(pitchCells(chord.root));
+  // The model's canonical suffix uses 'b' only for flats (e.g. m7b5).
+  final suffix = chord.suffixText;
+  var inNumber = false;
+  for (var index = 0; index < suffix.length; index++) {
+    final char = suffix[index];
+    if (_upperDigit[char] case final digit?) {
+      if (!inNumber) out.write(_numberSign);
+      out.write(_cell(digit));
+      inNumber = true;
+      continue;
+    }
+    inNumber = false;
+    out.write(switch (char) {
+      'b' => '⠣',
+      '#' => '⠩',
+      '(' || ')' => '⠶',
+      '/' => '⠌',
+      ',' => '⠂',
+      '+' => '⠬',
+      '-' => '⠤',
+      _ => '${char == char.toUpperCase() ? '⠠' : ''}'
+          '${_uncontractedCells(char)}',
+    });
+  }
+  if (chord.bass case final bass?) out.write('⠌${pitchCells(bass)}');
+  return out.toString();
+}
 
 /// Braille letters and punctuation for the score's fixed English labels.
 String _uncontractedCells(String text) {

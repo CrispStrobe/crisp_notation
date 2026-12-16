@@ -107,6 +107,11 @@ quarter at 80 beats per minute.
 Anchor printed text with `Annotation(elementId, 'più mosso')`.
 Use `Annotation(elementId, 'B2', rehearsal: true)` for a rehearsal
 label. The rehearsal flag also controls MusicXML export.
+Add a `ChordSymbol` to `Score.chordSymbols` using the ID of a note or
+rest in voice 1. For example, `ChordSymbol('e0', Pitch(Step.g),
+ChordSymbolKind.dominantSeventh, bass: Pitch(Step.b))` writes G7/B beneath
+the event with ID `e0`. Use a positive `ChordSymbol.offset` for a chord
+that begins after its anchor. Braille marks that entry with a hyphen.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

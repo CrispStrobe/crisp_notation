@@ -163,6 +163,11 @@ crisp_notation writes MusicXML text directions at their note or rest
 and starts a new braille segment at a rehearsal label.
 [crisp_notation text tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §22.3.8](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/22/3_8.html) · [Music Braille Code §24.2](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=196)
 
+crisp_notation aligns lead-sheet chord symbols below their notes or rests.
+The export preserves the written qualities, altered degrees, and slash
+basses, and marks entries delayed from the written anchor.
+[crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §23](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=194) · [Music Braille Code §27](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=221)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.
