@@ -334,6 +334,31 @@ void main() {
           ])));
     });
 
+    test('common and cut time use different signs from numeric 4/4', () {
+      final score = Score.simple(
+        notes: 'c4:w | d4:w',
+        timeSignature: TimeSignature.commonTime,
+      );
+      final changed = score.copyWith(measures: [
+        score.measures.first,
+        score.measures.last.copyWith(timeChange: TimeSignature.cutTime),
+      ]);
+      expect(scoreToBraille(changed), '⠨⠉ ⠐⠽ ⠸⠉ ⠐⠵');
+    });
+
+    test('additive and interchangeable signatures preserve their beat groups',
+        () {
+      final score = Score.simple(
+        notes: 'c4:w',
+        timeSignature: const TimeSignature(8, 8,
+            components: [3, 2, 3], alternate: TimeSignature(11, 16)),
+      );
+      const expected = '⠼⠉⠬⠃⠬⠉⠦⠼⠁⠁⠂⠖ ⠐⠽';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

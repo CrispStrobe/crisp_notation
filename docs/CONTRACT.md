@@ -129,6 +129,9 @@ with an octave mark on the next pitched note.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.
+Braille uses distinct cells for common time and cut time. Additive meters
+keep their upper beat groups and shared denominator. An interchangeable
+meter appears immediately after its primary signature.
 
 ## Read and write complete scores
 

@@ -550,9 +550,18 @@ String _signatureAccidentals(int count, String sign) {
   return count <= 3 ? sign * count : _numberSign + _upperDigits(count) + sign;
 }
 
-/// The braille cells for a numeric time signature.
-String _timeSignatureCells(TimeSignature time) =>
-    _numberSign + _upperDigits(time.beats) + _lowerDigits(time.beatUnit);
+/// Braille meter signs follow the printed symbols and grouping.
+String _timeSignatureCells(TimeSignature time) {
+  final primary = switch (time.symbol) {
+    TimeSymbol.common => '⠨⠉',
+    TimeSymbol.cut => '⠸⠉',
+    TimeSymbol.numeric => '$_numberSign'
+        '${(time.components ?? [time.beats]).map(_upperDigits).join('⠬')}'
+        '${_lowerDigits(time.beatUnit)}',
+  };
+  final alternate = time.alternate;
+  return alternate == null ? primary : primary + _timeSignatureCells(alternate);
+}
 
 /// The braille number sign (dots 3-4-5-6), prefacing numeric signs.
 final String _numberSign = _cell([3, 4, 5, 6]);

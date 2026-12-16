@@ -86,6 +86,11 @@ score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.
 [MusicXML simile reader](../packages/crisp_notation_core/lib/src/musicxml/musicxml_reader.dart) · [Braille repeat tests](../packages/crisp_notation_core/test/braille_writer_test.dart)
 
+Both braille writers distinguish common and cut time from numeric meters.
+crisp_notation also writes additive beat groups and adjacent interchangeable
+signatures.
+[crisp_notation meter tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore time signature writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2756)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve common time, cut time, additive beat groups, and interchangeable meters in braille exports.
 - Export simile bars as full-measure or backward numeral repeats in braille.
 - Preserve the counts of multi-measure rests in braille exports.
 - Preserve written repeat signs and numbered endings in braille exports.

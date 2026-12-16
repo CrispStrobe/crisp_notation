@@ -128,6 +128,8 @@ silent bars separate to preserve alignment across staves. Use `--single`
 to export the first staff with its compressed rests.
 Measure-repeat signs from MusicXML become braille repeats that reference
 the earlier measure.
+Time signatures retain common and cut time symbols, additive beat groups,
+and interchangeable meters.
 
 ## Render an image or a page
 
