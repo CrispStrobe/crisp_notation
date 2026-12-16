@@ -832,8 +832,10 @@ class _MeiReader {
       ],
       glissandos: glissandos,
       chordSymbols: [
-        for (final c in _chordSymbols)
-          if (_xmlIdToId[c.elementId] case final id?) c.copyWith(elementId: id),
+        for (final (chord, resolved) in _chordSymbols)
+          if ((resolved ? chord.elementId : _xmlIdToId[chord.elementId])
+              case final id?)
+            chord.copyWith(elementId: id),
       ],
       hairpins: hairpins,
       lyrics: _lyrics,
@@ -857,7 +859,7 @@ class _MeiReader {
   // Slur control events (by source xml:id) accumulated across the document.
   final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
-  final _chordSymbols = <ChordSymbol>[];
+  final _chordSymbols = <(ChordSymbol, bool resolved)>[];
   final _laissezVibrer = <LaissezVibrer>[];
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
@@ -1083,38 +1085,6 @@ class _MeiReader {
         final end = node.attributes['endid'];
         if (end != null) {
           _pedals.add(Pedal(start, end.replaceFirst('#', '')));
-        }
-      }
-      if (node.name == 'harm' && startid != null) {
-        // A `<harm>` carrying `<fb>` is FIGURED BASS, not a chord label — the
-        // same element, told apart by what is inside it.
-        final fb = node.child('fb');
-        if (fb != null) {
-          final figures = [
-            for (final f in fb.childrenNamed('f'))
-              if (f.text.trim().isNotEmpty) f.text.trim(),
-          ];
-          if (figures.isNotEmpty) {
-            _figuredBass
-                .add(FiguredBass(startid.replaceFirst('#', ''), figures));
-          }
-          continue;
-        }
-      }
-      if (node.name == 'harm' && startid != null) {
-        // `<harm>` carries a chord LABEL, not structured attributes, so it is
-        // read by the same parser that reads ABC's quoted strings. Text that
-        // does not name a chord (a figured-bass or roman-numeral <harm>) is
-        // left alone rather than forced into a triad.
-        final parsed = parseChordName(node.text.trim());
-        if (parsed != null) {
-          _chordSymbols.add(ChordSymbol(
-            startid.replaceFirst('#', ''),
-            parsed.root,
-            parsed.kind,
-            bass: parsed.bass,
-            degrees: parsed.degrees,
-          ));
         }
       }
       if (node.name == 'breath' && startid != null) {
@@ -1363,9 +1333,47 @@ class _MeiReader {
       barline: _barlineOf(measureNode.attributes['right']),
       navigation: navigation,
     );
+    _readHarmonyControls(measureNode, measure);
     _readPedalControls(measureNode, measure, bar);
     _readExpressionControls(measureNode, measure);
     return _readMeasureTempos(measureNode, measure);
+  }
+
+  void _readHarmonyControls(XmlNode node, Measure measure) {
+    for (final control in node.childrenNamed('harm')) {
+      final sourceId = control.attributes['startid']?.replaceFirst('#', '');
+      if (control.child('fb') case final figuredBass?) {
+        final figures = [
+          for (final figure in figuredBass.childrenNamed('f'))
+            if (figure.text.trim().isNotEmpty) figure.text.trim(),
+        ];
+        if (sourceId != null && figures.isNotEmpty) {
+          _figuredBass.add(FiguredBass(sourceId, figures));
+        }
+        continue;
+      }
+
+      final parsed = parseChordName(control.text.trim());
+      if (parsed == null) continue;
+      var anchorId = sourceId;
+      var offset = Fraction.zero;
+      if (_timedControlPosition(control, measure) case final position?
+          when sourceId == null) {
+        final anchor = _eventAt(measure, position.layer, position.onset,
+            includeHidden: true);
+        if (anchor != null) {
+          anchorId = anchor.id;
+          offset = position.onset - anchor.onset;
+        }
+      }
+      if (anchorId != null) {
+        _chordSymbols.add((
+          ChordSymbol(anchorId, parsed.root, parsed.kind,
+              bass: parsed.bass, degrees: parsed.degrees, offset: offset),
+          sourceId == null,
+        ));
+      }
+    }
   }
 
   void _readExpressionControls(XmlNode node, Measure measure) {
@@ -1470,16 +1478,26 @@ class _MeiReader {
   }
 
   String? _anchorAt(Measure measure, int layer, Fraction onset,
-      {bool includeMeasureEnd = false}) {
+          {bool includeMeasureEnd = false}) =>
+      _eventAt(measure, layer, onset, includeMeasureEnd: includeMeasureEnd)?.id;
+
+  ({String? id, Fraction onset})? _eventAt(
+    Measure measure,
+    int layer,
+    Fraction onset, {
+    bool includeMeasureEnd = false,
+    bool includeHidden = false,
+  }) {
     var end = Fraction.zero;
-    String? lastVisible;
+    ({String? id, Fraction onset})? last;
     for (final (index, event) in measure.voiceAt(layer).indexed) {
+      final start = end;
       end += measure.effectiveDurationAt(index, voice: layer);
-      if (event is RestElement && event.hidden) continue;
-      lastVisible = event.id;
-      if (end > onset) return lastVisible;
+      if (!includeHidden && event is RestElement && event.hidden) continue;
+      last = (id: event.id, onset: start);
+      if (end > onset) return last;
     }
-    return includeMeasureEnd && end == onset ? lastVisible : null;
+    return includeMeasureEnd && end == onset ? last : null;
   }
 
   ({int layer, Fraction onset})? _timedControlPosition(

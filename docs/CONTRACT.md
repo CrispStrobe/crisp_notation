@@ -202,6 +202,12 @@ writes the resolved anchors as IDs.
 MEI `accidupper` preserves the written upper auxiliary accidental of
 a trill line. Standalone trill ornaments also retain sharp, flat, and
 natural markings.
+MEI chord labels in `harm` accept `startid` or a one-based beat `tstamp`.
+A timestamp selects an event in the indicated staff and layer using the
+prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
+remaining time in whole notes. Export uses a decimal timestamp with up
+to eight decimal places for a displaced chord within its anchor layer
+in the same measure. Offsets outside that range export at the anchor.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

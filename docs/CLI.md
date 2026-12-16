@@ -83,6 +83,8 @@ MEI keeps note- or rest-anchored rehearsal labels and the above- or
 below-staff placement of dynamics and hairpins.
 MEI import also resolves beat-timestamped rehearsal labels, text
 directions, dynamics, hairpins, slurs, slides, octave brackets, and trill lines.
+MEI chord symbols keep entries between notes within a measure. Converting
+that MEI to braille places the chord under its timed note or rest.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

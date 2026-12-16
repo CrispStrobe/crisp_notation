@@ -268,6 +268,7 @@ String multiPartToMei(MultiPartScore multiPart,
       _spanningControls(part, prefix: 'p${index}_', suppressed: crossSuppress),
   ];
   var meter = lead.timeSignature;
+  final staffBeatUnits = List.filled(parts.length, meter?.beatUnit ?? 4);
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
     meter = master?.timeChange ?? meter;
@@ -329,8 +330,9 @@ String multiPartToMei(MultiPartScore multiPart,
       final measure =
           m < parts[p].measures.length ? parts[p].measures[m] : null;
       if (measure != null) {
-        controls
-            .write(_measureControls(parts[p], measure, m, 'p${p}_', spans[p]));
+        staffBeatUnits[p] = measure.timeChange?.beatUnit ?? staffBeatUnits[p];
+        controls.write(_measureControls(parts[p], measure, m, 'p${p}_',
+            spans[p], p + 1, staffBeatUnits[p]));
         controls.write(pedalControls[p][m] ?? '');
       }
     }
@@ -394,7 +396,7 @@ String _midChanges(Measure measure) {
 /// is handled once at the document level). Note ids are [prefix]-qualified to
 /// stay unique across staves.
 String _measureControls(Score score, Measure measure, int index, String prefix,
-    _SpanningControls spans) {
+    _SpanningControls spans, int staff, int beatUnit) {
   final controls = StringBuffer();
   // An extended trill is ONE `<trill>` carrying `@endid`, not a separate span
   // element beside the ornament — emitting both would print the trill sign
@@ -495,19 +497,8 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
       controls.write(_textControl(a, prefix));
     }
   }
-  // Harmony is `<harm>`, anchored the same way. Its content is the chord
-  // LABEL, so it goes out through the shared canonical formatter and comes
-  // back through the shared parser — MEI has no structured root/quality
-  // attributes to mirror MusicXML's <harmony> with.
-  //
-  // ⚠️ This file emits control events from TWO places (single-part and
-  // multi-part); a mark added to only one of them vanishes on the other path.
-  for (final c in score.chordSymbols) {
-    if (measureIds.contains(c.elementId)) {
-      controls.write('<harm startid="#$prefix${c.elementId}">'
-          '${_escape(chordName(c))}</harm>');
-    }
-  }
+  _writeHarmony(controls, score, measure, measureIds,
+      prefix: prefix, staff: staff, beatUnit: beatUnit);
   controls.write(spans.events[index] ?? '');
   return controls.toString();
 }
@@ -687,19 +678,7 @@ void _writeMeasure(
       controls.write(_textControl(a, ''));
     }
   }
-  // Harmony is `<harm>`, anchored the same way. Its content is the chord
-  // LABEL, so it goes out through the shared canonical formatter and comes
-  // back through the shared parser — MEI has no structured root/quality
-  // attributes to mirror MusicXML's <harmony> with.
-  //
-  // ⚠️ This file emits control events from TWO places (single-part and
-  // multi-part); a mark added to only one of them vanishes on the other path.
-  for (final c in score.chordSymbols) {
-    if (measureIds.contains(c.elementId)) {
-      controls.write('<harm startid="#${c.elementId}">'
-          '${_escape(chordName(c))}</harm>');
-    }
-  }
+  _writeHarmony(controls, score, measure, measureIds, beatUnit: beatUnit);
   controls.write(spans.events[index] ?? '');
   controls.write(pedalControls);
   _writeTempos(controls, [(measure, '')], beatUnit);
@@ -711,6 +690,44 @@ void _writeMeasure(
   }
   if (controls.isNotEmpty) out.writeln('        $controls');
   out.writeln('      </measure>');
+}
+
+void _writeHarmony(
+    StringBuffer out, Score score, Measure measure, Set<String> measureIds,
+    {String prefix = '', int staff = 1, required int beatUnit}) {
+  final chords =
+      score.chordSymbols.where((chord) => measureIds.contains(chord.elementId));
+  final shifted = {
+    for (final chord in chords)
+      if (chord.offset != Fraction.zero) chord.elementId,
+  };
+  final anchors = <String, (int, Fraction, Fraction)>{};
+  if (shifted.isNotEmpty) {
+    for (var voice = 0; voice < 4; voice++) {
+      var end = Fraction.zero;
+      final onsets = <String, Fraction>{};
+      for (final (index, event) in measure.voiceAt(voice).indexed) {
+        final id = event.id;
+        if (id != null && shifted.contains(id)) onsets[id] = end;
+        end += measure.effectiveDurationAt(index, voice: voice);
+      }
+      for (final MapEntry(key: id, value: onset) in onsets.entries) {
+        anchors[id] = (voice + 1, onset, end);
+      }
+    }
+  }
+  for (final chord in chords) {
+    var position = 'startid="#${_escape('$prefix${chord.elementId}')}"';
+    if (chord.offset != Fraction.zero && anchors[chord.elementId] != null) {
+      final (layer, anchor, end) = anchors[chord.elementId]!;
+      final onset = anchor + chord.offset;
+      if (onset >= Fraction.zero && onset < end) {
+        final stamp = Fraction(1, 1) + onset * Fraction(beatUnit, 1);
+        position = 'staff="$staff" layer="$layer" tstamp="${_beatText(stamp)}"';
+      }
+    }
+    out.write('<harm $position>${_escape(chordName(chord))}</harm>');
+  }
 }
 
 Map<int, String> _pedalControls(Score score, {String prefix = ''}) {
@@ -768,6 +785,9 @@ String _tempoAttributes(Tempo? tempo) {
       '${tempo.dots == 0 ? '' : ' mm.dots="${tempo.dots}"'}$midi';
 }
 
+String _beatText(Fraction stamp) =>
+    stamp.toDouble().toStringAsFixed(8).replaceFirst(RegExp(r'\.?0+$'), '');
+
 void _writeTempos(
     StringBuffer out, List<(Measure, String)> staves, int beatUnit,
     {int? staff, Set<String> suppressed = const {}}) {
@@ -781,7 +801,6 @@ void _writeTempos(
   if (tempos.isEmpty) return;
   final onsets = tempos.keys.toList()..sort();
   final anchors = <Fraction, String>{};
-  const timestampPlaces = 8;
   const timestampScale = 100000000;
   // Recurring fractions (for example a tuplet subdivision) can use a note
   // reference to preserve their exact timing through MEI's decimal clock.
@@ -807,9 +826,8 @@ void _writeTempos(
     final stamp = stamps[onset]!;
     final anchor =
         timestampScale % stamp.denominator == 0 ? null : anchors[onset];
-    final position = anchor != null
-        ? 'startid="#$anchor"'
-        : 'tstamp="${stamp.toDouble().toStringAsFixed(timestampPlaces).replaceFirst(RegExp(r'\.?0+$'), '')}"';
+    final position =
+        anchor != null ? 'startid="#$anchor"' : 'tstamp="${_beatText(stamp)}"';
     final target = staff == null ? '' : ' staff="$staff"';
     out.write('<tempo $position$target${_tempoAttributes(tempo)}');
     if (!tempo.printed) {

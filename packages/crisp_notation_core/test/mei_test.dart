@@ -233,6 +233,79 @@ void main() {
     expect(scoreToBraille(lower).split('\n'), contains('⠜⠠⠃⠼⠃⠜'));
   });
 
+  test('MEI harmony preserves off-beat positions on the addressed layer', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="3" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+      <staff n="2">
+        <layer n="1"><rest dur="4" dots="1"/></layer>
+        <layer n="2">
+          <tuplet num="3" numbase="2">
+            <note pname="c" oct="3" dur="8"/><note pname="d" oct="3" dur="8"/>
+            <note pname="e" oct="3" dur="8"/>
+          </tuplet>
+          <rest xml:id="bassrest" dur="8"/>
+        </layer>
+      </staff>
+      <harm staff="2" layer="2" tstamp="2">G7/B</harm>
+      <harm startid="#bassrest">C</harm>
+      <harm staff="2" layer="2" tstamp="3.5">Am</harm>
+      <harm startid="#bassrest"><fb><f>6</f></fb></harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(MultiPartScore score) {
+      final [upper, lower] = score.parts;
+      final layer = lower.measures.single.voice2;
+      expect(upper.chordSymbols, isEmpty);
+      expect(lower.chordSymbols.map(chordName), ['G7/B', 'C', 'Am']);
+      expect(lower.chordSymbols.map((chord) => chord.elementId),
+          [layer[1].id, layer.last.id, layer.last.id]);
+      expect(lower.chordSymbols.map((chord) => chord.offset),
+          [Fraction(1, 24), Fraction.zero, Fraction(1, 16)]);
+      expect(lower.figuredBass.single.figures, ['6']);
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    check(score);
+    final exported = multiPartToMei(score);
+    expect(
+        exported, contains('<harm staff="2" layer="2" tstamp="2">G7/B</harm>'));
+    expect(
+        exported, contains('<harm staff="2" layer="2" tstamp="3.5">Am</harm>'));
+    check(multiPartScoreFromMei(exported));
+  });
+
+  test('single-staff MEI keeps harmony shifted past its original note', () {
+    final source = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: 'c4:q d4:q e4:h',
+    ).copyWith(chordSymbols: [
+      const ChordSymbol('e0', Pitch(Step.c, octave: 4), ChordSymbolKind.major),
+      ChordSymbol(
+          'e0', const Pitch(Step.g, octave: 4), ChordSymbolKind.dominantSeventh,
+          offset: Fraction(3, 8)),
+    ]);
+    final exported = scoreToMei(source);
+    expect(
+        exported, contains('<harm staff="1" layer="1" tstamp="2.5">G7</harm>'));
+    final back = scoreFromMei(exported);
+    expect(back.chordSymbols.map(chordName), ['C', 'G7']);
+    expect(
+        back.chordSymbols.last.elementId, back.measures.single.elements[1].id);
+    expect(back.chordSymbols.last.offset, Fraction(1, 8));
+    expect(scoreToBraille(back), scoreToBraille(source));
+    expect(
+        scoreToBraille(back),
+        isNot(scoreToBraille(
+            source.copyWith(chordSymbols: [source.chordSymbols.first]))));
+  });
+
   test('MEI span timestamps use the meters of both endpoint measures', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
