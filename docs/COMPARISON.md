@@ -73,6 +73,7 @@ The cells match the let-ring sign in MuseScore's braille symbol table.
 
 crisp_notation writes pedal-down, pedal-up, and shared-note pedal changes
 from sustain-pedal spans, including imported MusicXML pedal changes.
+When a retake lasts one note, MusicXML and braille retain its final release.
 MusicXML keeps pedals and octave shifts in their named voices. The
 pedal signs match the corresponding entries in MuseScore's braille symbol table.
 [crisp_notation pedal tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore pedal cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L696) · [Music Braille Code §29.10.1](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/29/10_1.html)

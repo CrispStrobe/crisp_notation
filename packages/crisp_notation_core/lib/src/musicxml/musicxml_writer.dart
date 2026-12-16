@@ -716,8 +716,7 @@ class _PartWriter {
   }();
 
   late final Set<String> _pedalChanges = {
-    for (final pedal in _pedals)
-      if (pedal.startId != pedal.endId) pedal.startId,
+    for (final pedal in _pedals) pedal.startId,
   }.intersection({
     for (final pedal in _pedals)
       if (pedal.startId != pedal.endId) pedal.endId,
@@ -1272,8 +1271,7 @@ class _PartWriter {
         }
         for (final pedal in _pedals) {
           if (pedal.startId == id) {
-            final change =
-                pedal.startId != pedal.endId && _pedalChanges.contains(id);
+            final change = _pedalChanges.contains(id);
             _writePedal(change ? 'change' : 'start', voice,
                 line: change || _pedalChanges.contains(pedal.endId));
           }

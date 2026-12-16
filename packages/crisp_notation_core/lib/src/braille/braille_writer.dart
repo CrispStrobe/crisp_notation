@@ -446,7 +446,7 @@ String scoreToBraille(Score score) {
         BreathSymbol.caesura => '⠠⠌',
         null => '',
       });
-      if (pedalUp.contains(element.id) && !pedalChanges.contains(element.id)) {
+      if (pedalUp.contains(element.id)) {
         buffer.write('⠡⠉');
       }
       final end = hairpinEnds[elementIndex];
@@ -995,8 +995,8 @@ Map<String, int> _noteOrder(Score score) => {
   final order = _noteOrder(score);
   final starts = <String>{};
   final ends = <String>{};
-  final presses = <String>{};
   final releases = <String>{};
+  final singleNoteReleases = <String>{};
   for (final pedal in score.pedals) {
     final start = order[pedal.startId];
     final end = order[pedal.endId];
@@ -1004,11 +1004,14 @@ Map<String, int> _noteOrder(Score score) => {
     starts.add(pedal.startId);
     ends.add(pedal.endId);
     if (start < end) {
-      presses.add(pedal.startId);
       releases.add(pedal.endId);
+    } else {
+      singleNoteReleases.add(pedal.endId);
     }
   }
-  return (starts, ends, presses.intersection(releases));
+  final changes = starts.intersection(releases);
+  ends.removeAll(changes.difference(singleNoteReleases));
+  return (starts, ends, changes);
 }
 
 (Map<String, String>, Set<String>, Set<int>) _slideMarks(Score score) {

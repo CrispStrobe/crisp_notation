@@ -1036,6 +1036,21 @@ void main() {
       expect(scoreToBraille(scoreFromMusicXml(xml)), expected);
     });
 
+    test('a pedal retake on the last note keeps its final release', () {
+      final score = Score.simple(notes: 'c4:q | d4:q').copyWith(
+        pedals: const [Pedal('e0', 'e1'), Pedal('e1', 'e1')],
+      );
+      const expected = '⠣⠉⠐⠹ ⠡⠣⠉⠱⠡⠉';
+      expect(scoreToBraille(score), expected);
+      final xml = scoreToMusicXml(score);
+      expect(
+          RegExp(r'<pedal type="(\w+)"').allMatches(xml).map((mark) => mark[1]),
+          ['start', 'change', 'stop']);
+      final imported = scoreFromMusicXml(xml);
+      expect(imported.pedals, score.pedals);
+      expect(scoreToBraille(imported), expected);
+    });
+
     test('segno, To Coda, D.S., and coda preserve written measure order', () {
       final score = Score.simple(
         notes: 'c4:q | !nav=segno d4:q e4 | !nav=toCoda f4:q | '

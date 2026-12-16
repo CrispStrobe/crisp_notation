@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve the final release after a one-note pedal retake in MusicXML and braille.
 - Preserve MusicXML voice assignments on sustain-pedal and octave-shift directions.
 - Preserve MusicXML voice assignments on crescendo and diminuendo wedges.
 - Preserve MusicXML voice assignments on text directions and rehearsal labels.
