@@ -105,9 +105,10 @@ Braille export marks the ties in voice 1 of each staff. When a pitch
 reattacks in both chords, each sustained pitch gets its own tie sign.
 The octave interval uses dots 3 and 6. A unison with the written note uses
 the same cell with an octave mark. Octaves 0 and 8 use doubled end signs.
-Braille places a dynamic at the affected note and surrounds a hairpin's
-affected notes with its opening and closing signs. The next pitched note
-after a word sign receives an octave mark.
+Braille places a dynamic at the affected note. A dynamic anchored to a
+rest moves to the next note in the voice. Hairpin signs enclose
+the notes in the wedge's range, through any intervening rests.
+The next pitched note after a word sign receives an octave mark.
 Braille places bowing before an arpeggio, then writes staccato or staccatissimo,
 accents, and tenuto before the affected note's accidental and octave sign.
 Fermatas, breath marks, and caesuras follow the note and its chord intervals.

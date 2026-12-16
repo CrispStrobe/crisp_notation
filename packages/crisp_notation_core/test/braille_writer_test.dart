@@ -1269,6 +1269,18 @@ void main() {
       expect(scoreToBraille(score), '⠜⠉⠐⠹⠈⠉⠹ ⠫⠬⠨⠉⠜⠒⠜⠙⠐⠫⠬⠱⠜⠲⠄⠧⠐⠫');
     });
 
+    test('hairpins on rests enclose the affected pitched events', () {
+      final score = Score.simple(notes: 'r:q c4:q r:q | d4:q r:q | r:q r:q')
+          .copyWith(hairpins: const [
+        Hairpin('e0', 'e4', HairpinType.crescendo),
+        Hairpin('e5', 'e6', HairpinType.diminuendo),
+      ]);
+      const expected = '⠧⠜⠉⠐⠹⠧ ⠱⠜⠒⠄⠧ ⠧⠧';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('expression marks only follow anchors in the exported voice', () {
       final plain = Score.simple(notes: 'c4:q d4 ; e3 f3');
       final score = plain.copyWith(dynamics: [

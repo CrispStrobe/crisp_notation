@@ -122,6 +122,8 @@ Each staff contributes its first voice and receives a heading in multipart
 output. The writer marks repeats, numbered endings, and navigation directions
 such as D.S. al Coda. It writes tuplets, ordinary and let-ring ties, slurs,
 dynamic levels such as `mf`, and crescendo and diminuendo hairpins.
+Dynamics anchored to rests appear before the next note. Hairpin signs
+enclose the notes affected by the wedge, including across barlines.
 Printed metronome marks retain their beat unit and BPM, including dotted
 beats and tempo changes inside a bar.
 An inline metronome mark at offset zero is treated as a barline mark.

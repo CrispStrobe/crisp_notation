@@ -276,7 +276,7 @@ String scoreToBraille(Score score) {
         afterWordSign = true;
         previous = null;
       }
-      if (hairpinStarts[element.id] case final start?) {
+      if (hairpinStarts[elementIndex] case final start?) {
         buffer.write(start);
         afterWordSign = true;
         previous = null;
@@ -449,7 +449,7 @@ String scoreToBraille(Score score) {
       if (pedalUp.contains(element.id) && !pedalChanges.contains(element.id)) {
         buffer.write('⠡⠉');
       }
-      final end = hairpinEnds[element.id];
+      final end = hairpinEnds[elementIndex];
       afterWordSign = end != null;
       if (end != null) {
         buffer.write(end);
@@ -950,26 +950,35 @@ String _voltaCells(Measure measure) {
   return passes.map((pass) => '$_numberSign${_lowerDigits(pass)}').join();
 }
 
-(Map<String, String>, Map<String, String>) _hairpinMarks(Score score) {
-  final starts = <String, String>{};
-  final ends = <String, String>{};
+(Map<int, String>, Map<int, String>) _hairpinMarks(Score score) {
+  final starts = <int, String>{};
+  final ends = <int, String>{};
   if (score.hairpins.isEmpty) return (starts, ends);
-  final ids = score.measures
-      .expand((measure) => measure.elements)
-      .map((element) => element.id)
-      .nonNulls;
-  final order = {for (final (index, id) in ids.indexed) id: index};
+  final events = score.measures.expand((measure) => measure.elements).toList();
+  final order = {
+    for (final (index, event) in events.indexed)
+      if (event.id case final id?) id: index,
+  };
   for (final hairpin in score.hairpins) {
-    final start = order[hairpin.startId];
-    final end = order[hairpin.endId];
-    if (start == null || end == null || start > end) continue;
+    final first = order[hairpin.startId];
+    final last = order[hairpin.endId];
+    if (first == null || last == null) continue;
+    var start = first;
+    var end = last;
+    while (start <= end && events[start] is RestElement) {
+      start++;
+    }
+    while (start <= end && events[end] is RestElement) {
+      end--;
+    }
+    if (start > end) continue;
     final (open, close) = switch (hairpin.type) {
       HairpinType.crescendo => ('⠉', '⠒'),
       HairpinType.diminuendo => ('⠙', '⠲'),
     };
-    starts.update(hairpin.startId, (cells) => '$cells$_wordSign$open',
+    starts.update(start, (cells) => '$cells$_wordSign$open',
         ifAbsent: () => '$_wordSign$open');
-    ends.update(hairpin.endId, (cells) => '$cells$_wordSign$close',
+    ends.update(end, (cells) => '$cells$_wordSign$close',
         ifAbsent: () => '$_wordSign$close');
   }
   return (starts, ends);
