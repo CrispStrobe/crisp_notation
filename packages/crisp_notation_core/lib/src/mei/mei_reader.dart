@@ -1388,7 +1388,9 @@ class _MeiReader {
   }
 
   static String _figureText(XmlNode figure) {
-    final text = _renderedFigureText(figure);
+    // A standalone repetition slash and slash-separated digits stay literal.
+    final text = _renderedFigureText(figure).trim().replaceAllMapped(
+        RegExp(r'(\d)\\?/(?=_?$)'), (match) => match[1]! + r'\');
     final extender = figure.attributes['extender'];
     return (extender == 'true' || extender == '1') && !text.endsWith('_')
         ? '${text}_'
@@ -1402,18 +1404,16 @@ class _MeiReader {
     final raise = slashed ||
         (rendition?.contains('bslash') ?? false) ||
         (rendition?.contains('fslash') ?? false);
-    // Keep an isolated repetition slash and slash-separated digits as written.
-    final plain = node.text
-        .replaceAllMapped(RegExp(r'(\d)/(?=_?$)'), (match) => match[1]! + r'\');
-    final text = raise
-        ? plain.replaceAllMapped(
-            RegExp(r'\d(?![\\/])'), (match) => match[0]! + r'\')
-        : plain;
     return [
-      text,
-      for (final child in node.children)
-        _renderedFigureText(child, slashed: raise),
-    ].where((part) => part.isNotEmpty).join(' ');
+      for (final part in node.content)
+        switch (part) {
+          XmlNode() => _renderedFigureText(part, slashed: raise),
+          String() when raise => part.replaceAllMapped(
+              RegExp(r'\d(?![\\/])'), (match) => match[0]! + r'\'),
+          String() => part,
+          _ => '',
+        },
+    ].join();
   }
 
   String? _figuredBassAnchor(XmlNode control, Measure measure) {

@@ -100,6 +100,8 @@ Figured-bass extension lines travel between MEI and MusicXML and appear
 in staff rendering.
 Slashed figured-bass digits in MEI also keep their raised-number glyphs
 when converted to MusicXML.
+An accidental written before or after a styled MEI figure stays on
+that side of the number.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

@@ -127,6 +127,8 @@ The MEI and MusicXML codecs preserve continuation rows and extension
 lines following a printed figure.
 MEI also reads slashed figures written with `rend` and passes the raised
 digits to MusicXML and staff engraving.
+Accidental placement around styled MEI figure digits survives
+conversion to MusicXML.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary

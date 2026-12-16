@@ -249,6 +249,9 @@ MEI imports a slash following a figure number and `rend` styling with
 `bslash` or `fslash` as the model’s raised figure. Both directions use
 the same raised-number glyph. MEI export writes the backslash form,
 and MusicXML uses its slash suffix.
+Import reads text and child elements inside each figure in source order.
+An accidental before a digit becomes a MusicXML figure prefix. An
+accidental after a digit becomes a suffix.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

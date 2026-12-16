@@ -154,13 +154,17 @@ void main() {
         <f><rend rend="fslash">5</rend></f>
         <f><rend rend="fslash">4/</rend></f>
       </fb></harm>
-      <harm tstamp="2"><fb><f>7/</f><f>6/4</f><f>/</f></fb></harm>
+      <harm tstamp="2"><fb>
+        <f>7/</f><f>6/4</f><f>/</f>
+        <f><rend>6</rend>♭</f><f>♭<rend>7</rend></f><f><rend>5</rend>/</f>
+      </fb></harm>
     </measure></section>
   </score></mdiv></body></music>
 </mei>''';
     final score = scoreFromMei(source);
     expect(score.figuredBass.first.figures, [r'6\_', r'5\', r'4\']);
-    expect(score.figuredBass.last.figures, [r'7\', '6/4', '/']);
+    expect(
+        score.figuredBass.last.figures, [r'7\', '6/4', '/', '6♭', '♭7', r'5\']);
 
     final mei = scoreToMei(score);
     expect(mei, contains(r'<f extender="true">6\</f><f>5\</f><f>4\</f>'));

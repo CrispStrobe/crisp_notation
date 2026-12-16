@@ -17,8 +17,25 @@ class XmlNode {
   /// Concatenated direct text content, whitespace-trimmed.
   final String text;
 
+  final List<Object>? _mixedContent;
+
   /// Creates a node.
-  const XmlNode(this.name, this.attributes, this.children, this.text);
+  const XmlNode(this.name, this.attributes, this.children, this.text)
+      : _mixedContent = null;
+
+  const XmlNode._parsed(
+      this.name, this.attributes, this.children, this.text, this._mixedContent);
+
+  /// Direct text runs ([String]) and child elements ([XmlNode]) in order.
+  /// Formatting whitespace in nodes with no direct text is omitted.
+  Iterable<Object> get content sync* {
+    if (_mixedContent case final mixed?) {
+      yield* mixed;
+    } else {
+      if (text.isNotEmpty) yield text;
+      yield* children;
+    }
+  }
 
   /// The first child element named [childName], or null.
   XmlNode? child(String childName) {
@@ -155,7 +172,7 @@ class _Parser {
     }
 
     final children = <XmlNode>[];
-    final textParts = <String>[];
+    final content = <Object>[];
     while (true) {
       if (_done) throw FormatException('Unterminated element <$name>');
       if (s[i] == '<') {
@@ -170,7 +187,9 @@ class _Parser {
           if (closing != name) {
             throw FormatException('Mismatched </$closing> for <$name>');
           }
-          return XmlNode(name, attributes, children, textParts.join().trim());
+          final text = content.whereType<String>().join().trim();
+          return XmlNode._parsed(name, attributes, children, text,
+              children.isNotEmpty && text.isNotEmpty ? content : null);
         }
         if (s.startsWith('<!--', i)) {
           final end = s.indexOf('-->', i + 4);
@@ -181,7 +200,7 @@ class _Parser {
         if (s.startsWith('<![CDATA[', i)) {
           final end = s.indexOf(']]>', i + 9);
           if (end < 0) throw const FormatException('Unterminated CDATA');
-          textParts.add(s.substring(i + 9, end));
+          content.add(s.substring(i + 9, end));
           i = end + 3;
           continue;
         }
@@ -191,11 +210,13 @@ class _Parser {
           i = end + 2;
           continue;
         }
-        children.add(_element());
+        final child = _element();
+        children.add(child);
+        content.add(child);
       } else {
         final next = s.indexOf('<', i);
         if (next < 0) throw FormatException('Unterminated element <$name>');
-        textParts.add(_decode(s.substring(i, next)));
+        content.add(_decode(s.substring(i, next)));
         i = next;
       }
     }

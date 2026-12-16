@@ -61,6 +61,14 @@ void main() {
       expect(root.child('c'), isNotNull);
     });
 
+    test('keeps mixed text and child elements in source order', () {
+      final root = parseXml('<a>&#65;<b>styled</b><![CDATA[/]]><c/>z</a>');
+      expect(root.text, 'A/z');
+      expect(root.deepText, 'A/z styled');
+      expect(root.content.map((part) => part is XmlNode ? part.name : part),
+          ['A', 'b', '/', 'c', 'z']);
+    });
+
     test('skips comments, CDATA, DOCTYPE', () {
       final root = parseXml('<!DOCTYPE x [<!ENTITY y "z">]>'
           '<a><!-- hi --><b><![CDATA[<raw>]]></b></a>');
