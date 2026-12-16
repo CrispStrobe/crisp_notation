@@ -133,6 +133,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
   }
 
   final pedalControls = _pedalControls(score);
+  final spans = _spanningControls(score);
   var meter = score.timeSignature;
   for (var m = 0; m < score.measures.length; m++) {
     // A volta (1st/2nd ending) is an <ending n="…"> wrapping its measure(s).
@@ -141,7 +142,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
     }
     meter = score.measures[m].timeChange ?? meter;
     _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4,
-        pedalControls[m] ?? '');
+        pedalControls[m] ?? '', spans);
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
   }
 
@@ -262,6 +263,10 @@ String multiPartToMei(MultiPartScore multiPart,
     for (final (index, part) in parts.indexed)
       _pedalControls(part, prefix: 'p${index}_'),
   ];
+  final spans = [
+    for (final (index, part) in parts.indexed)
+      _spanningControls(part, prefix: 'p${index}_', suppressed: crossSuppress),
+  ];
   var meter = lead.timeSignature;
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
@@ -324,7 +329,8 @@ String multiPartToMei(MultiPartScore multiPart,
       final measure =
           m < parts[p].measures.length ? parts[p].measures[m] : null;
       if (measure != null) {
-        controls.write(_measureControls(parts[p], measure, m, 'p${p}_'));
+        controls
+            .write(_measureControls(parts[p], measure, m, 'p${p}_', spans[p]));
         controls.write(pedalControls[p][m] ?? '');
       }
     }
@@ -387,20 +393,13 @@ String _midChanges(Measure measure) {
 /// The ornament/slur/dynamic control events for one part's [measure] (navigation
 /// is handled once at the document level). Note ids are [prefix]-qualified to
 /// stay unique across staves.
-String _measureControls(
-    Score score, Measure measure, int index, String prefix) {
+String _measureControls(Score score, Measure measure, int index, String prefix,
+    _SpanningControls spans) {
   final controls = StringBuffer();
   // An extended trill is ONE `<trill>` carrying `@endid`, not a separate span
   // element beside the ornament — emitting both would print the trill sign
   // twice. `_meiIdFor` yields `prefix + element.id`, the same id space the
   // other control events address a note in, so the two line up.
-  String? trillEndFor(String meiId) {
-    for (final t in score.trillExtensions) {
-      if ('$prefix${t.startId}' == meiId) return '$prefix${t.endId}';
-    }
-    return null;
-  }
-
   for (final (voiceNum, voice) in [
     (1, measure.elements),
     (2, measure.voice2),
@@ -412,8 +411,8 @@ String _measureControls(
       if (element is NoteElement && element.ornament != null) {
         final id = _meiIdFor(element, index, voiceNum, i, prefix: prefix);
         if (id != null) {
-          controls.write(
-              _ornamentEvent(element.ornament!, id, trillEnd: trillEndFor(id)));
+          controls.write(_ornamentEvent(element.ornament!, id,
+              trillEnd: spans.trillEnds[id]));
         }
       }
     }
@@ -521,43 +520,7 @@ String _measureControls(
           '${_escape(chordName(c))}</harm>');
     }
   }
-  // A glissando is `<gliss>`, a start/end control event like `<slur>`.
-  // ⚠️ MEI spells BOTH with `<gliss>`; `@lform` is what separates them — a
-  // glissando is the WAVY line, a portamento the plain one. Without it the two
-  // concepts collapse into one on the way back.
-  for (final g in score.glissandos) {
-    if (measureIds.contains(g.startId) && measureIds.contains(g.endId)) {
-      controls.write('<gliss startid="#$prefix${g.startId}" '
-          'endid="#$prefix${g.endId}" lform="wavy"/>');
-    }
-  }
-  for (final p in score.portamentos) {
-    if (measureIds.contains(p.startId) && measureIds.contains(p.endId)) {
-      controls.write('<gliss startid="#$prefix${p.startId}" '
-          'endid="#$prefix${p.endId}" lform="solid"/>');
-    }
-  }
-  // An ottava is an `<octave>` start/end control event.
-  // `dis.place` follows the model's `down`, which uses the MusicXML sense: down
-  // means the notes are WRITTEN LOWER, i.e. an 8va bracket ABOVE them.
-  for (final oc in score.ottavas) {
-    if (measureIds.contains(oc.startId) && measureIds.contains(oc.endId)) {
-      controls.write('<octave startid="#$prefix${oc.startId}" '
-          'endid="#$prefix${oc.endId}" dis="8" '
-          'dis.place="${oc.down ? 'above' : 'below'}"/>');
-    }
-  }
-  // A trill extension whose start note carries NO trill ornament still needs
-  // its `<trill>` — the span rides on the ornament event when there is one,
-  // and would otherwise have no element at all.
-  for (final t in score.trillExtensions) {
-    if (!measureIds.contains(t.startId) || !measureIds.contains(t.endId)) {
-      continue;
-    }
-    if (_startsWithTrillOrnament(score, t.startId)) continue;
-    controls.write(
-        '<trill startid="#$prefix${t.startId}" endid="#$prefix${t.endId}"/>');
-  }
+  controls.write(spans.events[index] ?? '');
   return controls.toString();
 }
 
@@ -572,8 +535,14 @@ String _meterAttrs(TimeSignature time, {required bool dotted}) {
   return '${p}count="$count" ${p}unit="${time.beatUnit}"$sym';
 }
 
-void _writeMeasure(StringBuffer out, Score score, int index,
-    Map<String, List<Lyric>> lyricsById, int beatUnit, String pedalControls) {
+void _writeMeasure(
+    StringBuffer out,
+    Score score,
+    int index,
+    Map<String, List<Lyric>> lyricsById,
+    int beatUnit,
+    String pedalControls,
+    _SpanningControls spans) {
   final measure = score.measures[index];
   final metcon = measure.pickup ? ' metcon="false"' : '';
   final number = score.barNumberAt(index) ?? 0;
@@ -634,13 +603,6 @@ void _writeMeasure(StringBuffer out, Score score, int index,
   // element beside the ornament — emitting both would print the trill sign
   // twice. `_meiIdFor` yields `prefix + element.id`, the same id space the
   // other control events address a note in, so the two line up.
-  String? trillEndFor(String meiId) {
-    for (final t in score.trillExtensions) {
-      if (t.startId == meiId) return t.endId;
-    }
-    return null;
-  }
-
   for (final (voiceNum, voice) in [
     (1, measure.elements),
     (2, measure.voice2),
@@ -652,8 +614,8 @@ void _writeMeasure(StringBuffer out, Score score, int index,
       if (element is NoteElement && element.ornament != null) {
         final id = _meiIdFor(element, index, voiceNum, i);
         if (id != null) {
-          controls.write(
-              _ornamentEvent(element.ornament!, id, trillEnd: trillEndFor(id)));
+          controls.write(_ornamentEvent(element.ornament!, id,
+              trillEnd: spans.trillEnds[id]));
         }
       }
     }
@@ -764,43 +726,8 @@ void _writeMeasure(StringBuffer out, Score score, int index,
           '${_escape(chordName(c))}</harm>');
     }
   }
-  // A glissando is `<gliss>`, a start/end control event like `<slur>`.
-  // ⚠️ MEI spells BOTH with `<gliss>`; `@lform` is what separates them — a
-  // glissando is the WAVY line, a portamento the plain one. Without it the two
-  // concepts collapse into one on the way back.
-  for (final g in score.glissandos) {
-    if (measureIds.contains(g.startId) && measureIds.contains(g.endId)) {
-      controls.write('<gliss startid="#${g.startId}" '
-          'endid="#${g.endId}" lform="wavy"/>');
-    }
-  }
-  for (final p in score.portamentos) {
-    if (measureIds.contains(p.startId) && measureIds.contains(p.endId)) {
-      controls.write('<gliss startid="#${p.startId}" '
-          'endid="#${p.endId}" lform="solid"/>');
-    }
-  }
-  // An ottava is an `<octave>` start/end control event.
-  // `dis.place` follows the model's `down`, which uses the MusicXML sense: down
-  // means the notes are WRITTEN LOWER, i.e. an 8va bracket ABOVE them.
-  for (final oc in score.ottavas) {
-    if (measureIds.contains(oc.startId) && measureIds.contains(oc.endId)) {
-      controls.write('<octave startid="#${oc.startId}" '
-          'endid="#${oc.endId}" dis="8" '
-          'dis.place="${oc.down ? 'above' : 'below'}"/>');
-    }
-  }
+  controls.write(spans.events[index] ?? '');
   controls.write(pedalControls);
-  // A trill extension whose start note carries NO trill ornament still needs
-  // its `<trill>` — the span rides on the ornament event when there is one,
-  // and would otherwise have no element at all.
-  for (final t in score.trillExtensions) {
-    if (!measureIds.contains(t.startId) || !measureIds.contains(t.endId)) {
-      continue;
-    }
-    if (_startsWithTrillOrnament(score, t.startId)) continue;
-    controls.write('<trill startid="#${t.startId}" endid="#${t.endId}"/>');
-  }
   _writeTempos(controls, [(measure, '')], beatUnit);
   // A navigation mark (D.C., D.S., segno, coda, fine, …) is a measure-level
   // <repeatMark>; @func carries the model's own name so every variant (incl.
@@ -1246,17 +1173,60 @@ String _escape(String text) => text
 String _bpm(double bpm) =>
     bpm == bpm.roundToDouble() ? bpm.round().toString() : bpm.toString();
 
-/// Whether the note [id] starts on carries a trill ornament, in which case its
-/// extension rides on that ornament's own `<trill>` rather than needing one.
-bool _startsWithTrillOrnament(Score score, String id) {
-  for (final m in score.measures) {
-    for (var v = 0; v < 4; v++) {
-      for (final e in m.voiceAt(v)) {
-        if (e is NoteElement && e.id == id) return e.ornament == Ornament.trill;
-      }
+typedef _SpanningControls = ({
+  Map<int, String> events,
+  Map<String, String> trillEnds,
+});
+
+/// Writes each span with its first note's measure, including forward references.
+_SpanningControls _spanningControls(Score score,
+    {String prefix = '', Set<String> suppressed = const {}}) {
+  if (score.glissandos.isEmpty &&
+      score.portamentos.isEmpty &&
+      score.ottavas.isEmpty &&
+      score.trillExtensions.isEmpty) {
+    return (events: const {}, trillEnds: const {});
+  }
+  final notes = <String, (int, NoteElement)>{
+    for (final (bar, measure) in score.measures.indexed)
+      for (var voice = 0; voice < 4; voice++)
+        for (final note in measure.voiceAt(voice).whereType<NoteElement>())
+          if (note.id != null && !suppressed.contains(note.id))
+            note.id!: (bar, note),
+  };
+  final events = <int, StringBuffer>{};
+  final trillEnds = <String, String>{};
+  void write(String tag, String startId, String endId,
+      [String attributes = '']) {
+    final bar = notes[startId]?.$1;
+    if (bar == null || !notes.containsKey(endId)) return;
+    (events[bar] ??= StringBuffer()).write(
+        '<$tag startid="#$prefix$startId" endid="#$prefix$endId"$attributes/>');
+  }
+
+  for (final span in score.glissandos) {
+    write('gliss', span.startId, span.endId, ' lform="wavy"');
+  }
+  for (final span in score.portamentos) {
+    write('gliss', span.startId, span.endId, ' lform="solid"');
+  }
+  for (final span in score.ottavas) {
+    final place = span.down ? 'below' : 'above';
+    write('octave', span.startId, span.endId, ' dis="8" dis.place="$place"');
+  }
+  for (final span in score.trillExtensions) {
+    if (notes[span.startId]?.$2.ornament == Ornament.trill &&
+        notes.containsKey(span.endId)) {
+      trillEnds.putIfAbsent(
+          '$prefix${span.startId}', () => '$prefix${span.endId}');
+    } else {
+      write('trill', span.startId, span.endId);
     }
   }
-  return false;
+  return (
+    events: events.map((bar, value) => MapEntry(bar, value.toString())),
+    trillEnds: trillEnds,
+  );
 }
 
 /// The model's barline styles in MEI's `@right`/`@left` vocabulary. `normal` is

@@ -88,6 +88,11 @@ including `bounce` for a release and immediate re-press. Import also
 supports pedal controls addressed by staff, layer, and beat timestamp.
 [MEI pedal tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI piano pedal reference](https://music-encoding.org/guidelines/dev/mei-all/content/cmn.html)
 
+MEI preserves glissandos, portamentos, octave brackets, and trill
+extensions across measures. Each imported span belongs to the staff
+that resolves both of its note references.
+[MEI span tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI octave reference](https://music-encoding.org/guidelines/v5/elements/octave.html)
+
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
 Hairpins produce a velocity ramp across that voice's note onsets.

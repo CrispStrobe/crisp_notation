@@ -182,6 +182,10 @@ staff and layer, and also reads pedal spans with `startid` and `endid`.
 Timestamped controls use the prevailing meter and tuplet-adjusted
 note timing. A press or retake anchors to the sounding or next note.
 A release anchors to the last note that began before the release beat.
+MEI writes glissandos, portamentos, octave brackets, and trill extensions
+in the measure containing their start note. Their end references can
+point into a later measure. Octave brackets use `dis.place="above"` for
+8va and `dis.place="below"` for 8vb.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

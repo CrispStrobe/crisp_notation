@@ -790,14 +790,14 @@ class _MeiReader {
       ],
       trillExtensions: [
         for (final t in _trillExtensions)
-          TrillExtension(_xmlIdToId[t.startId] ?? t.startId,
-              _xmlIdToId[t.endId] ?? t.endId),
+          if (_xmlIdToId[t.startId] case final start?)
+            if (_xmlIdToId[t.endId] case final end?) TrillExtension(start, end),
       ],
       ottavas: [
         for (final o in _ottavas)
-          Ottava(_xmlIdToId[o.startId] ?? o.startId,
-              _xmlIdToId[o.endId] ?? o.endId,
-              down: o.down),
+          if (_xmlIdToId[o.startId] case final start?)
+            if (_xmlIdToId[o.endId] case final end?)
+              Ottava(start, end, down: o.down),
       ],
       pedals: [
         for (final p in _pedals)
@@ -811,8 +811,8 @@ class _MeiReader {
       ],
       portamentos: [
         for (final p in _portamentos)
-          Portamento(_xmlIdToId[p.startId] ?? p.startId,
-              _xmlIdToId[p.endId] ?? p.endId),
+          if (_xmlIdToId[p.startId] case final start?)
+            if (_xmlIdToId[p.endId] case final end?) Portamento(start, end),
       ],
       figuredBass: [
         for (final f in _figuredBass)
@@ -823,8 +823,8 @@ class _MeiReader {
       ],
       glissandos: [
         for (final g in _glissandos)
-          Glissando(_xmlIdToId[g.startId] ?? g.startId,
-              _xmlIdToId[g.endId] ?? g.endId),
+          if (_xmlIdToId[g.startId] case final start?)
+            if (_xmlIdToId[g.endId] case final end?) Glissando(start, end),
       ],
       chordSymbols: [
         for (final c in _chordSymbols)
@@ -1137,7 +1137,7 @@ class _MeiReader {
           _ottavas.add(Ottava(
             startid.replaceFirst('#', ''),
             end.replaceFirst('#', ''),
-            down: node.attributes['dis.place'] != 'below',
+            down: node.attributes['dis.place'] == 'below',
           ));
         }
       }

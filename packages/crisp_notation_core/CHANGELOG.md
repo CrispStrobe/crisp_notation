@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve MEI glissandos, portamentos, octave brackets, and trill extensions across barlines.
+- Correct the direction of MEI 8va and 8vb brackets.
 - Import timed MEI pedal controls by staff, layer, and beat.
 - Preserve note-anchored MEI pedal presses, retakes, and releases across measures.
 - Render crescendos and diminuendos as MIDI velocity ramps in the affected voice.

@@ -75,6 +75,8 @@ spans on the quantized notes for MusicXML and braille export.
 MEI round trips keep note-anchored pedal presses, retakes, and releases
 across measures. MEI import also resolves pedal controls addressed by
 staff, layer, and beat.
+MEI keeps note-anchored glissandos, portamentos, octave brackets, and
+trill extensions across barlines.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

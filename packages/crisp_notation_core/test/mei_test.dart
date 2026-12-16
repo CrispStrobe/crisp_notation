@@ -94,6 +94,41 @@ void main() {
     ]);
   });
 
+  test('MEI preserves glissandi, octave brackets, and trills across barlines',
+      () {
+    final score = Score.simple(notes: 'c4:q | d4:q | e4:q').copyWith(
+      glissandos: const [Glissando('e0', 'e1')],
+      portamentos: const [Portamento('e1', 'e2')],
+      ottavas: const [Ottava('e0', 'e1'), Ottava('e1', 'e2', down: true)],
+      trillExtensions: const [TrillExtension('e0', 'e2')],
+    );
+    final xml = scoreToMei(score);
+    expect(xml, contains('<gliss startid="#e0" endid="#e1" lform="wavy"/>'));
+    expect(xml, contains('<gliss startid="#e1" endid="#e2" lform="solid"/>'));
+    expect(xml, contains('endid="#e1" dis="8" dis.place="above"'));
+    expect(xml, contains('endid="#e2" dis="8" dis.place="below"'));
+    expect(xml, contains('<trill startid="#e0" endid="#e2"/>'));
+    expect(scoreFromMei(xml), score);
+
+    final plain = Score.simple(notes: 'c5:q | d5:q | e5:q');
+    final [upper, lower] = multiPartScoreFromMei(
+      multiPartToMei(MultiPartScore([plain, score])),
+    ).parts;
+    expect(upper.glissandos, isEmpty);
+    expect(upper.portamentos, isEmpty);
+    expect(upper.ottavas, isEmpty);
+    expect(upper.trillExtensions, isEmpty);
+    final ids =
+        lower.measures.map((measure) => measure.elements.single.id!).toList();
+    expect(lower.glissandos, [Glissando(ids[0], ids[1])]);
+    expect(lower.portamentos, [Portamento(ids[1], ids[2])]);
+    expect(lower.ottavas, [
+      Ottava(ids[0], ids[1]),
+      Ottava(ids[1], ids[2], down: true),
+    ]);
+    expect(lower.trillExtensions, [TrillExtension(ids[0], ids[2])]);
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,
