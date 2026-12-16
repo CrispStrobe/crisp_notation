@@ -893,6 +893,46 @@ void main() {
       expect(_contains(midi, [0x90, 65, 96]), isTrue); // n3 f again
     });
 
+    test('dynamic levels and accents stay in their own voice', () {
+      final score = Score(clef: Clef.treble, measures: [
+        Measure([
+          note('lead0', Step.c),
+          note('lead1', Step.d),
+          note('lead2', Step.e),
+          note('lead3', Step.f),
+        ], voice2: [
+          note('bass0', Step.g),
+          const RestElement(NoteDuration.quarter, id: 'bassRest'),
+          note('bass2', Step.a),
+          note('bass3', Step.b),
+        ]),
+      ], dynamics: const [
+        DynamicMarking('lead0', DynamicLevel.p),
+        DynamicMarking('bass0', DynamicLevel.f),
+        DynamicMarking('bassRest', DynamicLevel.pp),
+        DynamicMarking('bass2', DynamicLevel.sf),
+      ]);
+      final midi = scoreToMidi(score);
+      for (final key in [60, 62, 64, 65]) {
+        expect(_contains(midi, [0x90, key, 49]), isTrue);
+      }
+      expect(_contains(midi, [0x91, 67, 96]), isTrue);
+      expect(_contains(midi, [0x91, 69, 112]), isTrue);
+      expect(_contains(midi, [0x91, 71, 33]), isTrue);
+    });
+
+    test('a dynamic and accent on one note both contribute', () {
+      final midi = scoreToMidi(score(
+        [note('a', Step.c), note('b', Step.d)],
+        dyn: const [
+          DynamicMarking('a', DynamicLevel.p),
+          DynamicMarking('a', DynamicLevel.sfz),
+        ],
+      ));
+      expect(_contains(midi, [0x90, 60, 118]), isTrue);
+      expect(_contains(midi, [0x90, 62, 49]), isTrue);
+    });
+
     test('accent articulation bumps the attack (+15)', () {
       final midi = scoreToMidi(
         score([

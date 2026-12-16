@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep MIDI dynamics independent across voices and apply rest-anchored marks to the next note in their voice.
 - Import MIDI sustain controller events as note-anchored pedal spans, including retakes.
 - Export MIDI sustain-pedal presses, retakes, and releases on pitched voice channels.
 - Preserve the final release after a one-note pedal retake in MusicXML and braille.

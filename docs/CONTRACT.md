@@ -176,6 +176,10 @@ MIDI import reads controller 64 per track and channel. It anchors the
 pedal span to the note fragments it overlaps on the sixteenth-note
 grid, keeping written note lengths independent of the pedal. An
 immediate release and press share the next span's first note.
+MIDI export tracks the lasting dynamic separately for each voice. A mark
+on a rest takes effect at that voice's next note. Momentary accents
+change that note's velocity, and explicit performed velocities take
+precedence over notation-derived values.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

@@ -244,34 +244,35 @@ List<int> _scoreTrack(
     }
   }
 
-  // Dynamics reach velocity: a graduated mark (p/f/…) sets a level that lasts
-  // until the next one (tracked in timeline order below); an accent mark
-  // (sf/sfz/fp/…) hits only its own note. Accent/marcato articulations bump the
-  // attack; staccato shortens the note-off. A score with neither is unchanged.
-  final dynAt = <String, DynamicLevel>{
-    for (final d in score.dynamics) d.elementId: d.level,
-  };
-  var level = DynamicLevel.mf; // the default → _velocity
+  // A graduated dynamic sets the level of its voice. An accent can override
+  // that level for one attack, including when marked on the preceding rest.
+  final dynAt = <String, List<DynamicLevel>>{};
+  for (final mark in score.dynamics) {
+    (dynAt[mark.elementId] ??= []).add(mark.level);
+  }
+  final levels = List<int>.filled(4, _velocity);
+  final accents = List<int?>.filled(4, null);
 
   // Defer note-off while a written tie might continue this pitch. Match the
   // next written element and exact onset so a jump cannot extend a tie to a
   // different occurrence just because it has the same pitch.
   final releases = <(int, int), ({String target, Fraction onset, int tick})>{};
   for (final note in timeline) {
+    final voice = note.voice;
+    for (final mark in dynAt[note.elementId] ?? const <DynamicLevel>[]) {
+      final velocity = _dynamicVelocity[mark] ?? _velocity;
+      if (_momentary.contains(mark)) {
+        accents[voice] = velocity;
+      } else {
+        levels[voice] = velocity;
+      }
+    }
     if (note.isRest) continue;
     final element = byId[note.elementId];
     if (element == null) continue;
 
-    final mark = dynAt[element.id];
-    int baseVelocity;
-    if (mark == null) {
-      baseVelocity = _dynamicVelocity[level] ?? _velocity;
-    } else if (_momentary.contains(mark)) {
-      baseVelocity = _dynamicVelocity[mark] ?? _velocity; // one-note accent
-    } else {
-      level = mark; // lasting change
-      baseVelocity = _dynamicVelocity[mark] ?? _velocity;
-    }
+    var baseVelocity = accents[voice] ?? levels[voice];
+    accents[voice] = null;
     if (element.articulations.contains(Articulation.marcato)) {
       baseVelocity += 20;
     } else if (element.articulations.contains(Articulation.accent)) {
@@ -283,7 +284,7 @@ List<int> _scoreTrack(
 
     // Each voice on its own channel (voice 1→ch0, 2→ch1, 3→ch2, 4→ch3), so all
     // four voices sound and stay separable. PlaybackNote.voice is 0-based.
-    final channel = channels[note.voice]!;
+    final channel = channels[voice]!;
     final onTick = _ticks(note.start, ticksPerQuarter);
     var durTicks = _ticks(note.duration, ticksPerQuarter);
     // Staccato: detach the note by cutting its sounding length ~in half.
@@ -293,7 +294,7 @@ List<int> _scoreTrack(
     final offTick = onTick + (durTicks < 1 ? 1 : durTicks);
     for (final pitch in element.pitches) {
       final key = pitch.midiNumber.clamp(0, 127);
-      final identity = (note.voice, key);
+      final identity = (voice, key);
       final pending = releases.remove(identity);
       final continues = pending != null &&
           pending.target == note.elementId &&

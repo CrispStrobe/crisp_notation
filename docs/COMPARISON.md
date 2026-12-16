@@ -83,6 +83,10 @@ retakes, and releases on the affected voice's channel. It imports these
 events as quantized note-anchored pedal spans.
 [MIDI export tests](../packages/crisp_notation_core/test/midi_test.dart) · [MIDI control change reference](https://midi.org/midi-1-0-control-change-messages)
 
+MIDI export keeps a separate dynamic level for each voice. A momentary
+accent affects one note while a lasting mark continues in its voice.
+[MIDI dynamics tests](../packages/crisp_notation_core/test/midi_test.dart)
+
 Both writers read chord intervals upward in bass and tenor clefs, and
 downward in treble and alto clefs. They use octave marks to distinguish wide
 intervals and unisons and double the end signs for octaves 0 and 8.
