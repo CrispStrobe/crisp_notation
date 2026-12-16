@@ -236,6 +236,9 @@ uses the first voice with visible events in that measure. It chooses the
 last event starting at or before the harmony's onset, or the first event
 if the harmony starts earlier. Export writes the staff number
 when multiple staves share one MusicXML part.
+MusicXML export chooses divisions from the exact durations of all four
+voices, including tuplet ratios and whole-bar rest lengths, as well as
+tempo and harmony offsets. Voice backups use the same divisions.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

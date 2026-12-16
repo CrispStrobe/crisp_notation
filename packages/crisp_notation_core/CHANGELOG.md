@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve exact MusicXML durations for tuplets in every voice and for whole-bar rests in short or irregular measures.
 - Align timed braille chord symbols below measure-repeat and compressed-rest signs at their start.
 - Follow timed braille chord symbols across barlines, including pickups and compressed rests.
 - Preserve MusicXML chord symbols written after a measure's last note or rest.

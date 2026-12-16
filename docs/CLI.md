@@ -64,6 +64,9 @@ exports pitches at concert pitch for formats such as MEI, MuseScore, and
 MIDI. Use the [Dart guide](DART.md#import-and-convert-a-full-score)
 for programmatic import and writing.
 
+MusicXML output preserves timing for tuplets in every voice and for
+whole-bar rests in short or irregular measures.
+
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |
 | MusicXML | `.musicxml`, `.xml` or `musicxml`; `.mxl` or `mxl` for compressed MusicXML | `.musicxml`, `.mxl` |

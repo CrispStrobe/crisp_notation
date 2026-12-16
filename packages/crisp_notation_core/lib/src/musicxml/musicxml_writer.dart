@@ -345,8 +345,8 @@ String _typeName(DurationBase base) => _typeNames[base]!;
 String _bpmStr(double bpm) =>
     bpm == bpm.roundToDouble() ? bpm.round().toString() : bpm.toString();
 
-/// Divisions per quarter: the least common multiple of every duration's
-/// and tempo offset's quarter-denominator.
+/// Divisions per quarter: the least common multiple of the denominators
+/// of written durations and offsets, expressed in quarters.
 int _divisionsFor(Score score) {
   var lcm = 1;
   void include(Fraction quarters) {
@@ -369,11 +369,13 @@ int _divisionsFor(Score score) {
       // The covered bars are written as whole-bar rests of the meter's length.
       include(_quarters(Fraction(meter.beats, meter.beatUnit)));
     }
-    for (var i = 0; i < measure.elements.length; i++) {
-      include(_quarters(measure.effectiveDurationAt(i)));
-    }
-    for (final element in measure.voice2) {
-      include(_quarters(_wholeNotes(element.duration)));
+    for (var voice = 0; voice < 4; voice++) {
+      final elements = measure.voiceAt(voice);
+      final barRest = _barRestLength(measure, elements, meter);
+      for (var i = 0; i < elements.length; i++) {
+        include(
+            _quarters(barRest ?? measure.effectiveDurationAt(i, voice: voice)));
+      }
     }
   }
   // A chord symbol's `<offset>` is in divisions too.
@@ -410,10 +412,19 @@ String _clefXml(Clef clef) {
       '</clef>';
 }
 
-/// A duration's exact whole-note value as a [Fraction].
-Fraction _wholeNotes(NoteDuration duration) {
-  final (numerator, denominator) = duration.fraction;
-  return Fraction(numerator, denominator);
+/// The serialized length of one whole-bar rest.
+Fraction? _barRestLength(
+    Measure measure, List<MusicElement> voice, TimeSignature? meter) {
+  if (voice.length != 1) return null;
+  final rest = voice.single;
+  if (rest is! RestElement ||
+      rest.hidden ||
+      rest.duration != const NoteDuration(DurationBase.whole)) {
+    return null;
+  }
+  final bar = measure.capacityGiven(meter);
+  // Keep the ordinary whole-rest spelling in a whole-note measure.
+  return bar == Fraction(1, 1) && measure.actualDuration == null ? null : bar;
 }
 
 String _part(String partId, Score score) {
@@ -896,12 +907,14 @@ class _PartWriter {
   };
 
   void write() {
+    var meter = score.timeSignature;
     for (var m = 0; m < score.measures.length; m++) {
-      _writeMeasure(m);
+      meter = score.measures[m].timeChange ?? meter;
+      _writeMeasure(m, meter);
     }
   }
 
-  void _writeMeasure(int index) {
+  void _writeMeasure(int index, TimeSignature? meter) {
     final measure = score.measures[index];
     // Pickups are number="0" implicit="yes" and are not counted; other
     // measures number sequentially from 1.
@@ -1036,13 +1049,13 @@ class _PartWriter {
     // voice 1's notes at the same indices (whose <duration> is unscaled) while
     // the real voice-2 notes got none — corrupting BOTH voices' rhythm on
     // reopen. `tupletsForVoice` exists for exactly this.
-    final barRest = _barRestXml(index);
+    final barRest = _barRestXml(meter);
     if (measure.multiRest != null && measure.elements.isEmpty) {
       out.writeln(barRest);
     }
     _writeVoice(measure, measure.elements, '1', measure.tupletsForVoice(0),
         inlineClefs: measure.inlineClefs,
-        barRest: _barRestLength(index, measure.elements));
+        barRest: _barRestLength(measure, measure.elements, meter));
     // Each further voice: rewind (backup) by the just-written voice's total
     // duration to the measure start, then write it. The backup uses the
     // tuplet-adjusted duration of the PREVIOUS voice (effectiveDurationAt is
@@ -1060,7 +1073,7 @@ class _PartWriter {
         continue;
       }
       var total = Fraction(0, 1);
-      final lastBarRest = _barRestLength(index, lastVoice);
+      final lastBarRest = _barRestLength(measure, lastVoice, meter);
       if (lastBarRest != null) {
         total = _quarters(lastBarRest);
       } else {
@@ -1074,7 +1087,7 @@ class _PartWriter {
           '${scaled.numerator ~/ scaled.denominator}'
           '</duration></backup>');
       _writeVoice(measure, elements, label, measure.tupletsForVoice(voiceIndex),
-          barRest: _barRestLength(index, elements));
+          barRest: _barRestLength(measure, elements, meter));
       lastVoice = elements;
       lastVoiceIndex = voiceIndex;
     }
@@ -1133,39 +1146,8 @@ class _PartWriter {
     out.writeln('    </measure>');
   }
 
-  /// The meter in force at bar [index].
-  TimeSignature? _meterAt(int index) {
-    var meter = score.timeSignature;
-    for (var i = 0; i <= index; i++) {
-      meter = score.measures[i].timeChange ?? meter;
-    }
-    return meter;
-  }
-
-  /// The length of bar [index] when [voice] is one whole rest — a bar rest,
-  /// which fills the bar whatever the meter — else null.
-  Fraction? _barRestLength(int index, List<MusicElement> voice) {
-    if (voice.length != 1) return null;
-    final rest = voice.single;
-    if (rest is! RestElement ||
-        rest.hidden ||
-        rest.duration != const NoteDuration(DurationBase.whole)) {
-      return null;
-    }
-    final measure = score.measures[index];
-    final bar = measure.capacityGiven(_meterAt(index));
-    // A whole rest in a whole-note bar is just that — unless the bar has a
-    // length of its own, which only a bar rest's duration carries.
-    if (bar == null ||
-        (bar == Fraction(1, 1) && measure.actualDuration == null)) {
-      return null;
-    }
-    return bar;
-  }
-
-  /// A whole-bar rest (`<rest measure="yes"/>`) for bar [index]'s meter.
-  String _barRestXml(int index) {
-    final meter = _meterAt(index);
+  /// A whole-bar rest (`<rest measure="yes"/>`) for the prevailing [meter].
+  String _barRestXml(TimeSignature? meter) {
     final quarters = meter == null
         ? Fraction(4, 1)
         : _quarters(Fraction(meter.beats, meter.beatUnit));

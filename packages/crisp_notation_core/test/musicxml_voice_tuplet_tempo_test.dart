@@ -68,6 +68,68 @@ void main() {
         reason: 'the change stays on bar 2');
   });
 
+  test('shared divisions keep secondary tuplets, backups, and harmony exact',
+      () {
+    final score = Score(
+      clef: Clef.treble,
+      measures: [
+        Measure(
+          [_n(Step.c, NoteDuration.whole)],
+          voice2: List.generate(3, (_) => _n(Step.d, _e)),
+          voice3: List.generate(5, (_) => _n(Step.e, _e)),
+          voice4: [
+            ...List.generate(6, (_) => _n(Step.f, _e)),
+            _n(Step.g, _e).copyWith(id: 'harmony'),
+          ],
+          tuplets: const [
+            TupletSpan(0, 2, actual: 3, normal: 2, voice: 1),
+            TupletSpan(0, 4, actual: 5, normal: 2, voice: 2),
+            TupletSpan(0, 6, actual: 7, normal: 2, voice: 3),
+          ],
+        ),
+      ],
+      chordSymbols: [
+        ChordSymbol('harmony', const Pitch(Step.g), ChordSymbolKind.major,
+            offset: Fraction(1, 84)),
+      ],
+    );
+    final xml = scoreToMusicXml(score);
+    expect(xml, contains('<divisions>105</divisions>'));
+    expect(
+        RegExp(r'<backup><duration>(\d+)</duration></backup>')
+            .allMatches(xml)
+            .map((match) => match[1]),
+        ['420', '105', '105']);
+    expect(xml, contains('<offset sound="yes">5</offset>'));
+    final imported = scoreFromMusicXml(xml);
+    final harmony = imported.chordSymbols.single;
+    final anchor = playbackTimeline(imported)
+        .singleWhere((note) => note.elementId == harmony.elementId);
+    expect(anchor.voice, 3);
+    expect(anchor.start + harmony.offset, Fraction(19, 84));
+  });
+
+  test('whole-bar rests use the divisions of their actual written length', () {
+    final score = Score(
+      clef: Clef.treble,
+      timeSignature: const TimeSignature(3, 8),
+      measures: [
+        const Measure([RestElement(NoteDuration.whole)]),
+        Measure([const RestElement(NoteDuration.whole)],
+            actualDuration: Fraction(5, 16)),
+      ],
+    );
+    final xml = scoreToMusicXml(score);
+    expect(xml, contains('<divisions>4</divisions>'));
+    expect(
+        RegExp(r'<rest measure="yes"/><duration>(\d+)</duration>')
+            .allMatches(xml)
+            .map((match) => match[1]),
+        ['6', '5']);
+    final back = scoreFromMusicXml(xml);
+    expect(back.measures.last.actualDuration, Fraction(5, 16));
+  });
+
   test('a real initial tempo still round-trips as the initial', () {
     final score = Score(
       clef: Clef.treble,

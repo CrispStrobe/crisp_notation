@@ -41,6 +41,10 @@ For the ABC passage `[CE-]2 | [CE-]2 | [CE]2`, abcjs 6.7.3 sustains E4
 and reattacks C4 in MIDI. abc2midi 5.03 sustains C4 and reattacks E4 from the
 same input. Convert directly to MIDI when you need the specified playback.
 
+MusicXML export preserves the relative timing of overlapping voices,
+including tuplets in secondary voices, whole-bar rests, and harmony
+offsets. [MusicXML timing tests](../packages/crisp_notation_core/test/musicxml_voice_tuplet_tempo_test.dart)
+
 For braille music, crisp_notation writes Unicode cells for voice 1 of each
 staff and labels the sections in multipart scores. Its tie rules follow the
 same distinction as MuseScore's braille writer. A chord tie can hold multiple
