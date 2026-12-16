@@ -1343,7 +1343,7 @@ class _MeiReader {
       if (control.child('fb') case final figuredBass?) {
         final figures = [
           for (final figure in figuredBass.childrenNamed('f'))
-            if (figure.deepText case final String text when text.isNotEmpty)
+            if (_figureText(figure) case final String text when text.isNotEmpty)
               text,
         ];
         final anchor = sourceId ?? _figuredBassAnchor(control, measure);
@@ -1385,6 +1385,14 @@ class _MeiReader {
         ));
       }
     }
+  }
+
+  static String _figureText(XmlNode figure) {
+    final text = figure.deepText;
+    final extender = figure.attributes['extender'];
+    return (extender == 'true' || extender == '1') && !text.endsWith('_')
+        ? '${text}_'
+        : text;
   }
 
   String? _figuredBassAnchor(XmlNode control, Measure measure) {

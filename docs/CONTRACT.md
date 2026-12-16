@@ -240,6 +240,11 @@ sounding at that beat, or the next note in the same staff, layer,
 and measure. Resolution uses tuplet-adjusted time. A timestamp with
 no suitable note produces no stack. An explicit `startid` preserves its
 event anchor. Export writes the resolved anchor as `startid`.
+A figured-bass row ending in `_` carries an extension line. A row
+containing only `_` draws the line without a figure. MEI uses
+`f extender="true"` and MusicXML uses `figure/extend`. The engraver
+draws a numbered extension from the figure to the next figured-bass
+column, or just beyond the figure when it is the last column.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

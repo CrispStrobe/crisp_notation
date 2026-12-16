@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve and engrave figured-bass extension lines in MEI and MusicXML.
 - Resolve timestamped MEI figured bass on the specified staff and layer.
 - Import MEI chord timing from gestural beats when written timing is absent.
 - Import MEI chord lengths from end timestamps across barlines and meter changes.

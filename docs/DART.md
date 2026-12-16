@@ -142,6 +142,9 @@ and `tstamp2.ges` can supply the length.
 MEI figured bass imports into `Score.figuredBass`. A timestamp selects
 the sounding or next bass note in the addressed layer of that measure.
 Each `FiguredBass` stores the note ID and the figures in top-to-bottom order.
+Use a trailing underscore to extend a figure, as in
+`FiguredBass(noteId, ['6_', '4'])`. Use `'_'` for a continuation row
+without a printed number. MEI and MusicXML preserve both forms.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

@@ -96,6 +96,8 @@ Chord labels supplied with gestural beat timestamps also survive
 conversion when the file supplies no written beat.
 MEI figured bass can use beat timestamps too. Conversion to MusicXML
 preserves the figure stack on the resolved bass note.
+Figured-bass extension lines travel between MEI and MusicXML and appear
+in staff rendering.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

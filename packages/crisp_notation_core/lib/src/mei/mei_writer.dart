@@ -456,14 +456,7 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
     controls.write('<arpeg startid="#$prefix${e.id}" '
         'order="${e.arpeggio == Arpeggio.down ? 'down' : 'up'}"/>');
   }
-  // Figured bass is `<harm>` wrapping an `<fb>` of `<f>` figures — the same
-  // control event chord symbols use, with structure inside instead of text.
-  for (final f in score.figuredBass) {
-    if (!measureIds.contains(f.noteId)) continue;
-    controls.write('<harm startid="#$prefix${f.noteId}"><fb>'
-        '${f.figures.map((x) => '<f>${_escape(x)}</f>').join()}'
-        '</fb></harm>');
-  }
+  _writeFiguredBass(controls, score, measureIds, prefix: prefix);
   for (final slur in score.slurs) {
     if (measureIds.contains(slur.startId)) {
       controls.write('<slur startid="#$prefix${slur.startId}" '
@@ -636,14 +629,7 @@ void _writeMeasure(
     controls.write('<arpeg startid="#${e.id}" '
         'order="${e.arpeggio == Arpeggio.down ? 'down' : 'up'}"/>');
   }
-  // Figured bass is `<harm>` wrapping an `<fb>` of `<f>` figures — the same
-  // control event chord symbols use, with structure inside instead of text.
-  for (final f in score.figuredBass) {
-    if (!measureIds.contains(f.noteId)) continue;
-    controls.write('<harm startid="#${f.noteId}"><fb>'
-        '${f.figures.map((x) => '<f>${_escape(x)}</f>').join()}'
-        '</fb></harm>');
-  }
+  _writeFiguredBass(controls, score, measureIds);
   for (final slur in score.slurs) {
     if (measureIds.contains(slur.startId)) {
       controls.write('<slur startid="#${slur.startId}" '
@@ -692,6 +678,25 @@ void _writeMeasure(
   }
   if (controls.isNotEmpty) out.writeln('        $controls');
   out.writeln('      </measure>');
+}
+
+void _writeFiguredBass(StringBuffer out, Score score, Set<String> measureIds,
+    {String prefix = ''}) {
+  for (final stack in score.figuredBass) {
+    if (!measureIds.contains(stack.noteId)) continue;
+    out.write('<harm startid="#${_escape('$prefix${stack.noteId}')}"><fb>');
+    for (final figure in stack.figures) {
+      if (figure == '_') {
+        out.write('<f extender="true"/>');
+      } else if (figure.endsWith('_')) {
+        final text = _escape(figure.substring(0, figure.length - 1));
+        out.write('<f extender="true">$text</f>');
+      } else {
+        out.write('<f>${_escape(figure)}</f>');
+      }
+    }
+    out.write('</fb></harm>');
+  }
 }
 
 Map<int, String> _harmonyControls(List<Score> parts, int measureCount,

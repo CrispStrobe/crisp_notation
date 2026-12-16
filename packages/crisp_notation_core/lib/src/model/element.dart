@@ -2304,6 +2304,8 @@ class FiguredBass {
   final String noteId;
 
   /// The figure rows, top to bottom (e.g. `['6', '4']` for a 6/4 chord).
+  /// A trailing underscore extends that row; `'_'` alone is a continuation
+  /// line without a printed figure.
   final List<String> figures;
 
   /// Creates a figured-bass stack on [noteId].

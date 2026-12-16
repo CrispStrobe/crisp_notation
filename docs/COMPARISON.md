@@ -123,6 +123,8 @@ Gestural start and end beats provide timing when the corresponding
 written timings are absent.
 MEI import also resolves timestamped figured bass to its staff and layer,
 and MusicXML conversion keeps the resulting stack on the bass note.
+The MEI and MusicXML codecs preserve continuation rows and extension
+lines following a printed figure.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary

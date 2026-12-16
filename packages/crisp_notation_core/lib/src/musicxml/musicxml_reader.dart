@@ -1324,16 +1324,20 @@ class _PartReader {
     final prefix = symbol[figure.childText('prefix')] ?? '';
     final number = figure.childText('figure-number') ?? '';
     final suffixRaw = figure.childText('suffix');
-    final hasExtend = figure.child('extend') != null;
-    // An extend-only figure (no number/accidental) is a held-figure line.
-    if (number.isEmpty && prefix.isEmpty && suffixRaw == null && hasExtend) {
+    final extend = figure.child('extend');
+    if (number.isEmpty &&
+        prefix.isEmpty &&
+        suffixRaw == null &&
+        extend != null) {
       return '_';
     }
+    final extension =
+        extend != null && extend.attributes['type'] != 'stop' ? '_' : '';
     // A slash/back-slash suffix is a slashed (raised) digit → trailing `\`.
     final slash =
         (suffixRaw == 'slash' || suffixRaw == 'back-slash') ? r'\' : '';
     final suffix = symbol[suffixRaw] ?? '';
-    return '$prefix$number$suffix$slash';
+    return '$prefix$number$suffix$slash$extension';
   }
 
   String _newId() => 'e${idOffset + _nextId++}';

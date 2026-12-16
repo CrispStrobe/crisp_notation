@@ -703,28 +703,29 @@ extension _Annotations on _LayoutBuilder {
       final centerX = (info.left + info.right) / 2;
       for (var row = 0; row < fb.figures.length; row++) {
         final y = topBaseline + row * rowHeight;
-        // A '_' row is a held figure: draw a horizontal extension line reaching
-        // the next figured-bass column (or this note's right edge if last).
-        if (fb.figures[row] == '_') {
-          final next = columnLefts.firstWhere(
-            (l) => l > info.left + 1e-6,
-            orElse: () => info.right,
-          );
-          final lineY = y - 0.5;
-          _addLine(
-              Point(info.left, lineY), Point(next, lineY), s.staffLineThickness,
-              elementId: fb.noteId);
-          continue;
-        }
-        final glyphs = _figuredBassGlyphs(fb.figures[row]);
-        if (glyphs.isEmpty) continue;
+        final figure = fb.figures[row];
+        final glyphs = _figuredBassGlyphs(figure);
         final widths = [for (final g in glyphs) _glyphWidth(g)];
         final total =
-            widths.fold(0.0, (a, b) => a + b) + 0.1 * (glyphs.length - 1);
+            widths.fold(0.0, (a, b) => a + b) + 0.1 * max(0, glyphs.length - 1);
         var x = centerX - total / 2;
         for (var k = 0; k < glyphs.length; k++) {
           _addGlyph(glyphs[k], x, y, elementId: fb.noteId);
           x += widths[k] + 0.1;
+        }
+
+        if (figure.endsWith('_')) {
+          final left = glyphs.isEmpty ? info.left : x;
+          final next =
+              columnLefts.where((l) => l > info.left + 1e-6).firstOrNull;
+          final right = next ??
+              (glyphs.isEmpty ? info.right : max(info.right, left + 0.5));
+          if (right > left) {
+            final lineY = y - 0.5;
+            _addLine(
+                Point(left, lineY), Point(right, lineY), s.staffLineThickness,
+                elementId: fb.noteId);
+          }
         }
       }
     }

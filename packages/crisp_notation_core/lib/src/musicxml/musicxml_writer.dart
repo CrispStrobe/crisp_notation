@@ -1696,10 +1696,9 @@ class _PartWriter {
   };
   static String _figureXml(String figure) {
     if (figure.isEmpty) return '<figure/>';
-    // A '_' row is a held-figure continuation: an empty figure with an extend.
-    if (figure == '_') return '<figure><extend/></figure>';
+    final hasExtension = figure.endsWith('_');
     final buf = StringBuffer('<figure>');
-    var rest = figure;
+    var rest = hasExtension ? figure.substring(0, figure.length - 1) : figure;
     final prefix = _figAccidental[rest.isEmpty ? '' : rest[0]];
     if (prefix != null) {
       buf.write('<prefix>$prefix</prefix>');
@@ -1723,6 +1722,7 @@ class _PartWriter {
     final number = rest.replaceAll(RegExp(r'[^0-9]'), '');
     if (number.isNotEmpty) buf.write('<figure-number>$number</figure-number>');
     if (suffix != null) buf.write('<suffix>$suffix</suffix>');
+    if (hasExtension) buf.write('<extend/>');
     return (buf..write('</figure>')).toString();
   }
 
