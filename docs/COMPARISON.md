@@ -62,7 +62,8 @@ sustained pitch has its own tie sign.
 [crisp_notation braille export](../packages/crisp_notation_core/lib/src/braille/braille_writer.dart) · [MuseScore tie logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2704)
 
 crisp_notation places a rest-anchored dynamic at the next note and
-positions hairpin endpoints on the affected notes.
+positions hairpin endpoints on the affected notes. A group of MusicXML
+dynamics keeps its order when exported to braille.
 [crisp_notation expression tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §22.3](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=185)
 
 crisp_notation writes a let-ring sign after each marked note or interval.

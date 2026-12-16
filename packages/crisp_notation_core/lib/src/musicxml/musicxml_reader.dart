@@ -853,12 +853,9 @@ class _PartReader {
   /// note (a grace's slur to its own principal then collapses and is dropped).
   final _graceSlurStarts = <String>[];
 
-  /// A dynamic read in a bar that ended before any note took it: the next
-  /// bar's first note gets it (see `_readMeasure`).
-  String? _carriedDynamic;
-
-  /// Whether [_carriedDynamic] stands over the staff.
-  var _carriedDynamicAbove = false;
+  /// Dynamics waiting for a visible note or rest, potentially in the next bar.
+  final _pendingDynamics = <(DynamicLevel, bool)>[];
+  static final _dynamicLevels = DynamicLevel.values.asNameMap();
 
   /// Stated beams (`<beam number="1">`): the groups read so far, and per voice
   /// the stretch still open — its first and latest note and their bars. A
@@ -1437,13 +1434,6 @@ class _PartReader {
                 .any((g) => g.midiNumber == pendingGraces[i].midiNumber))
               i,
         };
-    // A dynamic waits for the next NOTE (layout draws dynamics on notes); one
-    // written before a rest at a bar's end carries into the next bar instead
-    // of being dropped.
-    String? pendingDynamic = _carriedDynamic;
-    var pendingDynamicAbove = _carriedDynamicAbove;
-    _carriedDynamic = null;
-    _carriedDynamicAbove = false;
     // Harmony before the next note or rest, with bar-relative onsets.
     final pendingChords = <(
       ({
@@ -1812,10 +1802,18 @@ class _PartReader {
           }
         case 'direction':
           if (!_isForStaff(node)) break;
-          final dynamicsNode = _directionChild(node, 'dynamics');
-          if (dynamicsNode != null && dynamicsNode.children.isNotEmpty) {
-            pendingDynamic = dynamicsNode.children.first.name;
-            pendingDynamicAbove = node.attributes['placement'] == 'above';
+          final dynamics = node
+              .childrenNamed('direction-type')
+              .expand((type) => type.childrenNamed('dynamics'))
+              .toList();
+          for (final group in dynamics) {
+            final placement =
+                group.attributes['placement'] ?? node.attributes['placement'];
+            for (final mark in group.children) {
+              if (_dynamicLevels[mark.name] case final level?) {
+                _pendingDynamics.add((level, placement == 'above'));
+              }
+            }
           }
           final wedge = _directionChild(node, 'wedge');
           if (wedge != null) {
@@ -1846,7 +1844,7 @@ class _PartReader {
             final onset = tempoOnset(
                 sound?.child('offset') ?? (affectsTempo ? offset : null));
             recordTempo(t, onset);
-            if (words.isNotEmpty && dynamicsNode == null) {
+            if (words.isNotEmpty && dynamics.isEmpty) {
               tempoWords.add((_measures.length, onset, words));
             }
           }
@@ -1858,7 +1856,7 @@ class _PartReader {
           // annotation — ALL of the direction's runs, not just the first.
           if (words.isNotEmpty &&
               _navigationOf(node) == null &&
-              dynamicsNode == null) {
+              dynamics.isEmpty) {
             final wordsNode = _directionChild(node, 'words');
             pendingAnnotations.add((
               words,
@@ -2114,17 +2112,6 @@ class _PartReader {
                   rehearsal: rehearsal));
             }
             pendingAnnotations.clear();
-            // So does a dynamic: it lays out under the rest, and consecutive
-            // dynamics over rests (a LilyPond Dynamics line) no longer
-            // collapse onto the next note.
-            final level = pendingDynamic == null
-                ? null
-                : DynamicLevel.values.asNameMap()[pendingDynamic];
-            if (level != null) {
-              _dynamics
-                  .add(DynamicMarking(id, level, above: pendingDynamicAbove));
-            }
-            pendingDynamic = null;
           } else {
             at = place(
               voiceIndex,
@@ -2172,14 +2159,6 @@ class _PartReader {
             pendingGraces = <Pitch>[];
             pendingGraceStyle = GraceStyle.acciaccatura;
             pendingGraceTies = <int>{};
-            if (pendingDynamic != null) {
-              final level = DynamicLevel.values.asNameMap()[pendingDynamic];
-              if (level != null) {
-                _dynamics
-                    .add(DynamicMarking(id, level, above: pendingDynamicAbove));
-              }
-              pendingDynamic = null;
-            }
             for (final (text, placement, italic, bold, rehearsal)
                 in pendingAnnotations) {
               _annotations.add(Annotation(id, text,
@@ -2208,9 +2187,15 @@ class _PartReader {
             final lv = _laissezVibrerOf(node, id);
             if (lv != null) _laissezVibrer.add(lv);
           }
-          if (!hidden && pendingChords.isNotEmpty) {
-            final onset = noteStart * Fraction(1, 4);
-            bindPendingChords((_) => (id, onset));
+          if (!hidden) {
+            for (final (level, above) in _pendingDynamics) {
+              _dynamics.add(DynamicMarking(id, level, above: above));
+            }
+            _pendingDynamics.clear();
+            if (pendingChords.isNotEmpty) {
+              final onset = noteStart * Fraction(1, 4);
+              bindPendingChords((_) => (id, onset));
+            }
           }
           // Placed into gap rests, it takes their time rather than adding.
           if (fill == null) {
@@ -2343,8 +2328,6 @@ class _PartReader {
     // The bar's whole-measure rest stays: it anchors any text, tempo or
     // dynamic set on the silent stretch (#11 — "Adagio" over bar 1 of a part
     // that opens with eight bars' rest). Dropping it crashed layout.
-    _carriedDynamic = pendingDynamic;
-    _carriedDynamicAbove = pendingDynamicAbove;
     // A `:|` closes an ending even when the file forgets its stop.
     _openVolta = voltaCloses || endRepeat ? null : volta;
     _openVoltaNumbers = _openVolta == null ? const [] : voltaNumbers;

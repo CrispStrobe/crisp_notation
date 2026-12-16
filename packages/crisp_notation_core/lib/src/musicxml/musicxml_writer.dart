@@ -793,9 +793,13 @@ class _PartWriter {
     }
     return map;
   }();
-  late final Map<String, DynamicMarking> _dynamicsById = {
-    for (final marking in score.dynamics) marking.elementId: marking,
-  };
+  late final Map<String, List<DynamicMarking>> _dynamicsById = () {
+    final map = <String, List<DynamicMarking>>{};
+    for (final marking in score.dynamics) {
+      (map[marking.elementId] ??= []).add(marking);
+    }
+    return map;
+  }();
   late final Map<String, JazzArticulation> _jazzById = {
     for (final mark in score.jazzMarks) mark.noteId: mark.type,
   };
@@ -1234,8 +1238,7 @@ class _PartWriter {
       ]);
 
       if (id != null) {
-        final marking = _dynamicsById[id];
-        if (marking != null) {
+        for (final marking in _dynamicsById[id] ?? const <DynamicMarking>[]) {
           final placement = marking.above ? ' placement="above"' : '';
           out.writeln('      <direction$placement><direction-type><dynamics>'
               '<${marking.level.name}/></dynamics></direction-type>'

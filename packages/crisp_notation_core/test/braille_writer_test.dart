@@ -1297,6 +1297,37 @@ void main() {
       expect(scoreToBraille(score), scoreToBraille(plain));
     });
 
+    test('MusicXML preserves multiple dynamics at one anchor', () {
+      const source = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <direction placement="above">
+      <direction-type><dynamics><ppp/><sfz/></dynamics></direction-type>
+      <direction-type><dynamics placement="below"><ff/></dynamics></direction-type>
+    </direction>
+    <direction><direction-type><dynamics><fff/></dynamics></direction-type></direction>
+    <note><rest/><duration>1</duration><type>quarter</type></note>
+    <note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>1</duration><type>quarter</type></note>
+  </measure></part>
+</score-partwise>''';
+      final score = scoreFromMusicXml(source);
+      final restId = score.measures.single.elements.first.id!;
+      expect(score.dynamics, [
+        DynamicMarking(restId, DynamicLevel.ppp, above: true),
+        DynamicMarking(restId, DynamicLevel.sfz, above: true),
+        DynamicMarking(restId, DynamicLevel.ff),
+        DynamicMarking(restId, DynamicLevel.fff),
+      ]);
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(imported.dynamics, score.dynamics);
+      const expected = '⠧⠜⠏⠏⠏⠜⠎⠋⠵⠜⠋⠋⠜⠋⠋⠋⠐⠹';
+      expect(scoreToBraille(score), expected);
+      expect(scoreToBraille(imported), expected);
+    });
+
     test('MusicXML dynamics and hairpin anchors convert to braille', () {
       final score = Score.simple(
         notes: 'c4:q d4 e4 f4',

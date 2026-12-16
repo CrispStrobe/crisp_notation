@@ -108,6 +108,8 @@ the same cell with an octave mark. Octaves 0 and 8 use doubled end signs.
 Braille places a dynamic at the affected note. A dynamic anchored to a
 rest moves to the next note in the voice. Hairpin signs enclose
 the notes in the wedge's range, through any intervening rests.
+MusicXML round trips preserve multiple supported dynamics at one anchor,
+including each mark's order and placement above or below the staff.
 The next pitched note after a word sign receives an octave mark.
 Braille places bowing before an arpeggio, then writes staccato or staccatissimo,
 accents, and tenuto before the affected note's accidental and octave sign.
