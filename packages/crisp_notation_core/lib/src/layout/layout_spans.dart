@@ -607,6 +607,7 @@ extension _Spans on _LayoutBuilder {
         if (info.id != null) info.id!: info,
     };
     final trWidth = _glyphWidth(SmuflGlyph.ornamentTrill);
+    final trBox = meta.bBoxOf(SmuflGlyph.ornamentTrill);
     final wiggleWidth = _glyphWidth(SmuflGlyph.wiggleTrill);
     for (final trill in score.trillExtensions) {
       final start = infoOf[trill.startId];
@@ -631,6 +632,10 @@ extension _Spans on _LayoutBuilder {
       // The `tr` sits over the start note; its baseline is ~0.7 below the top.
       _addGlyph(SmuflGlyph.ornamentTrill, left, y + 0.9,
           elementId: trill.startId);
+      if (trill.auxiliaryAlter case final alter?) {
+        _layoutTrillAccidental(alter, left + trBox.swX + trBox.width / 2,
+            y + 0.9 - trBox.height, trill.startId);
+      }
       // Wavy line from after the `tr` to the span end, tiling wiggle segments.
       var x = left + trWidth + 0.1;
       while (x + wiggleWidth <= right + 0.05) {

@@ -824,9 +824,12 @@ class _PartWriter {
     for (var i = 0; i < score.glissandos.length; i++)
       score.glissandos[i].startId: '${i % 6 + 1}',
   };
-  late final Map<String, String> _trillStartsById = {
+  late final Map<String, (String, int?)> _trillStartsById = {
     for (var i = 0; i < score.trillExtensions.length; i++)
-      score.trillExtensions[i].startId: '${i % 6 + 1}',
+      score.trillExtensions[i].startId: (
+        '${i % 6 + 1}',
+        score.trillExtensions[i].auxiliaryAlter
+      ),
   };
   late final Map<String, String> _trillStopsById = {
     for (var i = 0; i < score.trillExtensions.length; i++)
@@ -1516,20 +1519,20 @@ class _PartWriter {
     if (element.articulations.contains(Articulation.fermata)) {
       parts.add('<fermata/>');
     }
+    final wavyStart = id == null ? null : _trillStartsById[id];
+    final auxiliary = element.ornament?.trillAccidentalAlter;
     final ornamentTag = switch (element.ornament) {
-      Ornament.trill => '<trill-mark/>',
+      Ornament.trill ||
+      Ornament.trillSharp ||
+      Ornament.trillFlat ||
+      Ornament.trillNatural =>
+        wavyStart == null
+            ? '<trill-mark/>${_trillAccidentalMark(auxiliary)}'
+            : '',
       Ornament.shortTrill => '<inverted-mordent/>',
       Ornament.mordent => '<mordent/>',
       Ornament.turn => '<turn/>',
       Ornament.invertedTurn => '<inverted-turn/>',
-      // A trill-with-accidental: a trill-mark plus an accidental-mark above.
-      Ornament.trillSharp =>
-        '<trill-mark/><accidental-mark placement="above">sharp</accidental-mark>',
-      Ornament.trillFlat =>
-        '<trill-mark/><accidental-mark placement="above">flat</accidental-mark>',
-      Ornament.trillNatural =>
-        '<trill-mark/><accidental-mark placement="above">natural'
-            '</accidental-mark>',
       null => '',
     };
     final tremoloTag = element.tremolo == null
@@ -1538,10 +1541,9 @@ class _PartWriter {
     // Extended-trill wavy lines (a trill-mark + wavy-line start on the first
     // note, a wavy-line stop on the last).
     final wavyTag = StringBuffer();
-    final wavyStart = id == null ? null : _trillStartsById[id];
-    if (wavyStart != null) {
-      if (ornamentTag.isEmpty) wavyTag.write('<trill-mark/>');
-      wavyTag.write('<wavy-line type="start" number="$wavyStart"/>');
+    if (wavyStart case (final number, final alter)) {
+      wavyTag.write('<trill-mark/>${_trillAccidentalMark(alter ?? auxiliary)}'
+          '<wavy-line type="start" number="$number"/>');
     }
     final wavyStop = id == null ? null : _trillStopsById[id];
     if (wavyStop != null) {
@@ -1693,6 +1695,11 @@ class _PartWriter {
         NoteheadShape.slash => 'slash',
         NoteheadShape.circleX => 'circle-x',
       };
+
+  static String _trillAccidentalMark(int? alter) => alter == null
+      ? ''
+      : '<accidental-mark placement="above">${_accidentalName(alter)}'
+          '</accidental-mark>';
 
   static String _accidentalName(int alter) => switch (alter) {
         2 => 'double-sharp',

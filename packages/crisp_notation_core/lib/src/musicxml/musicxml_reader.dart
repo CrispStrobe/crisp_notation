@@ -925,7 +925,7 @@ class _PartReader {
   final _openPortamento = <String, String>{};
   final _cueNoteIds = <String>[];
   final _portamentos = <Portamento>[];
-  final _openTrills = <String, String>{};
+  final _openTrills = <String, (String, int?)>{};
 
   /// Pedals and ottavas awaiting a note, then bound to one with its voice.
   /// Same story as the wedges above: predicting `e{nextId}` can land on a rest,
@@ -3032,6 +3032,36 @@ class _PartReader {
     return null;
   }
 
+  int? _trillAuxiliaryAlter(XmlNode ornaments, XmlNode start) {
+    final marks = ornaments.children;
+    final index = marks.indexOf(start);
+    var before = index - 1;
+    while (before >= 0 && marks[before].name == 'accidental-mark') {
+      before--;
+    }
+    // The accidental can belong to the wavy-line start or to the
+    // immediately preceding trill-mark.
+    final attachedToLine = marks
+        .skip(index + 1)
+        .takeWhile((mark) => mark.name == 'accidental-mark');
+    final attachedToTrill = before >= 0 && marks[before].name == 'trill-mark'
+        ? marks.getRange(before + 1, index)
+        : const <XmlNode>[];
+    for (final mark in [...attachedToLine, ...attachedToTrill]) {
+      if (mark.attributes['placement'] == 'below') continue;
+      final alter = switch (mark.text.trim()) {
+        'double-sharp' || 'sharp-sharp' => 2,
+        'sharp' => 1,
+        'natural' => 0,
+        'flat' => -1,
+        'flat-flat' => -2,
+        _ => null,
+      };
+      if (alter != null) return alter;
+    }
+    return null;
+  }
+
   /// The note's `<slur>` marks as `(type, number)`, in document order.
   List<(String, String)> _slurMarks(XmlNode note) => [
         for (final notations in _notations(note))
@@ -3107,11 +3137,12 @@ class _PartReader {
           final number = wavy.attributes['number'] ?? '1';
           switch (wavy.attributes['type']) {
             case 'start':
-              _openTrills[number] = id;
+              _openTrills[number] = (id, _trillAuxiliaryAlter(ornaments, wavy));
             case 'stop':
               final start = _openTrills.remove(number);
               if (start != null) {
-                _trillExtensions.add(TrillExtension(start, id));
+                _trillExtensions.add(
+                    TrillExtension(start.$1, id, auxiliaryAlter: start.$2));
               }
           }
         }

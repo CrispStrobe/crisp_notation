@@ -354,21 +354,25 @@ String _articulationPrefix(NoteElement note) {
   ].join();
 }
 
-String _ornamentCells(Ornament? ornament, bool? extendedTrill) {
+String _ornamentCells(
+    Ornament? ornament, ({bool continues, int? auxiliaryAlter})? extension) {
   // The auxiliary accidental belongs to the ornament, so it leaves the
   // written note's accidental state intact.
-  final auxiliary = ornament?.trillAccidentalAlter;
+  final ornamentAlter = ornament?.trillAccidentalAlter;
+  final auxiliary =
+      _accidentalCells(extension?.auxiliaryAlter ?? ornamentAlter);
   final cells = switch (ornament) {
     null => '',
     Ornament.shortTrill => '⠐⠖',
     Ornament.mordent => '⠐⠖⠇',
     Ornament.turn => '⠠⠲',
     Ornament.invertedTurn => '⠠⠲⠇',
-    _ => '${_accidentalCells(auxiliary)}⠖',
+    _ => '$auxiliary⠖',
   };
-  if (extendedTrill == null) return cells;
-  final trill = ornament == Ornament.trill || auxiliary != null ? '' : '⠖';
-  final continuation = extendedTrill ? '⠄⠄' : '';
+  if (extension == null) return cells;
+  final trill =
+      ornament == Ornament.trill || ornamentAlter != null ? '' : '$auxiliary⠖';
+  final continuation = extension.continues ? '⠄⠄' : '';
   return '$cells$trill$continuation';
 }
 
@@ -435,20 +439,22 @@ Map<String, int> _noteOrder(Score score) => {
         if (element is NoteElement && element.id != null) element.id!: index,
     };
 
-(Map<String, bool>, Set<String>) _trillMarks(Score score) {
+(Map<String, ({bool continues, int? auxiliaryAlter})>, Set<String>) _trillMarks(
+    Score score) {
   if (score.trillExtensions.isEmpty) return (const {}, const {});
   final order = _noteOrder(score);
-  final starts = <String, bool>{};
+  final starts = <String, ({bool continues, int? auxiliaryAlter})>{};
   final ends = <String>{};
   for (final trill in score.trillExtensions) {
     final start = order[trill.startId];
     final end = order[trill.endId];
     if (start == null || end == null || start > end) continue;
+    final mark = (continues: start < end, auxiliaryAlter: trill.auxiliaryAlter);
     if (start < end) {
-      starts[trill.startId] = true;
+      starts[trill.startId] = mark;
       ends.add(trill.endId);
     } else {
-      starts.putIfAbsent(trill.startId, () => false);
+      starts.putIfAbsent(trill.startId, () => mark);
     }
   }
   return (starts, ends);

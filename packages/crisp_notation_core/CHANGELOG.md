@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve auxiliary accidentals on MusicXML trill lines in MusicXML, staff layout, and braille output.
 - Preserve extended trill lines across notes and barlines in braille exports.
 - Preserve grace pitches, short and long appoggiatura signs, and grace ties in braille exports.
 - Preserve note-attached trills, trill accidentals, mordents, and turns in braille exports.

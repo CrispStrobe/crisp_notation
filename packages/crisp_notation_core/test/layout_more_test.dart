@@ -821,6 +821,22 @@ void main() {
       // The wavy line tiles several segments across the span.
       expect(wiggles.length, greaterThanOrEqualTo(2));
     });
+
+    test('draws the auxiliary accidental above the trill glyph', () {
+      final score = Score.simple(notes: 'c5:h d5:h').copyWith(
+        trillExtensions: const [
+          TrillExtension('e0', 'e1', auxiliaryAlter: -2),
+        ],
+      );
+      final layout = layoutOf(score);
+      final tr = layout.primitives
+          .whereType<GlyphPrimitive>()
+          .singleWhere((g) => g.smuflName == SmuflGlyph.ornamentTrill);
+      final accidental = taggedAccidentalsOf(layout).single;
+      expect(accidental.smuflName, SmuflGlyph.accidentalDoubleFlat);
+      expect(accidental.position.y, lessThan(tr.position.y));
+      expect(accidental.elementId, 'e0');
+    });
   });
 
   group('palm mute / let ring / vibrato on the notation staff', () {

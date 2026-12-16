@@ -615,6 +615,29 @@ K. 545</credit-words>
           isTrue);
     });
 
+    test('a trill line retains an accidental on its trill mark or start', () {
+      final score = Score.simple(notes: 'c5:h d5:h').copyWith(
+        trillExtensions: const [
+          TrillExtension('e0', 'e1', auxiliaryAlter: 0),
+        ],
+      );
+      final xml = scoreToMusicXml(score);
+      const mark =
+          '<accidental-mark placement="above">natural</accidental-mark>';
+      const start = '<wavy-line type="start" number="1"/>';
+      expect(xml, contains('$mark$start'));
+      for (final notation in [
+        xml,
+        xml.replaceFirst('$mark$start', '$start$mark')
+      ]) {
+        final back = scoreFromMusicXml(notation);
+        expect(back.trillExtensions, score.trillExtensions);
+        expect((back.measures.first.elements.first as NoteElement).ornament,
+            isNull);
+        expect(scoreToMusicXml(back), contains('$mark$start'));
+      }
+    });
+
     test('laissez-vibrer ties round-trip through MusicXML', () {
       final base = Score.simple(notes: 'c4:q d4 e4 f4');
       final score = Score(

@@ -568,7 +568,11 @@ void main() {
           bar.elements.last,
         ]),
       ]);
-      expect(scoreToBraille(score), '⠩⠖⠄⠄⠐⠹⠱⠜⠄');
+      const expected = '⠩⠖⠄⠄⠐⠹⠱⠜⠄';
+      expect(scoreToBraille(score), expected);
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(imported.trillExtensions.single.auxiliaryAlter, 1);
+      expect(scoreToBraille(imported), expected);
     });
 
     test('an octave chord uses the octave interval sign', () {

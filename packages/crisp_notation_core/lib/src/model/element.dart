@@ -2389,18 +2389,26 @@ class TrillExtension {
   /// Id of the last note the wavy line reaches (inclusive).
   final String endId;
 
+  /// Written chromatic alteration of the upper auxiliary, from -2 to 2.
+  /// Null means there is no explicit accidental on the trill.
+  final int? auxiliaryAlter;
+
   /// Creates an extended-trill span from [startId] to [endId].
-  const TrillExtension(this.startId, this.endId);
+  const TrillExtension(this.startId, this.endId, {this.auxiliaryAlter})
+      : assert(auxiliaryAlter == null ||
+            (auxiliaryAlter >= -2 && auxiliaryAlter <= 2));
 
   @override
   bool operator ==(Object other) =>
       other is TrillExtension &&
       other.startId == startId &&
-      other.endId == endId;
+      other.endId == endId &&
+      other.auxiliaryAlter == auxiliaryAlter;
 
   @override
-  int get hashCode => Object.hash(startId, endId);
+  int get hashCode => Object.hash(startId, endId, auxiliaryAlter);
 
   @override
-  String toString() => 'TrillExtension($startId -> $endId)';
+  String toString() => 'TrillExtension($startId -> $endId'
+      '${auxiliaryAlter == null ? '' : ', auxiliaryAlter: $auxiliaryAlter'})';
 }
