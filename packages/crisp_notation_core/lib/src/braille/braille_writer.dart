@@ -62,6 +62,13 @@ String scoreToBraille(Score score) {
       previous = null;
     }
     final elements = measure.elements;
+    final count = measure.multiRest;
+    // A collapsed import can retain a rest as an anchor. Write the run once
+    // while still visiting any retained anchors for expression marks.
+    final restRun = count != null && elements.every((e) => e is RestElement)
+        ? _multiRestCells(count)
+        : null;
+    if (restRun != null && elements.isEmpty) buffer.write(restRun);
     final tupletMarks = _tupletMarks(measure);
     for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
@@ -148,9 +155,14 @@ String scoreToBraille(Score score) {
           previous = ref;
           incomingTies = tied;
         case RestElement():
-          _writeMusicCells(buffer, '$tuplet${_restCell(element.duration.base)}',
-              afterWordSign: afterWordSign);
-          buffer.write(_augmentationDots(element.duration.dots));
+          if (restRun == null) {
+            _writeMusicCells(
+                buffer, '$tuplet${_restCell(element.duration.base)}',
+                afterWordSign: afterWordSign);
+            buffer.write(_augmentationDots(element.duration.dots));
+          } else if (i == 0) {
+            _writeMusicCells(buffer, restRun, afterWordSign: afterWordSign);
+          }
           buffer.write(slurAfter);
           incomingTies = const {};
       }
@@ -161,6 +173,7 @@ String scoreToBraille(Score score) {
         previous = null;
       }
     }
+    if (restRun != null && count! >= 4) previous = null;
     if (measure.endRepeat) {
       buffer.write('⠣⠆');
       previous = null;
@@ -173,6 +186,13 @@ String scoreToBraille(Score score) {
     out.write(music);
   }
   return out.toString();
+}
+
+String _multiRestCells(int count) {
+  final wholeRest = _restCell(DurationBase.whole);
+  return count < 4
+      ? wholeRest * count
+      : '$_numberSign${_upperDigits(count)}$wholeRest';
 }
 
 /// Renders a multi-part [score] section-by-section: each part's braille in turn,

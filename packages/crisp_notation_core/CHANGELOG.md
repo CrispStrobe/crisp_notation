@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve the counts of multi-measure rests in braille exports.
 - Preserve written repeat signs and numbered endings in braille exports.
 - Write braille tuplet signs for visible groups, including nested and mixed tuplets.
 - Preserve braille accidental carry and cancellation within bars, across ties, and at key changes.

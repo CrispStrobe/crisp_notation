@@ -123,6 +123,9 @@ intervals and unisons. Within each section, spaces separate measures on a
 continuous line.
 An accidental applies to its written pitch until the next bar or a
 cancellation. A tied pitch keeps its alteration through the tie.
+Compressed rests keep their measure counts. Multipart MusicXML keeps
+silent bars separate to preserve alignment across staves. Use `--single`
+to export the first staff with its compressed rests.
 
 ## Render an image or a page
 

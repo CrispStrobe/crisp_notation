@@ -77,6 +77,10 @@ from the model's pass numbers. Both crisp_notation and MuseScore reset
 octave context at a numbered ending.
 [crisp_notation repeat tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore volta writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2848)
 
+Both braille writers use repeated whole-rest cells for two or three
+measures of silence and a numbered whole-rest cell for longer rest runs.
+[crisp_notation rest tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore multi-measure rest writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2439)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

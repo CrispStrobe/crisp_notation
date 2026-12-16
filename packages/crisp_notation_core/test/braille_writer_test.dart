@@ -161,6 +161,32 @@ void main() {
       expect(scoreToBraille(Score.simple(notes: 'r:e')), cell([1, 3, 4, 6]));
     });
 
+    test('multi-measure rests preserve their count and reset octave after four',
+        () {
+      final score = Score.simple(
+        notes: 'c4:q | !mrest=2 | d4 | !mrest=3 | e4 | !mrest=4 | f4',
+      );
+      expect(scoreToBraille(score), '⠐⠹ ⠍⠍ ⠱ ⠍⠍⠍ ⠫ ⠼⠙⠍ ⠐⠻');
+    });
+
+    test('a rest anchor does not add another rest to a numbered run', () {
+      final base = Score.simple(notes: 'c4:q | r:h | d4:q');
+      final score = base.copyWith(measures: [
+        base.measures.first,
+        base.measures[1].copyWith(multiRest: 12, endRepeat: true),
+        base.measures.last,
+      ]);
+      expect(scoreToBraille(score), '⠐⠹ ⠼⠁⠃⠍⠣⠆ ⠐⠱');
+    });
+
+    test('ABC and single-staff MusicXML import preserve a rest run in braille',
+        () {
+      final abc = scoreFromAbc('X:1\nM:3/4\nL:1/4\nK:C\nC3 | Z4 | D3 |]\n');
+      const expected = '⠼⠉⠲ ⠐⠝⠄ ⠼⠙⠍ ⠐⠕⠄';
+      expect(scoreToBraille(abc), expected);
+      expect(scoreToBraille(scoreFromMusicXml(scoreToMusicXml(abc))), expected);
+    });
+
     test('a triplet sign precedes the first rest or note of a group', () {
       final score = Score.simple(notes: '3[r:e c4+e4 d4] g4:q');
       expect(scoreToBraille(score), '⠆⠭⠐⠋⠬⠑⠳');
