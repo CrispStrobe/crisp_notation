@@ -228,7 +228,10 @@ entry order. Offsets outside the measure use the original anchor.
 MusicXML import attaches harmony to the next visible note or rest on its
 assigned staff, with the top staff as the default. It measures the
 `<offset>` from the MusicXML cursor at the harmony, then stores the
-difference from the anchor's onset. Export writes the staff number
+difference from the anchor's onset. If no visible event follows, import
+uses the first voice with visible events in that measure. It chooses the
+last event starting at or before the harmony's onset, or the first event
+if the harmony starts earlier. Export writes the staff number
 when multiple staves share one MusicXML part.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies

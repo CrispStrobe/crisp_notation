@@ -363,6 +363,38 @@ m = \relative c' { c4 r4 r2 }
       check(multiPartScoreFromMusicXml(written));
     });
 
+    test('MusicXML preserves harmony written after the last event', () {
+      const source = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>2</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch>
+        <duration>4</duration><type>half</type></note>
+      <note><rest/><duration>4</duration><type>half</type></note>
+      <harmony><root><root-step>F</root-step></root><kind>major</kind>
+        <offset>-6</offset></harmony>
+      <harmony><root><root-step>G</root-step></root><kind>dominant</kind>
+        <offset>-3</offset></harmony>
+    </measure>
+    <measure number="2"><note><rest measure="yes"/><duration>8</duration>
+      <type>whole</type></note></measure>
+  </part>
+</score-partwise>''';
+      final score = scoreFromMusicXml(source);
+      final expected = [(Fraction(1, 4), 'F'), (Fraction(5, 8), 'G7')];
+      expect(placed(score), expected);
+      expect(score.chordSymbols.map((chord) => chord.elementId),
+          score.measures.first.elements.map((element) => element.id));
+      final braille = scoreToBraille(score);
+      expect(braille, contains('⠤⠠⠋⠤⠠⠛⠼⠛'));
+      final imported = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(placed(imported), expected);
+      expect(scoreToBraille(imported), braille);
+    });
+
     test('MuseScore keeps offsets with <location>', () {
       final mscx = scoreToMscx(halves(timed));
       expect(mscx, contains('<location><fractions>1/4</fractions>'));

@@ -1421,7 +1421,7 @@ class _PartReader {
     var pendingDynamicAbove = _carriedDynamicAbove;
     _carriedDynamic = null;
     _carriedDynamicAbove = false;
-    // Harmony before the next note or rest, with absolute onsets in quarters.
+    // Harmony before the next note or rest, with bar-relative onsets.
     final pendingChords = <(
       ({
         Pitch root,
@@ -1431,6 +1431,21 @@ class _PartReader {
       }),
       Fraction
     )>[];
+    void bindPendingChords((String, Fraction) Function(Fraction) anchorAt) {
+      for (final (chord, onset) in pendingChords) {
+        final (id, anchorOnset) = anchorAt(onset);
+        _chordSymbols.add(ChordSymbol(
+          id,
+          chord.root,
+          chord.quality,
+          bass: chord.bass,
+          offset: onset - anchorOnset,
+          degrees: chord.degrees,
+        ));
+      }
+      pendingChords.clear();
+    }
+
     // Every text direction before the next note, each with its own
     // placement ("dolce" below and "Allegro" above can share a note).
     final pendingAnnotations =
@@ -1872,8 +1887,8 @@ class _PartReader {
         case 'harmony':
           if (!_isForStaff(node)) break;
           if (_chordSymbolOf(node) case final chord?) {
-            pendingChords
-                .add((chord, positionWithOffset(node.child('offset'))));
+            final onset = positionWithOffset(node.child('offset'));
+            pendingChords.add((chord, onset * Fraction(1, 4)));
           }
         case 'figured-bass':
           pendingFigures = [
@@ -2197,20 +2212,9 @@ class _PartReader {
             final lv = _laissezVibrerOf(node, id);
             if (lv != null) _laissezVibrer.add(lv);
           }
-          if (!hidden) {
-            for (final (chord, onset) in pendingChords) {
-              _chordSymbols.add(
-                ChordSymbol(
-                  id,
-                  chord.root,
-                  chord.quality,
-                  bass: chord.bass,
-                  offset: (onset - noteStart) * Fraction(1, 4),
-                  degrees: chord.degrees,
-                ),
-              );
-            }
-            pendingChords.clear();
+          if (!hidden && pendingChords.isNotEmpty) {
+            final onset = noteStart * Fraction(1, 4);
+            bindPendingChords((_) => (id, onset));
           }
           // Placed into gap rests, it takes their time rather than adding.
           if (fill == null) {
@@ -2418,6 +2422,25 @@ class _PartReader {
         pickup: pickup,
       ),
     );
+    if (pendingChords.isNotEmpty) {
+      // Some files put harmony after the notes and use offsets to point back
+      // into the bar. Find an anchor in the first voice with written events.
+      final measure = _measures.last;
+      for (final (voice, events) in voiceLists.indexed) {
+        var onset = Fraction.zero;
+        final anchors = <(String, Fraction)>[];
+        for (final (index, event) in events.indexed) {
+          if (event.id case final id?) anchors.add((id, onset));
+          onset += measure.effectiveDurationAt(index, voice: voice);
+        }
+        if (anchors.isEmpty) continue;
+        bindPendingChords((time) => anchors.lastWhere(
+              (anchor) => anchor.$2 <= time,
+              orElse: () => anchors.first,
+            ));
+        break;
+      }
+    }
   }
 
   /// Adds a hidden [TupletSpan] over each run of notes whose

@@ -168,7 +168,8 @@ The export preserves the written qualities, altered degrees, and slash
 basses. It uses tuplet-adjusted durations to place timed entries and
 marks chords that start partway through a note or rest. MusicXML
 round trips keep the staff assignment and the harmony onset even when a
-cursor movement intervenes before the written anchor.
+cursor movement intervenes before the written anchor. A trailing harmony
+with an offset back into the measure also keeps its onset.
 [crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §23](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=194) · [Music Braille Code §27](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=221)
 [crisp_notation MusicXML timing tests](../packages/crisp_notation_core/test/chord_symbol_timing_test.dart)
 
