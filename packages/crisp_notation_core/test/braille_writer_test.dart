@@ -639,6 +639,34 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('tremolo cells specify the subdivision including the written flags',
+        () {
+      final score = Score.simple(notes: 'c4:q d4:e e4:q f4:q g4:q');
+      final bar = score.measures.single;
+      final marked = score.copyWith(measures: [
+        bar.copyWith(elements: [
+          for (final (index, note) in bar.elements.indexed)
+            (note as NoteElement).copyWith(tremolo: index == 1 ? 1 : index + 1),
+        ]),
+      ]);
+      const expected = '⠐⠹⠘⠃⠑⠘⠇⠫⠘⠂⠻⠘⠅⠳⠘⠄';
+      expect(scoreToBraille(marked), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(marked))), expected);
+    });
+
+    test('chord tremolo follows fingerings and precedes slurs and ties', () {
+      final score = Score.simple(notes: 'c4+e4:q.=1,3~( c4+e4:e)');
+      final bar = score.measures.single;
+      final marked = score.copyWith(measures: [
+        bar.copyWith(elements: [
+          (bar.elements.first as NoteElement).copyWith(tremolo: 2),
+          bar.elements.last,
+        ]),
+      ]);
+      expect(scoreToBraille(marked), '⠐⠫⠄⠇⠬⠁⠘⠇⠉⠨⠉⠋⠬');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

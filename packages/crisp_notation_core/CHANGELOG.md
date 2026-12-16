@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write repeated-note and repeated-chord tremolos in braille exports.
 - Preserve MusicXML chord fingerings on their individual noteheads through MusicXML and braille exports.
 - Write note and chord fingerings, open strings, and left-hand thumb signs in braille exports.
 - Preserve glissandos and portamentos across notes and barlines in braille exports.

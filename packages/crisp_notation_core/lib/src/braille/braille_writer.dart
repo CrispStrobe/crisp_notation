@@ -244,6 +244,7 @@ String scoreToBraille(Score score) {
             }
             previousTone = tone;
           }
+          buffer.write(_tremoloCells(element));
           buffer.write(slurAfter);
           buffer.write(slide);
           if (chordTie) {
@@ -375,6 +376,20 @@ String _fingeringCell(int finger) => switch (finger) {
       4 => '⠂',
       _ => '',
     };
+
+String _tremoloCells(NoteElement note) {
+  final strokes = note.tremolo;
+  if (strokes == null || strokes <= 0) return '';
+  // The strokes add to the flags or beams already in the written value.
+  return switch (note.duration.base.flagCount + strokes) {
+    1 => '⠘⠃',
+    2 => '⠘⠇',
+    3 => '⠘⠂',
+    4 => '⠘⠅',
+    5 => '⠘⠄',
+    _ => '',
+  };
+}
 
 String _articulationPrefix(NoteElement note) {
   final marks = note.articulations;

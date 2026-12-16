@@ -139,6 +139,10 @@ fingering digits 1–5, open string `0`, and the left-hand thumb.
 MusicXML imports and writes fingering assignments on the individual
 noteheads. A stack of multiple marks placed entirely on the opening
 notehead is retained as a chord stack.
+Braille writes the repeated-note tremolo sign after the note or final chord
+interval and its fingering, before slurs, slides, and ties. The subdivision
+comes from the written flag count plus the tremolo strokes. The available
+signs cover eighths through 128ths.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

@@ -82,6 +82,10 @@ crisp_notation also accepts complete fingering stacks and distributes
 them across the written note and interval signs in clef order.
 [crisp_notation fingering tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore fingering writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2094) · [Music Braille Code §15](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=132)
 
+Both writers use the same five subdivision signs for repeated-note and
+repeated-chord tremolos, from eighths through 128ths.
+[crisp_notation tremolo tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore tremolo writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2809) · [Music Braille Code §14.2](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/14/2.html)
+
 Both writers use the same short and long appoggiatura signs. crisp_notation
 uses short signs for grouped graces and doubles the opening sign in a group
 of four or more. MuseScore's writer chooses a sign for each grace from its
