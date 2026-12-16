@@ -133,6 +133,8 @@ Set `NoteElement.tremolo` to the number of tremolo strokes on a repeated
 note or chord. Braille adds that count to the flags in the written duration
 to determine the subdivision. For example, an eighth note with one stroke
 repeats in sixteenths.
+Add `LaissezVibrer(noteId)` to `Score.laissezVibrer` for a note or chord
+that should ring. Braille uses a let-ring sign after each marked tone.
 Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
 In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
 for a single unslashed grace note and use `graceTiesToMain` to identify

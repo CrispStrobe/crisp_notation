@@ -40,6 +40,7 @@ String scoreToBraille(Score score) {
   final breaths = {
     for (final mark in score.breathMarks) mark.noteId: mark.symbol
   };
+  final letRing = {for (final mark in score.laissezVibrer) mark.noteId};
   final pendingDynamics = <DynamicLevel>[];
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   final (slursBefore, slursAfter) = _slurMarks(score);
@@ -214,12 +215,14 @@ String scoreToBraille(Score score) {
           final note = _noteCell(ref.step, element.duration.base);
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
+          final ring = letRing.contains(element.id) ? '⠰⠉' : '';
           _writeMusicCells(
               buffer, '$tuplet$articulation$ornament$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (fingerings.isNotEmpty) buffer.write(fingerings.first);
           if (pitches.length > 1) {
+            buffer.write(ring);
             buffer.write(slide);
             if (!chordTie && tied.contains(ref)) buffer.write(_noteTie);
           }
@@ -239,12 +242,14 @@ String scoreToBraille(Score score) {
               buffer.write(fingerings[index + 1]);
             }
             if (index + 2 < pitches.length) {
+              buffer.write(ring);
               buffer.write(slide);
               if (!chordTie && tied.contains(tone)) buffer.write(_noteTie);
             }
             previousTone = tone;
           }
           buffer.write(_tremoloCells(element));
+          buffer.write(ring);
           buffer.write(slurAfter);
           buffer.write(slide);
           if (chordTie) {

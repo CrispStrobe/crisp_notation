@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write let-ring ties for each affected note and chord tone in braille exports.
 - Write repeated-note and repeated-chord tremolos in braille exports.
 - Preserve MusicXML chord fingerings on their individual noteheads through MusicXML and braille exports.
 - Write note and chord fingerings, open strings, and left-hand thumb signs in braille exports.

@@ -143,6 +143,10 @@ Braille writes the repeated-note tremolo sign after the note or final chord
 interval and its fingering, before slurs, slides, and ties. The subdivision
 comes from the written flag count plus the tremolo strokes. The available
 signs cover eighths through 128ths.
+Braille uses a separate let-ring sign for a `LaissezVibrer` mark, after
+the note and any fingering. A chord receives the sign on each tone.
+Following notes keep their written attacks and use the ordinary
+accidental rules.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

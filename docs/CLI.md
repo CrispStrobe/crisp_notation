@@ -116,8 +116,9 @@ breaks. For visual delivery, render the score.
 
 `crisp_notation convert tune.musicxml tune.brl` writes Unicode braille music.
 Each staff contributes its first voice and receives a heading in multipart
-output. The writer marks repeats and numbered endings, tuplets, ties, slurs,
-dynamic levels such as `mf`, and crescendo and diminuendo hairpins. It also
+output. The writer marks repeats and numbered endings, tuplets, ordinary
+and let-ring ties, slurs, dynamic levels such as `mf`, and crescendo and
+diminuendo hairpins. It also
 carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,
 including an accidental on a trill's auxiliary note. Wavy trill lines from

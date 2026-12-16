@@ -48,6 +48,10 @@ shared pitches when they all sustain. If a shared pitch reattacks, each
 sustained pitch has its own tie sign.
 [crisp_notation braille export](../packages/crisp_notation_core/lib/src/braille/braille_writer.dart) · [MuseScore tie logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2704)
 
+crisp_notation writes a let-ring sign after each marked note or interval.
+The cells match the let-ring sign in MuseScore's braille symbol table.
+[crisp_notation braille tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore let-ring cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braillecode.cpp#L543) · [Music Braille Code §13.10.2](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=129)
+
 Both writers read chord intervals upward in bass and tenor clefs, and
 downward in treble and alto clefs. They use octave marks to distinguish wide
 intervals and unisons and double the end signs for octaves 0 and 8.

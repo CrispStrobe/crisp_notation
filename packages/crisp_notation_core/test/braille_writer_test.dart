@@ -667,6 +667,25 @@ void main() {
       expect(scoreToBraille(marked), '⠐⠫⠄⠇⠬⠁⠘⠇⠉⠨⠉⠋⠬');
     });
 
+    test(
+        'let-ring follows fingering without carrying an accidental across bars',
+        () {
+      final score = Score.simple(notes: 'f#4:q.=2 | f#4:q f4').copyWith(
+        laissezVibrer: const [LaissezVibrer('e0', down: true)],
+      );
+      expect(scoreToBraille(score), '⠩⠐⠻⠄⠃⠰⠉ ⠩⠻⠡⠻');
+    });
+
+    test('a chord let-ring is written after each tone and its fingering', () {
+      final score = Score.simple(notes: 'c4+e4+g4:q=1,3,5 r:q').copyWith(
+        laissezVibrer: const [LaissezVibrer('e0')],
+      );
+      const expected = '⠐⠳⠅⠰⠉⠬⠇⠰⠉⠔⠁⠰⠉⠧';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(
