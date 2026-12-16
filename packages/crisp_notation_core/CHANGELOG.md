@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Preserve beat-timestamped MEI chord labels and write chord offsets within a measure.
+- Preserve beat-timestamped MEI chord labels and write chord offsets across barlines.
 - Preserve MEI trill-line timestamps and upper auxiliary accidentals.
 - Import MEI glissandos, portamentos, and octave brackets with beat timestamps.
 - Import MEI slurs with beat timestamps and cross-measure endpoints.

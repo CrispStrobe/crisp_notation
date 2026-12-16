@@ -134,6 +134,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
 
   final pedalControls = _pedalControls(score);
   final spans = _spanningControls(score);
+  final harmony = _harmonyControls([score], score.measures.length);
   var meter = score.timeSignature;
   for (var m = 0; m < score.measures.length; m++) {
     // A volta (1st/2nd ending) is an <ending n="…"> wrapping its measure(s).
@@ -142,7 +143,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
     }
     meter = score.measures[m].timeChange ?? meter;
     _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4,
-        pedalControls[m] ?? '', spans);
+        pedalControls[m] ?? '', harmony[m] ?? '', spans);
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
   }
 
@@ -267,8 +268,8 @@ String multiPartToMei(MultiPartScore multiPart,
     for (final (index, part) in parts.indexed)
       _spanningControls(part, prefix: 'p${index}_', suppressed: crossSuppress),
   ];
+  final harmony = _harmonyControls(parts, measureCount, prefixIds: true);
   var meter = lead.timeSignature;
-  final staffBeatUnits = List.filled(parts.length, meter?.beatUnit ?? 4);
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
     meter = master?.timeChange ?? meter;
@@ -330,12 +331,12 @@ String multiPartToMei(MultiPartScore multiPart,
       final measure =
           m < parts[p].measures.length ? parts[p].measures[m] : null;
       if (measure != null) {
-        staffBeatUnits[p] = measure.timeChange?.beatUnit ?? staffBeatUnits[p];
-        controls.write(_measureControls(parts[p], measure, m, 'p${p}_',
-            spans[p], p + 1, staffBeatUnits[p]));
+        controls
+            .write(_measureControls(parts[p], measure, m, 'p${p}_', spans[p]));
         controls.write(pedalControls[p][m] ?? '');
       }
     }
+    controls.write(harmony[m] ?? '');
     if (master?.navigation != null) {
       controls.write('<repeatMark func="${master!.navigation!.name}"/>');
     }
@@ -396,7 +397,7 @@ String _midChanges(Measure measure) {
 /// is handled once at the document level). Note ids are [prefix]-qualified to
 /// stay unique across staves.
 String _measureControls(Score score, Measure measure, int index, String prefix,
-    _SpanningControls spans, int staff, int beatUnit) {
+    _SpanningControls spans) {
   final controls = StringBuffer();
   // An extended trill is ONE `<trill>` carrying `@endid`, not a separate span
   // element beside the ornament — emitting both would print the trill sign
@@ -497,8 +498,6 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
       controls.write(_textControl(a, prefix));
     }
   }
-  _writeHarmony(controls, score, measure, measureIds,
-      prefix: prefix, staff: staff, beatUnit: beatUnit);
   controls.write(spans.events[index] ?? '');
   return controls.toString();
 }
@@ -521,6 +520,7 @@ void _writeMeasure(
     Map<String, List<Lyric>> lyricsById,
     int beatUnit,
     String pedalControls,
+    String harmony,
     _SpanningControls spans) {
   final measure = score.measures[index];
   final metcon = measure.pickup ? ' metcon="false"' : '';
@@ -678,7 +678,7 @@ void _writeMeasure(
       controls.write(_textControl(a, ''));
     }
   }
-  _writeHarmony(controls, score, measure, measureIds, beatUnit: beatUnit);
+  controls.write(harmony);
   controls.write(spans.events[index] ?? '');
   controls.write(pedalControls);
   _writeTempos(controls, [(measure, '')], beatUnit);
@@ -692,42 +692,102 @@ void _writeMeasure(
   out.writeln('      </measure>');
 }
 
-void _writeHarmony(
-    StringBuffer out, Score score, Measure measure, Set<String> measureIds,
-    {String prefix = '', int staff = 1, required int beatUnit}) {
-  final chords =
-      score.chordSymbols.where((chord) => measureIds.contains(chord.elementId));
-  final shifted = {
-    for (final chord in chords)
-      if (chord.offset != Fraction.zero) chord.elementId,
-  };
-  final anchors = <String, (int, Fraction, Fraction)>{};
-  if (shifted.isNotEmpty) {
-    for (var voice = 0; voice < 4; voice++) {
-      var end = Fraction.zero;
-      final onsets = <String, Fraction>{};
-      for (final (index, event) in measure.voiceAt(voice).indexed) {
-        final id = event.id;
-        if (id != null && shifted.contains(id)) onsets[id] = end;
-        end += measure.effectiveDurationAt(index, voice: voice);
+Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
+    {bool prefixIds = false}) {
+  if (parts.every((part) => part.chordSymbols.isEmpty)) return const {};
+  final chordIds = [
+    for (final part in parts)
+      {for (final chord in part.chordSymbols) chord.elementId},
+  ];
+  final anchors = <(int, String), ({int bar, int voice, Fraction onset})>{};
+  final meters = List.filled(parts.length, parts.first.timeSignature);
+  final starts = <Fraction>[];
+  final layers = <(int, int), ({int beatUnit, List<Fraction> lengths})>{};
+  var start = Fraction.zero;
+  for (var index = 0; index < measureCount; index++) {
+    starts.add(start);
+    var barLength = Fraction.zero;
+    final lead = parts.first.measures;
+    final pickup = index < lead.length && lead[index].pickup;
+    for (final (staff, part) in parts.indexed) {
+      if (index >= part.measures.length) continue;
+      final measure = part.measures[index];
+      final meter = meters[staff] = measure.timeChange ?? meters[staff];
+      final capacity = measure.capacityGiven(meter);
+      if ((!pickup || measure.actualDuration != null) &&
+          capacity != null &&
+          capacity > barLength) {
+        barLength = capacity;
       }
-      for (final MapEntry(key: id, value: onset) in onsets.entries) {
-        anchors[id] = (voice + 1, onset, end);
+      final lengths = <Fraction>[];
+      for (var voice = 0; voice < 4; voice++) {
+        final layer = measure.voiceAt(voice);
+        var onset = Fraction.zero;
+        for (final (i, event) in layer.indexed) {
+          final id = event.id;
+          if (id != null && chordIds[staff].contains(id)) {
+            anchors[(staff, id)] = (bar: index, voice: voice, onset: onset);
+          }
+          final barRest = layer.length == 1 &&
+              event is RestElement &&
+              !event.hidden &&
+              event.duration.base == DurationBase.whole &&
+              event.duration.dots == 0;
+          onset += barRest && capacity != null
+              ? capacity
+              : measure.effectiveDurationAt(i, voice: voice);
+        }
+        lengths.add(onset);
+        if (onset > barLength) barLength = onset;
+      }
+      layers[(index, staff)] =
+          (beatUnit: meter?.beatUnit ?? 4, lengths: lengths);
+    }
+    start += barLength;
+  }
+
+  // At a barline use the following measure's clock and beat unit.
+  int barAt(Fraction time) {
+    var low = 0;
+    var high = starts.length;
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (starts[mid] <= time) {
+        low = mid + 1;
+      } else {
+        high = mid;
       }
     }
+    return low - 1;
   }
-  for (final chord in chords) {
-    var position = 'startid="#${_escape('$prefix${chord.elementId}')}"';
-    if (chord.offset != Fraction.zero && anchors[chord.elementId] != null) {
-      final (layer, anchor, end) = anchors[chord.elementId]!;
-      final onset = anchor + chord.offset;
-      if (onset >= Fraction.zero && onset < end) {
-        final stamp = Fraction(1, 1) + onset * Fraction(beatUnit, 1);
-        position = 'staff="$staff" layer="$layer" tstamp="${_beatText(stamp)}"';
+
+  final controls = <int, StringBuffer>{};
+  for (final (staff, part) in parts.indexed) {
+    final prefix = prefixIds ? 'p${staff}_' : '';
+    for (final chord in part.chordSymbols) {
+      final anchor = anchors[(staff, chord.elementId)];
+      if (anchor == null) continue;
+      var bar = anchor.bar;
+      var position = 'startid="#${_escape('$prefix${chord.elementId}')}"';
+      if (chord.offset != Fraction.zero) {
+        final time = starts[bar] + anchor.onset + chord.offset;
+        if (time >= Fraction.zero && time < start) {
+          final target = barAt(time);
+          final onset = time - starts[target];
+          final layer = layers[(target, staff)];
+          if (layer != null && onset < layer.lengths[anchor.voice]) {
+            final stamp = Fraction(1, 1) + onset * Fraction(layer.beatUnit, 1);
+            bar = target;
+            position = 'staff="${staff + 1}" layer="${anchor.voice + 1}" '
+                'tstamp="${_beatText(stamp)}"';
+          }
+        }
       }
+      (controls[bar] ??= StringBuffer())
+          .write('<harm $position>${_escape(chordName(chord))}</harm>');
     }
-    out.write('<harm $position>${_escape(chordName(chord))}</harm>');
   }
+  return controls.map((bar, value) => MapEntry(bar, value.toString()));
 }
 
 Map<int, String> _pedalControls(Score score, {String prefix = ''}) {

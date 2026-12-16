@@ -125,7 +125,8 @@ when the staves share one MusicXML part.
 Use `scoreFromMei` and `scoreToMei` for one staff, or the multipart
 MEI functions above to preserve staff assignments. An MEI chord
 timestamp becomes a `ChordSymbol.offset` relative to the event in its
-layer. MEI export writes an in-measure offset as a beat timestamp.
+layer. MEI export writes a displaced chord as a beat timestamp and can
+move it to an earlier or later measure on the same staff and layer.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

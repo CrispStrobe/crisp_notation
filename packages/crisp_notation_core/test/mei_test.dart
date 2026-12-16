@@ -306,6 +306,80 @@ void main() {
             source.copyWith(chordSymbols: [source.chordSymbols.first]))));
   });
 
+  test('MEI exports positive and negative chord offsets across barlines', () {
+    final seed = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: 'c4:q | d4:q e4:q f4:q | g4:h.',
+    );
+    final [pickup, middle, last] = seed.measures;
+    final fromPickup = pickup.elements.single.id!;
+    final fromLast = last.elements.single.id!;
+    final source = seed.copyWith(
+      measures: [
+        pickup.copyWith(pickup: true),
+        middle.copyWith(timeChange: const TimeSignature(6, 8)),
+        last,
+      ],
+      chordSymbols: [
+        ChordSymbol(fromPickup, const Pitch(Step.g), ChordSymbolKind.major,
+            offset: Fraction(5, 16)),
+        ChordSymbol(fromLast, const Pitch(Step.f), ChordSymbolKind.major,
+            offset: Fraction(-3, 4)),
+        ChordSymbol(fromLast, const Pitch(Step.c), ChordSymbolKind.major,
+            offset: Fraction(2, 1)),
+      ],
+    );
+    final xml = scoreToMei(source);
+    final measures = xml.split('</measure>');
+    expect(measures[0], isNot(contains('<harm')));
+    expect(measures[1], contains('tstamp="1.5">G</harm>'));
+    expect(measures[1], contains('tstamp="1">F</harm>'));
+    expect(measures[2], contains('<harm startid="#$fromLast">C</harm>'));
+
+    final back = scoreFromMei(xml);
+    final anchor = back.measures[1].elements.first.id;
+    expect(back.chordSymbols.map(chordName), ['G', 'F', 'C']);
+    expect(back.chordSymbols.map((chord) => chord.elementId),
+        [anchor, anchor, back.measures[2].elements.single.id]);
+    expect(back.chordSymbols.map((chord) => chord.offset),
+        [Fraction(1, 16), Fraction.zero, Fraction.zero]);
+    expect(
+      scoreToBraille(
+          back.copyWith(chordSymbols: back.chordSymbols.take(2).toList())),
+      scoreToBraille(
+          source.copyWith(chordSymbols: source.chordSymbols.take(2).toList())),
+    );
+  });
+
+  test('multipart MEI keeps the source staff and layer across barlines', () {
+    final upper = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'c5:q | d5:w');
+    final lower = Score.simple(
+        timeSignature: TimeSignature.fourFour,
+        notes: 'c3:q ; e3:e f3:e | d3:w ; g3:q a3:h.');
+    final multipart = MultiPartScore([
+      upper.copyWith(measures: [
+        upper.measures.first.copyWith(pickup: true),
+        upper.measures.last,
+      ]),
+      lower.copyWith(chordSymbols: [
+        ChordSymbol(lower.measures.first.voice2.last.id!, const Pitch(Step.d),
+            ChordSymbolKind.minor,
+            offset: Fraction(1, 2)),
+      ]),
+    ]);
+    final xml = multiPartToMei(multipart);
+    final measures = xml.split('</measure>');
+    expect(measures[0], isNot(contains('<harm')));
+    expect(measures[1],
+        contains('<harm staff="2" layer="2" tstamp="2.5">Dm</harm>'));
+    final [actualUpper, actualLower] = multiPartScoreFromMei(xml).parts;
+    expect(actualUpper.chordSymbols, isEmpty);
+    final chord = actualLower.chordSymbols.single;
+    expect(chord.elementId, actualLower.measures.last.voice2.last.id);
+    expect(chord.offset, Fraction(1, 8));
+  });
+
   test('MEI span timestamps use the meters of both endpoint measures', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">

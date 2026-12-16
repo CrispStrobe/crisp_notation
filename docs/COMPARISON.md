@@ -109,9 +109,10 @@ MEI trill lines can use beat timestamps and keep their written upper
 auxiliary accidental through import, export, and braille conversion.
 [MEI trill tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI trill reference](https://music-encoding.org/guidelines/v5/elements/trill.html)
 
-MEI chord labels preserve beat-timestamped entries within a measure,
-including on tuplet subdivisions and in secondary layers. Braille uses
-the resulting onset to place chords in the transcribed voice.
+MEI chord labels preserve beat-timestamped entries on tuplet subdivisions
+and in secondary layers. When a chord offset crosses a barline, export
+uses the destination measure’s beat unit. Braille uses the resulting
+onset to place chords in the transcribed voice.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary
