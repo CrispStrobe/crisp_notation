@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write navigation targets and jump instructions, including their closing double barlines, in braille exports.
 - Preserve MusicXML sustain-pedal changes through import, export, and braille conversion.
 - Write sustain-pedal starts, releases, and shared-note changes in braille exports.
 - Write let-ring ties for each affected note and chord tone in braille exports.

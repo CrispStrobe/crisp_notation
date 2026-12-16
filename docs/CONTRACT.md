@@ -176,6 +176,11 @@ number, with the ratio's denominator inferred from the rhythm.
 Braille keeps measures in written order and marks both repeat boundaries.
 Numbered endings are marked once at the start of the ending. A numeric range
 is retained when it matches the ending's passes.
+Segno and coda signs precede their measures. D.C., D.S., To Coda, and Fine
+appear between word signs at the end of the measure, after any closing
+repeat. When a sectional or final double bar precedes an instruction,
+the exporter inserts the corresponding barline sign. An octave sign
+reestablishes pitch after the navigation mark.
 Braille represents two or three measures of compressed silence with that
 many whole-rest cells. Four or more use a count and one whole-rest cell,
 with an octave mark on the next pitched note.

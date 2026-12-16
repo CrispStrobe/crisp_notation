@@ -122,6 +122,10 @@ from the model's pass numbers. Both crisp_notation and MuseScore reset
 octave context at a numbered ending.
 [crisp_notation repeat tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore volta writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2848)
 
+Both writers use the same braille signs for printed segno and coda marks.
+They enclose D.C., D.S., To Coda, and Fine in word signs.
+[crisp_notation navigation tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore navigation signs](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L268) · [Music Braille Code §20.1](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/20/1.html)
+
 Both braille writers use repeated whole-rest cells for two or three
 measures of silence and a numbered whole-rest cell for longer rest runs.
 [crisp_notation rest tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore multi-measure rest writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2439)

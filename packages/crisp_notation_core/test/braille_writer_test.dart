@@ -716,6 +716,32 @@ void main() {
       expect(scoreToBraille(scoreFromMusicXml(xml)), expected);
     });
 
+    test('segno, To Coda, D.S., and coda preserve written measure order', () {
+      final score = Score.simple(
+        notes: 'c4:q | !nav=segno d4:q e4 | !nav=toCoda f4:q | '
+            '!nav=dalSegnoAlCoda g4:q | !nav=coda a4:q b4',
+      );
+      const expected = '⠐⠹ ⠬ ⠐⠱⠫ ⠻ ⠜⠞⠕ ⠉⠕⠙⠁⠜ '
+          '⠐⠳ ⠜⠙⠄⠎⠄ ⠁⠇ ⠉⠕⠙⠁⠜ ⠬⠇ ⠐⠪⠺';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('Fine and D.C. follow the written sectional and final double bars',
+        () {
+      final base =
+          Score.simple(notes: '!nav=fine c4:q | !nav=daCapoAlFine d4:q');
+      final score = base.copyWith(measures: [
+        base.measures.first.copyWith(barline: BarlineStyle.doubleBar),
+        base.measures.last.copyWith(barline: BarlineStyle.finalBar),
+      ]);
+      const expected = '⠐⠹⠣⠅⠄ ⠜⠋⠊⠝⠑⠜ ⠐⠱⠣⠅ ⠜⠙⠄⠉⠄ ⠁⠇ ⠋⠊⠝⠑⠜';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

@@ -139,6 +139,9 @@ Add `Pedal(startId, endId)` to `Score.pedals` for a sustain-pedal span
 between notes in the same staff voice. An ending and a new start on the
 same note produce one MusicXML `change` direction and one combined
 braille pedal-change sign.
+Use `!nav=segno`, `!nav=dalSegnoAlCoda`, or another `NavigationMark` in
+`Score.simple` to add a navigation mark. Braille places targets at the
+start of their measure and instructions at its close.
 Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
 In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
 for a single unslashed grace note and use `graceTiesToMain` to identify

@@ -9,6 +9,7 @@ import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
+import '../smufl/glyph_names.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
@@ -55,6 +56,11 @@ String scoreToBraille(Score score) {
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
+    final navigation = measure.navigation;
+    if (navigation != null && navigation.isTarget) {
+      out.write(navigation == NavigationMark.segno ? '⠬ ' : '⠬⠇ ');
+      previous = null;
+    }
     clef = measure.clefChange ?? clef;
     final inlineClefs = measure.inlineClefs.indexed.toList()
       ..sort((a, b) {
@@ -308,8 +314,20 @@ String scoreToBraille(Score score) {
     // A later clef may apply only to other voices within this bar.
     if (inlineClefs.isNotEmpty) clef = inlineClefs.last.$2.clef;
     if (restRun != null && count! >= 4) previous = null;
-    if (measure.endRepeat) {
-      buffer.write('⠣⠆');
+    final label =
+        navigation == null ? null : SmuflGlyph.navigationLabel(navigation);
+    final closingBar = switch (measure) {
+      Measure(endRepeat: true) => '⠣⠆',
+      Measure(barline: BarlineStyle.doubleBar) when label != null => '⠣⠅⠄',
+      Measure(barline: BarlineStyle.finalBar) when label != null => '⠣⠅',
+      _ => '',
+    };
+    if (closingBar.isNotEmpty) {
+      buffer.write(closingBar);
+      previous = null;
+    }
+    if (label != null) {
+      buffer.write(' $_wordSign${_uncontractedCells(label)}$_wordSign');
       previous = null;
     }
     out.write(volta);
@@ -452,9 +470,21 @@ String _ornamentCells(
   return '$cells$trill$continuation';
 }
 
-String _dynamicCells(DynamicLevel level) {
-  const letters = {'f': '⠋', 'm': '⠍', 'p': '⠏', 'r': '⠗', 's': '⠎', 'z': '⠵'};
-  return '$_wordSign${level.name.split('').map((letter) => letters[letter]!).join()}';
+String _dynamicCells(DynamicLevel level) =>
+    '$_wordSign${_uncontractedCells(level.name)}';
+
+/// Braille letters and punctuation for the score's fixed English labels.
+String _uncontractedCells(String text) {
+  const alphabet = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
+  return text
+      .toLowerCase()
+      .codeUnits
+      .map((code) => switch (code) {
+            0x20 => ' ',
+            0x2e => '⠄',
+            _ => alphabet[code - 0x61],
+          })
+      .join();
 }
 
 void _writeMusicCells(StringBuffer out, String cells,

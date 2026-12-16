@@ -116,10 +116,11 @@ breaks. For visual delivery, render the score.
 
 `crisp_notation convert tune.musicxml tune.brl` writes Unicode braille music.
 Each staff contributes its first voice and receives a heading in multipart
-output. The writer marks repeats and numbered endings, tuplets, ordinary
-and let-ring ties, slurs, dynamic levels such as `mf`, and crescendo and
-diminuendo hairpins. It also
-carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
+output. The writer marks repeats, numbered endings, and navigation directions
+such as D.S. al Coda. It writes tuplets, ordinary and let-ring ties, slurs,
+dynamic levels such as `mf`, and crescendo and diminuendo hairpins.
+
+The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,
 including an accidental on a trill's auxiliary note. Wavy trill lines from
 MusicXML keep their continuation across notes and barlines and retain an
@@ -130,7 +131,9 @@ digits 1–5, open strings, and left-hand thumb signs. Fingerings attached
 to individual MusicXML noteheads stay on those pitches, even in a partly
 fingered chord. Repeated-note and repeated-chord tremolos retain their
 subdivision. MusicXML sustain-pedal start, stop, and change directions
-become pedal signs in the staff that carries them. Chords read down from
+become pedal signs in the staff that carries them.
+
+Chords read down from
 their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,
