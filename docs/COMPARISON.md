@@ -72,6 +72,11 @@ full numbered form for nested triplets and for triplets alongside other
 group sizes in the same bar.
 [crisp_notation tuplet tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore tuplet writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2834)
 
+Braille export marks written repeat boundaries and emits numbered endings
+from the model's pass numbers. Both crisp_notation and MuseScore reset
+octave context at a numbered ending.
+[crisp_notation repeat tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore volta writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2848)
+
 ## Compare rendered scores
 
 Compare layouts when you need to check staff alignment, spacing, or

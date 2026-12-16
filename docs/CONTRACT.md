@@ -120,6 +120,9 @@ Braille marks a visible tuplet before its first note or rest. An ordinary
 triplet uses the compact sign. Nested triplets and triplets in bars with
 other group sizes use the full numbered sign. The sign gives the group
 number, with the ratio's denominator inferred from the rhythm.
+Braille keeps measures in written order and marks both repeat boundaries.
+Numbered endings are marked once at the start of the ending. A numeric range
+is retained when it matches the ending's passes.
 
 ## Read and write complete scores
 

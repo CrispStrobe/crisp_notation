@@ -208,6 +208,39 @@ void main() {
       expect(scoreToBraille(imported), '⠼⠃⠲ ⠆⠐⠙⠑⠋⠻');
     });
 
+    test('repeat signs and volta numbers follow the written measures', () {
+      final score = Score.simple(
+        notes: '!repeat c4:q | !volta=1 d4 | !volta=1 e4 !endrepeat '
+            '| !volta=2 f4 | g4',
+      );
+      expect(scoreToBraille(score), '⠣⠶⠐⠹ ⠼⠂⠐⠱ ⠫⠣⠆ ⠼⠆⠐⠻ ⠳');
+      expect(
+        scoreToBraille(Score.simple(notes: 'c4:q !endrepeat | d4')),
+        '⠐⠹⠣⠆ ⠐⠱',
+      );
+    });
+
+    test('volta ranges and lists use lower digits and separate following rests',
+        () {
+      final base = Score.simple(notes: 'r:q f4');
+      String ending(List<int> passes, String label) =>
+          scoreToBraille(base.copyWith(measures: [
+            base.measures.single.copyWith(
+              volta: passes.first,
+              voltaNumbers: passes,
+              voltaText: label,
+            ),
+          ]));
+      expect(ending([1, 2, 3], '1.–3.'), '⠼⠂⠤⠒⠄⠧⠐⠻');
+      expect(ending([1, 3], '1., 3.'), '⠼⠂⠼⠒⠄⠧⠐⠻');
+    });
+
+    test('ABC repeat endings retain their signs when converted to braille', () {
+      final imported =
+          scoreFromAbc('X:1\nM:1/4\nL:1/4\nK:C\n|: C |1 D :|2 E |]\n');
+      expect(scoreToBraille(imported), '⠼⠁⠲ ⠣⠶⠐⠹ ⠼⠂⠐⠱⠣⠆ ⠼⠆⠐⠫');
+    });
+
     test('a key signature prints as a leading header', () {
       // G major = one sharp, then a space, then the music.
       final b = scoreToBraille(

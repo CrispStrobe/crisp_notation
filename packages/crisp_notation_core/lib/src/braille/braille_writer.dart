@@ -4,6 +4,7 @@
 /// and measure separators. [multiPartToBraille] writes a section for each part.
 library;
 
+import '../internal/volta.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
@@ -21,9 +22,9 @@ import '../theory/time_signature.dart';
 /// signatures print as a leading header. Octave signs cover octaves 0–8 and
 /// clamp outside that range.
 String scoreToBraille(Score score) {
-  final buffer = StringBuffer();
+  final out = StringBuffer();
   final header = _signatureHeader(score);
-  if (header.isNotEmpty) buffer.write('$header ');
+  if (header.isNotEmpty) out.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
   Pitch? previous; // last note, for the octave-mark interval rule
   var incomingTies = const <Pitch>{};
@@ -36,10 +37,17 @@ String scoreToBraille(Score score) {
   final (slursBefore, slursAfter) = _slurMarks(score);
   var elementIndex = 0;
   for (var m = 0; m < score.measures.length; m++) {
-    if (m > 0) buffer.write(' '); // measure separator (blank cell)
+    if (m > 0) out.write(' '); // measure separator (blank cell)
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
+    final buffer = StringBuffer();
+    final volta = voltaStartsAt(score.measures, m) ? _voltaCells(measure) : '';
+    if (volta.isNotEmpty) previous = null;
+    if (measure.startRepeat) {
+      buffer.write('⠣⠶');
+      previous = null;
+    }
     // Keep an inline signature separate from the music cells that follow.
     final signature = StringBuffer();
     if (measure.keyChange case final newKey?) {
@@ -153,8 +161,18 @@ String scoreToBraille(Score score) {
         previous = null;
       }
     }
+    if (measure.endRepeat) {
+      buffer.write('⠣⠆');
+      previous = null;
+    }
+    out.write(volta);
+    final music = buffer.toString();
+    if (volta.isNotEmpty && music.isNotEmpty && _hasLeftDots(music)) {
+      out.write('⠄');
+    }
+    out.write(music);
   }
-  return buffer.toString();
+  return out.toString();
 }
 
 /// Renders a multi-part [score] section-by-section: each part's braille in turn,
@@ -204,8 +222,27 @@ void _writeMusicCells(StringBuffer out, String cells,
     {required bool afterWordSign}) {
   // The word sign needs a dot-3 terminator if the next music sign uses any
   // left-column dots. An intervening bar space already separates the signs.
-  if (afterWordSign && (cells.codeUnitAt(0) & 7) != 0) out.write(_cell([3]));
+  if (afterWordSign && _hasLeftDots(cells)) out.write(_cell([3]));
   out.write(cells);
+}
+
+bool _hasLeftDots(String cells) => (cells.codeUnitAt(0) & 7) != 0;
+
+String _voltaCells(Measure measure) {
+  final passes = measure.voltaPasses;
+  final range = RegExp(r'^\s*(\d+)\.?\s*[-–]\s*(\d+)\.?\s*$')
+      .firstMatch(measure.voltaText ?? '');
+  if (range != null) {
+    final first = int.tryParse(range[1]!);
+    final last = int.tryParse(range[2]!);
+    if (first != null &&
+        last != null &&
+        passes.length == last - first + 1 &&
+        passes.indexed.every((entry) => entry.$2 == first + entry.$1)) {
+      return '$_numberSign${_lowerDigits(first)}⠤${_lowerDigits(last)}';
+    }
+  }
+  return passes.map((pass) => '$_numberSign${_lowerDigits(pass)}').join();
 }
 
 (Map<String, String>, Map<String, String>) _hairpinMarks(Score score) {
