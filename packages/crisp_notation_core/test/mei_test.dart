@@ -390,6 +390,52 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI chord labels recognize SMuFL qualities, groups and bass slash', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="7" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="c" oct="4" dur="4"/><note pname="d" oct="4" dur="4"/>
+        <note pname="e" oct="4" dur="4"/><note pname="f" oct="4" dur="4"/>
+        <note pname="g" oct="4" dur="4"/><note pname="a" oct="4" dur="4"/>
+        <note pname="b" oct="4" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1">C<symbol glyph.name="csymDiminished"/>7</harm>
+      <harm tstamp="2">F<symbol glyph.num="#xE871"/>7<symbol glyph.name="csymAlteredBassSlash"/>A<symbol glyph.num="U+ED60"/></harm>
+      <harm tstamp="3">G<rend><symbol glyph.name="csymMajorSeventh"/>7</rend><symbol glyph.name="csymParensLeftTall"/>#11<symbol glyph.name="csymParensRightTall"/></harm>
+      <harm tstamp="4">A<symbol glyph.name="csymMajorSeventh"/></harm>
+      <harm tstamp="5">B<symbol glyph.name="csymMinor"/>9</harm>
+      <harm tstamp="6">D<symbol glyph.name="csymAugmented"/>7</harm>
+      <harm tstamp="7">E<symbol glyph.num="U+E873"/>9</harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+
+    void check(Score score) {
+      final symbols = score.chordSymbols;
+      expect(symbols.map((symbol) => symbol.quality), [
+        ChordSymbolKind.diminishedSeventh,
+        ChordSymbolKind.halfDiminishedSeventh,
+        ChordSymbolKind.majorSeventh,
+        ChordSymbolKind.majorSeventh,
+        ChordSymbolKind.minorNinth,
+        ChordSymbolKind.augmentedSeventh,
+        ChordSymbolKind.majorNinth,
+      ]);
+      expect(symbols[1].bass, const Pitch(Step.a, alter: -1, octave: 4));
+      expect(symbols[2].degrees, [const ChordDegree.add(11, alter: 1)]);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

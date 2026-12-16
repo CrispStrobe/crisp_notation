@@ -85,7 +85,7 @@ MEI import also resolves beat-timestamped rehearsal labels, text
 directions, dynamics, hairpins, slurs, slides, octave brackets, and trill lines.
 
 MEI conversion preserves chord names split across styled text and
-reads standard accidental glyphs in those names. Timed entries can fall
+reads SMuFL accidentals and chord-quality signs in those names. Timed entries can fall
 between notes, on tuplet subdivisions, or in the silence after a layer's
 last event. A chord offset that crosses
 a barline exports at the beat in its destination measure. MEI import

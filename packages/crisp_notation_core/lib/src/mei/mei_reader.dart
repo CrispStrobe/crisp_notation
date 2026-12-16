@@ -1357,7 +1357,11 @@ class _MeiReader {
 
       final label = _chordLabel(control);
       if (label == null) continue;
-      final parsed = parseChordName(label.replaceAll(_chordLabelLineBreak, ''));
+      final spelling = label
+          .replaceAll(_chordLabelLineBreak, '')
+          .replaceAllMapped(
+              _majorSeventhExtension, (match) => 'maj${match[1] ?? '7'}');
+      final parsed = parseChordName(spelling);
       if (parsed == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
@@ -1404,38 +1408,61 @@ class _MeiReader {
           if (text == null) return null;
           label.write(text);
         case XmlNode(name: 'symbol'):
-          final accidental = _chordAccidental(part);
-          if (accidental == null) return null;
-          label.write(accidental);
+          final text = _chordGlyph(part);
+          if (text == null) return null;
+          label.write(text);
       }
     }
     return label.toString();
   }
 
-  static const _chordAccidentals = {
+  static final _majorSeventhGlyph = smuflCodepoints['csymMajorSeventh']!;
+  // A triangle without a number means maj7. A written extension supplies
+  // its own number, so both a triangle alone and triangle-7 mean maj7.
+  static final _majorSeventhExtension =
+      RegExp('$_majorSeventhGlyph(?:[ \t]*(7|9|11|13)(?![0-9]))?');
+
+  static final _chordGlyphs = {
     SmuflGlyph.accidentalDoubleFlat: 'bb',
     SmuflGlyph.accidentalFlat: 'b',
     SmuflGlyph.accidentalNatural: '♮',
     SmuflGlyph.accidentalSharp: '#',
     SmuflGlyph.accidentalDoubleSharp: '##',
+    'csymAccidentalDoubleFlat': 'bb',
+    'csymAccidentalFlat': 'b',
+    'csymAccidentalNatural': '♮',
+    'csymAccidentalSharp': '#',
+    'csymAccidentalDoubleSharp': '##',
+    'csymDiminished': '°',
+    'csymHalfDiminished': 'ø',
+    'csymAugmented': '+',
+    'csymMajorSeventh': _majorSeventhGlyph,
+    'csymMinor': 'm',
+    'csymParensLeftTall': '(',
+    'csymParensRightTall': ')',
+    'csymParensLeftVeryTall': '(',
+    'csymParensRightVeryTall': ')',
+    'csymBracketLeftTall': '(',
+    'csymBracketRightTall': ')',
+    'csymAlteredBassSlash': '/',
   };
-  static final _chordAccidentalsByCodepoint = {
-    for (final MapEntry(key: name, value: text) in _chordAccidentals.entries)
+  static final _chordGlyphsByCodepoint = {
+    for (final MapEntry(key: name, value: text) in _chordGlyphs.entries)
       smuflCodepoints[name]!.codeUnitAt(0): text,
   };
   static final _hexGlyph =
       RegExp(r'^(?:#x|u\+)([0-9a-f]+)$', caseSensitive: false);
 
-  static String? _chordAccidental(XmlNode symbol) {
+  static String? _chordGlyph(XmlNode symbol) {
     final authority = symbol.attributes['glyph.auth']?.trim().toLowerCase();
     if (authority != null && authority != 'smufl') return null;
-    final byName = _chordAccidentals[symbol.attributes['glyph.name']?.trim()];
+    final byName = _chordGlyphs[symbol.attributes['glyph.name']?.trim()];
     if (byName != null) return byName;
     final number = symbol.attributes['glyph.num']?.trim();
     final hex = number == null ? null : _hexGlyph.firstMatch(number)?[1];
     return hex == null
         ? null
-        : _chordAccidentalsByCodepoint[int.tryParse(hex, radix: 16)];
+        : _chordGlyphsByCodepoint[int.tryParse(hex, radix: 16)];
   }
 
   static String _figureText(XmlNode figure) {

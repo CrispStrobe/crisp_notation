@@ -207,7 +207,11 @@ Text inside `rend` and `seg` contributes to the chord name in source
 order. The chord parser keeps the root, quality, degrees and slash
 bass. Within a chord label, a SMuFL `symbol` can name a flat, natural,
 sharp, double flat, or double sharp using `glyph.name` or `glyph.num`.
-Unsupported glyphs cause import to skip that chord label. MEI export
+The same attributes can identify diminished, half-diminished, augmented,
+minor, and major-seventh signs, as well as extension grouping marks and
+the altered-bass slash. A major-seventh triangle defaults to a seventh
+when no extension number follows. Unsupported glyphs cause import to
+skip that chord label. MEI export
 writes the canonical chord name as text.
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
