@@ -121,6 +121,8 @@ such as D.S. al Coda. It writes tuplets, ordinary and let-ring ties, slurs,
 dynamic levels such as `mf`, and crescendo and diminuendo hairpins.
 Printed metronome marks retain their beat unit and BPM, including dotted
 beats and tempo changes inside a bar.
+MusicXML text directions appear at their note or rest. A rehearsal
+label opens a new braille segment on its own line.
 
 The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,

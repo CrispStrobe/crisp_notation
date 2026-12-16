@@ -1323,9 +1323,10 @@ class _PartWriter {
               : 'above';
           final style = '${annotation.italic ? ' font-style="italic"' : ''}'
               '${annotation.bold ? ' font-weight="bold"' : ''}';
+          final tag = annotation.rehearsal ? 'rehearsal' : 'words';
           out.writeln('      <direction placement="$placement">'
-              '<direction-type><words$style>'
-              '${_escape(annotation.text)}</words></direction-type></direction>');
+              '<direction-type><$tag$style>'
+              '${_escape(annotation.text)}</$tag></direction-type></direction>');
         }
         final figuredBass = _figuredBassById[id];
         if (figuredBass != null) {

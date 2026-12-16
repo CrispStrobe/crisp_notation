@@ -1074,7 +1074,10 @@ class _PartReader {
     for (var k = 0; k < _annotations.length; k++) {
       final a = _annotations[k];
       _annotations[k] = Annotation(to(a.elementId), a.text,
-          placement: a.placement, italic: a.italic, bold: a.bold);
+          placement: a.placement,
+          italic: a.italic,
+          bold: a.bold,
+          rehearsal: a.rehearsal);
     }
     for (var k = 0; k < _dynamics.length; k++) {
       final d = _dynamics[k];
@@ -1431,7 +1434,8 @@ class _PartReader {
     )>[];
     // Every text direction before the next note, each with its own
     // placement ("dolce" below and "Allegro" above can share a note).
-    final pendingAnnotations = <(String, AnnotationPlacement, bool, bool)>[];
+    final pendingAnnotations =
+        <(String, AnnotationPlacement, bool, bool, bool)>[];
     List<String>? pendingFigures;
     // The brackets open in each voice, by their `number` (nested tuplets
     // number their levels): where each starts and the ratio it draws.
@@ -1831,6 +1835,9 @@ class _PartReader {
             }
           }
           navigation ??= _navigationOf(node);
+          final placement = node.attributes['placement'] == 'below'
+              ? AnnotationPlacement.below
+              : AnnotationPlacement.above;
           // Plain <words> that are not a navigation label are a text
           // annotation — ALL of the direction's runs, not just the first.
           if (words.isNotEmpty &&
@@ -1839,12 +1846,24 @@ class _PartReader {
             final wordsNode = _directionChild(node, 'words');
             pendingAnnotations.add((
               words,
-              node.attributes['placement'] == 'below'
-                  ? AnnotationPlacement.below
-                  : AnnotationPlacement.above,
+              placement,
               wordsNode?.attributes['font-style'] == 'italic',
               wordsNode?.attributes['font-weight'] == 'bold',
+              false,
             ));
+          }
+          for (final type in node.childrenNamed('direction-type')) {
+            for (final rehearsal in type.childrenNamed('rehearsal')) {
+              final label = rehearsal.text.trim();
+              if (label.isEmpty) continue;
+              pendingAnnotations.add((
+                label,
+                placement,
+                rehearsal.attributes['font-style'] == 'italic',
+                rehearsal.attributes['font-weight'] == 'bold',
+                true,
+              ));
+            }
           }
         case 'harmony':
           if (_chordSymbolOf(node) case final chord?) {
@@ -2076,9 +2095,13 @@ class _PartReader {
             // Text before a rest belongs to the rest ("Fine", tempo words
             // over a rest); it lays out there. Carried on to the next note,
             // it moved, or was lost when the bar ended first.
-            for (final (text, placement, italic, bold) in pendingAnnotations) {
+            for (final (text, placement, italic, bold, rehearsal)
+                in pendingAnnotations) {
               _annotations.add(Annotation(id, text,
-                  placement: placement, italic: italic, bold: bold));
+                  placement: placement,
+                  italic: italic,
+                  bold: bold,
+                  rehearsal: rehearsal));
             }
             pendingAnnotations.clear();
             // So does a dynamic: it lays out under the rest, and consecutive
@@ -2160,9 +2183,13 @@ class _PartReader {
               );
             }
             pendingChords.clear();
-            for (final (text, placement, italic, bold) in pendingAnnotations) {
+            for (final (text, placement, italic, bold, rehearsal)
+                in pendingAnnotations) {
               _annotations.add(Annotation(id, text,
-                  placement: placement, italic: italic, bold: bold));
+                  placement: placement,
+                  italic: italic,
+                  bold: bold,
+                  rehearsal: rehearsal));
             }
             pendingAnnotations.clear();
             if (pendingFigures != null) {

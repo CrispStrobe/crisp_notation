@@ -30,9 +30,8 @@ String scoreToBraille(Score score) {
   final out = StringBuffer();
   final initialTempo = score.measures.firstOrNull?.tempoChange ?? score.tempo;
   final metronome = _metronomeCells(initialTempo);
-  if (metronome.isNotEmpty) out.write('$metronome ');
   final header = _signatureHeader(score);
-  if (header.isNotEmpty) out.write('$header ');
+  out.write([metronome, header].where((part) => part.isNotEmpty).join(' '));
   var key = score.keySignature; // the running key, tracking mid-score changes
   var clef = score.clef;
   var meter = score.timeSignature;
@@ -44,6 +43,14 @@ String scoreToBraille(Score score) {
   final dynamics = <String, List<DynamicLevel>>{};
   for (final mark in score.dynamics) {
     (dynamics[mark.elementId] ??= []).add(mark.level);
+  }
+  final expressions = <String, List<String>>{};
+  final rehearsals = <String, List<String>>{};
+  for (final annotation in score.annotations) {
+    final cells = _annotationCells(annotation);
+    if (cells.isEmpty) continue;
+    final marks = annotation.rehearsal ? rehearsals : expressions;
+    (marks[annotation.elementId] ??= []).add(cells);
   }
   final breaths = {
     for (final mark in score.breathMarks) mark.noteId: mark.symbol
@@ -59,10 +66,17 @@ String scoreToBraille(Score score) {
   var barNumber = 1;
   final repeatSources = <int?>[];
   for (var m = 0; m < score.measures.length; m++) {
-    if (m > 0) out.write(' '); // measure separator (blank cell)
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
+    final openingRehearsal = rehearsals[measure.elements.firstOrNull?.id];
+    if (openingRehearsal != null) {
+      if (out.isNotEmpty) out.write('\n');
+      out.writeln(_rehearsalLines(openingRehearsal));
+      previous = null;
+    } else if (m > 0 || out.isNotEmpty) {
+      out.write(' '); // measure separator (blank cell)
+    }
     final navigation = measure.navigation;
     if (navigation != null && navigation.isTarget) {
       out.write(navigation == NavigationMark.segno ? '⠬ ' : '⠬⠇ ');
@@ -183,6 +197,12 @@ String scoreToBraille(Score score) {
       if (clefIndex < inlineClefs.length || tempoIndex < tempoChanges.length) {
         onset += measure.effectiveDurationAt(i);
       }
+      if ((i > 0 ? rehearsals[element.id] : null) case final labels?) {
+        buffer.write('⠐\n${_rehearsalLines(labels)}\n');
+        accidentals.clear();
+        previous = null;
+        afterWordSign = false;
+      }
       if (element is NoteElement && element.pitches.length > 1) {
         final ascending = _readsAscending(clef);
         if (ascending != readsUp) {
@@ -199,6 +219,19 @@ String scoreToBraille(Score score) {
           afterWordSign: afterWordSign,
         );
         afterWordSign = false;
+      }
+      for (final text in expressions[element.id] ?? const <String>[]) {
+        if (text.contains(' ')) {
+          if (buffer.isNotEmpty && !buffer.toString().endsWith(' ')) {
+            buffer.write(i > 0 ? '⠐ ' : ' ');
+          }
+          buffer.write('$_wordSign$text$_wordSign ');
+          afterWordSign = false;
+        } else {
+          buffer.write('$_wordSign$text');
+          afterWordSign = !text.endsWith('⠄');
+        }
+        previous = null;
       }
       final tuplet = tupletMarks[i] ?? '';
       if (dynamics[element.id] case final levels?) {
@@ -591,18 +624,88 @@ String _ornamentCells(
 String _dynamicCells(DynamicLevel level) =>
     '$_wordSign${_uncontractedCells(level.name)}';
 
+const _brailleLetters = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
+
 /// Braille letters and punctuation for the score's fixed English labels.
 String _uncontractedCells(String text) {
-  const alphabet = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
   return text
       .toLowerCase()
       .codeUnits
       .map((code) => switch (code) {
             0x20 => ' ',
             0x2e => '⠄',
-            _ => alphabet[code - 0x61],
+            _ => _brailleLetters[code - 0x61],
           })
       .join();
+}
+
+String _rehearsalLines(List<String> labels) =>
+    labels.map((label) => '$_wordSign$label$_wordSign').join('\n');
+
+/// Uncontracted letters, numbers, and punctuation used in score directions.
+/// Expressions use lower case. Rehearsal labels retain their capitals.
+String _annotationCells(Annotation annotation) {
+  const punctuation = {
+    ' ': ' ',
+    '.': '⠄',
+    ',': '⠂',
+    ';': '⠆',
+    ':': '⠒',
+    '!': '⠖',
+    '?': '⠦',
+    '-': '⠤',
+    '–': '⠠⠤',
+    '—': '⠐⠠⠤',
+    "'": '⠄',
+    '’': '⠄',
+    '/': '⠸⠌',
+    '(': '⠐⠣',
+    ')': '⠐⠜',
+  };
+  const accents = [
+    ('àèìòù', 'aeiou', '⠘⠡'),
+    ('áéíóúý', 'aeiouy', '⠘⠌'),
+    ('âêîôû', 'aeiou', '⠘⠩'),
+    ('äëïöüÿ', 'aeiouy', '⠘⠒'),
+    ('ç', 'c', '⠘⠯'),
+  ];
+  final out = StringBuffer();
+  final letters =
+      annotation.text.trim().replaceAll(RegExp(r'\s+'), ' ').split('');
+  var numeric = false;
+  for (final (index, original) in letters.indexed) {
+    final lower = original.toLowerCase();
+    if (_upperDigit[lower] case final digit?) {
+      if (!numeric) out.write(_numberSign);
+      out.write(_cell(digit));
+      numeric = true;
+      continue;
+    }
+    if ((lower == '.' || lower == ',') &&
+        numeric &&
+        index + 1 < letters.length &&
+        _upperDigit.containsKey(letters[index + 1])) {
+      out.write(lower == '.' ? '⠲' : '⠂');
+      continue;
+    }
+    final code = lower.codeUnitAt(0) - 0x61;
+    if (0 <= code && code < _brailleLetters.length) {
+      if (numeric && code < 10) out.write('⠰');
+      if (annotation.rehearsal && original != lower) out.write('⠠');
+      out.write(_brailleLetters[code]);
+    } else if (punctuation[lower] case final cells?) {
+      out.write(cells);
+    } else {
+      final group =
+          accents.where((entry) => entry.$1.contains(lower)).firstOrNull;
+      if (group == null) return '';
+      final (marked, plain, prefix) = group;
+      if (annotation.rehearsal && original != lower) out.write('⠠');
+      out.write('$prefix${_uncontractedCells(plain[marked.indexOf(lower)])}');
+    }
+    numeric = false;
+  }
+  return out.toString();
 }
 
 void _writeMusicCells(StringBuffer out, String cells,

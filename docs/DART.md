@@ -104,6 +104,9 @@ Set `Score.tempo` for the printed metronome mark in the heading. Use
 `Measure.tempoChange` at a barline and `Measure.inlineTempos` with
 whole-note offsets inside a bar. `Tempo(80, dots: 1)` marks a dotted
 quarter at 80 beats per minute.
+Anchor printed text with `Annotation(elementId, 'più mosso')`.
+Use `Annotation(elementId, 'B2', rehearsal: true)` for a rehearsal
+label. The rehearsal flag also controls MusicXML export.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

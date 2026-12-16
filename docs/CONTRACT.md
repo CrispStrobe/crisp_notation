@@ -212,6 +212,12 @@ The opening mark precedes the key and meter. Later marks use music
 parentheses and reset the octave context. Inline offsets use the written
 voice's tuplet-adjusted time. A change between onsets appears before the
 next written event. Playback-only tempos affect timing in playback.
+Braille writes supported annotation text at its note or rest using
+uncontracted letters, numbers, common Latin accents, and punctuation.
+Multiword directions sit between word signs, with a music hyphen when
+they interrupt a measure. Rehearsal labels retain capitals and open a
+new segment above the associated music. MusicXML round-trips the
+distinction between `words` and `rehearsal` directions.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

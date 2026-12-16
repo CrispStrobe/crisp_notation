@@ -1726,6 +1726,9 @@ class Annotation {
   /// Set in bold — tempo and character words (**Andante**).
   final bool bold;
 
+  /// Whether this text identifies a rehearsal point.
+  final bool rehearsal;
+
   /// Creates an annotation.
   const Annotation(
     this.elementId,
@@ -1733,6 +1736,7 @@ class Annotation {
     this.placement = AnnotationPlacement.above,
     this.italic = false,
     this.bold = false,
+    this.rehearsal = false,
   });
 
   @override
@@ -1742,10 +1746,12 @@ class Annotation {
       other.text == text &&
       other.placement == placement &&
       other.italic == italic &&
-      other.bold == bold;
+      other.bold == bold &&
+      other.rehearsal == rehearsal;
 
   @override
-  int get hashCode => Object.hash(elementId, text, placement, italic, bold);
+  int get hashCode =>
+      Object.hash(elementId, text, placement, italic, bold, rehearsal);
 
   @override
   String toString() => 'Annotation($elementId: "$text"'

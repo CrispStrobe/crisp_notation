@@ -437,6 +437,39 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('text directions preserve their anchors and common Latin accents', () {
+      final score = Score.simple(notes: 'c4:q d4 e4').copyWith(
+        annotations: const [
+          Annotation('e0', 'Allegro'),
+          Annotation('e1', 'più mosso'),
+        ],
+      );
+      const expected = '⠜⠁⠇⠇⠑⠛⠗⠕⠐⠹⠐ ⠜⠏⠊⠘⠡⠥ ⠍⠕⠎⠎⠕⠜ ⠐⠱⠫';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a MusicXML rehearsal label opens a new braille segment', () {
+      final score = Score.simple(notes: 'c4:q | d4:q e4').copyWith(
+        annotations: const [Annotation('e1', 'B2', rehearsal: true)],
+      );
+      const expected = '⠐⠹\n⠜⠠⠃⠼⠃⠜\n⠐⠱⠫';
+      expect(scoreToBraille(score), expected);
+      final xml = scoreToMusicXml(score);
+      expect(xml, contains('<rehearsal>B2</rehearsal>'));
+      final imported = scoreFromMusicXml(xml);
+      expect(imported.annotations, score.annotations);
+      expect(scoreToBraille(imported), expected);
+    });
+
+    test('a rehearsal label on a rest can split a measure', () {
+      final score = Score.simple(notes: 'c4:q r:q d4:q').copyWith(
+        annotations: const [Annotation('e1', '4', rehearsal: true)],
+      );
+      expect(scoreToBraille(score), '⠐⠹⠐\n⠜⠼⠙⠜\n⠧⠐⠱');
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(
