@@ -77,9 +77,9 @@ ends when music intervenes.
 [crisp_notation braille tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore glissando writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2130) · [Music Braille Code §16.6](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=140)
 
 Both writers use the same braille signs for fingerings 1–5 and open
-strings. crisp_notation distributes a complete chord fingering stack
-across the written note and interval signs in clef order. MuseScore
-reads the fingering attached to each notehead.
+strings and preserve fingerings attached to individual noteheads.
+crisp_notation also accepts complete fingering stacks and distributes
+them across the written note and interval signs in clef order.
 [crisp_notation fingering tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore fingering writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2094) · [Music Braille Code §15](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=132)
 
 Both writers use the same short and long appoggiatura signs. crisp_notation

@@ -1986,7 +1986,9 @@ class _PartReader {
                     final e = list[k];
                     if (t == noteStart && e is NoteElement) {
                       list[k] = _addChordPitch(e, pitch,
-                          tied: _startsTie(node), deduplicate: true);
+                          tied: _startsTie(node),
+                          fingerings: _fingeringsOf(node),
+                          deduplicate: true);
                       chordSlot[voiceLabel] = v;
                       chordOf[v] = k;
                       joined = true;
@@ -2027,8 +2029,8 @@ class _PartReader {
               if (pitch != null &&
                   (node.child('unpitched') == null ||
                       !last.pitches.contains(pitch))) {
-                target[at] =
-                    _addChordPitch(last, pitch, tied: _startsTie(node));
+                target[at] = _addChordPitch(last, pitch,
+                    tied: _startsTie(node), fingerings: _fingeringsOf(node));
                 // A chord tone's marks belong to the chord: a slur stop on
                 // the second note of a double stop was dropped.
                 _readSpans(node, last.id!);
@@ -2840,14 +2842,35 @@ class _PartReader {
   }
 
   static NoteElement _addChordPitch(NoteElement chord, Pitch pitch,
-          {required bool tied, bool deduplicate = false}) =>
-      chord.copyWith(pitches: [
-        ...chord.pitches,
-        if (!deduplicate || !chord.pitches.contains(pitch)) pitch,
-      ]).withTiedPitches([
-        ...chord.pitches.where(chord.tiesPitchToNext),
-        if (tied) pitch,
-      ]);
+      {required bool tied,
+      required List<int> fingerings,
+      bool deduplicate = false}) {
+    final duplicate = deduplicate ? chord.pitches.indexOf(pitch) : -1;
+    final pitchIndex = duplicate < 0 ? chord.pitches.length : duplicate;
+    var updated = chord.copyWith(pitches: [
+      ...chord.pitches,
+      if (duplicate < 0) pitch,
+    ]).withTiedPitches([
+      ...chord.pitches.where(chord.tiesPitchToNext),
+      if (tied) pitch,
+    ]);
+    // Older files put complete fingering stacks on the first notehead.
+    // Preserve those stacks unless a later notehead has an explicit marking.
+    if (fingerings.isNotEmpty ||
+        (updated.pitches.length > 1 && chord.fingerings.length == 1)) {
+      updated = updated.copyWith(
+        fingerings: [...chord.fingerings, ...fingerings],
+        fingeringPitchIndices: [
+          if (chord.fingeringPitchIndices.isEmpty)
+            for (final _ in chord.fingerings) 0
+          else
+            ...chord.fingeringPitchIndices,
+          for (final _ in fingerings) pitchIndex,
+        ],
+      );
+    }
+    return updated;
+  }
 
   static bool _startsTie(XmlNode note) =>
       note

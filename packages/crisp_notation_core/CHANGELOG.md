@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MusicXML chord fingerings on their individual noteheads through MusicXML and braille exports.
 - Write note and chord fingerings, open strings, and left-hand thumb signs in braille exports.
 - Preserve glissandos and portamentos across notes and barlines in braille exports.
 - Preserve auxiliary accidentals on MusicXML trill lines in MusicXML, staff layout, and braille output.

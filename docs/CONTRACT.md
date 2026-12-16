@@ -130,11 +130,15 @@ doubled opening sign and a single sign before the destination. An
 otherwise empty measure crossed by the slide encloses a glide sign
 between explicit barline signs.
 Braille writes fingerings after a note's augmentation dots or after its
-chord interval, before following slur, slide, or tie signs. A complete
-fingering stack maps from the lowest pitch up and follows the clef's chord
-direction in the output. Other stacks are written in order on the reference
-note. Braille supports fingering digits 1–5, open string `0`, and the
-left-hand thumb.
+chord interval, before following slur, slide, or tie signs. Explicit pitch
+indices keep fingerings on the associated intervals, including when a
+chord has unfingered tones. Without indices, a complete fingering stack
+maps from the lowest pitch up and follows the clef's chord direction.
+Other stacks are written in order on the reference note. Braille supports
+fingering digits 1–5, open string `0`, and the left-hand thumb.
+MusicXML imports and writes fingering assignments on the individual
+noteheads. A stack of multiple marks placed entirely on the opening
+notehead is retained as a chord stack.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

@@ -188,7 +188,10 @@ String scoreToBraille(Score score) {
                   ? score.measures[m + 1].elements.firstOrNull
                   : null);
           final matching = element.hasOutgoingTie && next is NoteElement
-              ? pitches.toSet().intersection(next.pitches.toSet())
+              ? pitches
+                  .map((entry) => entry.$2)
+                  .toSet()
+                  .intersection(next.pitches.toSet())
               : const <Pitch>{};
           final tied = matching.where(element.tiesPitchToNext).toSet();
           // A chord tie holds every pitch that appears in both chords. When a
@@ -201,7 +204,7 @@ String scoreToBraille(Score score) {
                 forced: element.showAccidental == true,
                 tiedFromPrevious: incomingTies.contains(pitch),
               );
-          final ref = pitches.first;
+          final ref = pitches.first.$2;
           final acc = accidentalFor(ref);
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
@@ -209,7 +212,8 @@ String scoreToBraille(Score score) {
           final ornament =
               _ornamentCells(element.ornament, trillStarts[element.id]);
           final note = _noteCell(ref.step, element.duration.base);
-          final fingerings = _fingeringCells(element, ascending: readsUp);
+          final fingerings =
+              _fingeringCells(element, pitches, ascending: readsUp);
           _writeMusicCells(
               buffer, '$tuplet$articulation$ornament$acc$octave$note',
               afterWordSign: afterWordSign);
@@ -223,7 +227,7 @@ String scoreToBraille(Score score) {
           // the distance from the preceding tone, including for unisons.
           final refPosition = _diatonic(ref);
           var previousTone = ref;
-          for (final (index, tone) in pitches.skip(1).indexed) {
+          for (final (index, (_, tone)) in pitches.skip(1).indexed) {
             final position = _diatonic(tone);
             final gap = (_diatonic(previousTone) - position).abs();
             buffer.write(accidentalFor(tone));
@@ -244,7 +248,7 @@ String scoreToBraille(Score score) {
           buffer.write(slide);
           if (chordTie) {
             buffer.write(_chordTie);
-          } else if (tied.contains(pitches.last)) {
+          } else if (tied.contains(pitches.last.$2)) {
             buffer.write(_noteTie);
           }
           final endsTrill = trillEnds.contains(element.id);
@@ -346,25 +350,31 @@ final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 const _wordSign = '⠜';
 const _slideSign = '⠈⠁';
 
-List<String> _fingeringCells(NoteElement note, {required bool ascending}) {
+List<String> _fingeringCells(NoteElement note, List<(int, Pitch)> readingOrder,
+    {required bool ascending}) {
   if (note.fingerings.isEmpty) return const [];
-  final marks = [
-    for (final finger in note.fingerings)
-      switch (finger) {
-        kFingeringThumb => '⠡⠅',
-        0 || 5 => '⠅', // Open string, or the fifth finger.
-        1 => '⠁',
-        2 => '⠃',
-        3 => '⠇',
-        4 => '⠂',
-        _ => '',
-      },
-  ];
+  if (note.fingeringPitchIndices.isNotEmpty) {
+    return [
+      for (final (index, _) in readingOrder)
+        note.fingeringsForPitch(index).map(_fingeringCell).join(),
+    ];
+  }
+  final marks = note.fingerings.map(_fingeringCell).toList();
   // A full stack runs from the lowest pitch up. Retain the written stack
   // on the reference note when there is no one-to-one assignment.
   if (marks.length != note.pitches.length) return [marks.join()];
   return ascending ? marks : marks.reversed.toList();
 }
+
+String _fingeringCell(int finger) => switch (finger) {
+      kFingeringThumb => '⠡⠅',
+      0 || 5 => '⠅', // Open string, or the fifth finger.
+      1 => '⠁',
+      2 => '⠃',
+      3 => '⠇',
+      4 => '⠂',
+      _ => '',
+    };
 
 String _articulationPrefix(NoteElement note) {
   final marks = note.articulations;
@@ -634,12 +644,16 @@ String _clefCells(Clef clef) => switch (clef) {
       _ => '⠜⠌⠇',
     };
 
-List<Pitch> _pitchesInReadingOrder(NoteElement note,
+List<(int, Pitch)> _pitchesInReadingOrder(NoteElement note,
         {required bool ascending}) =>
-    [...note.pitches]..sort((a, b) {
+    note.pitches.indexed.toList()
+      ..sort((left, right) {
+        final (leftIndex, a) = left;
+        final (rightIndex, b) = right;
         final position = _diatonic(a).compareTo(_diatonic(b));
         final order =
             position == 0 ? a.midiNumber.compareTo(b.midiNumber) : position;
+        if (order == 0) return leftIndex.compareTo(rightIndex);
         return ascending ? order : -order;
       });
 

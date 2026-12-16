@@ -1375,11 +1375,13 @@ class _PartWriter {
           if (_beamOf[id] case final beam? when p == 0) {
             out.write('<beam number="1">$beam</beam>');
           }
+          final fingerings = _fingeringTags(element.fingeringsForPitch(p));
           if (p == 0) {
             out.write(_notationsXml(element, _tupletMarks(spans, i, levels),
-                tieMarks: tieMarks));
-          } else if (tieMarks.isNotEmpty) {
-            out.write('<notations>${tieMarks.join()}</notations>');
+                tieMarks: tieMarks, fingerings: fingerings));
+          } else if (tieMarks.isNotEmpty || fingerings.isNotEmpty) {
+            out.write('<notations>${tieMarks.join()}'
+                '${_technicalXml(fingerings)}</notations>');
           }
           if (p == 0 && id != null) out.write(_lyricXml(id));
           out.writeln('</note>');
@@ -1486,7 +1488,7 @@ class _PartWriter {
   }
 
   String _notationsXml(NoteElement element, List<String> tupletMarks,
-      {required List<String> tieMarks}) {
+      {required List<String> tieMarks, required List<String> fingerings}) {
     final parts = [...tieMarks];
     final id = element.id;
     if (id != null) {
@@ -1578,17 +1580,22 @@ class _PartWriter {
     final technical = <String>[
       if (element.articulations.contains(Articulation.upBow)) '<up-bow/>',
       if (element.articulations.contains(Articulation.downBow)) '<down-bow/>',
-      for (final f in element.fingerings)
-        '<fingering>${f == kFingeringThumb ? 'T' : f}</fingering>',
+      ...fingerings,
     ];
-    if (technical.isNotEmpty) {
-      parts.add('<technical>${technical.join()}</technical>');
-    }
+    if (technical.isNotEmpty) parts.add(_technicalXml(technical));
     if (element.arpeggio != null) {
       parts.add('<arpeggiate direction="${element.arpeggio!.name}"/>');
     }
     return parts.isEmpty ? '' : '<notations>${parts.join()}</notations>';
   }
+
+  List<String> _fingeringTags(List<int> fingers) => [
+        for (final finger in fingers)
+          '<fingering>${finger == kFingeringThumb ? 'T' : finger}</fingering>',
+      ];
+
+  String _technicalXml(List<String> marks) =>
+      marks.isEmpty ? '' : '<technical>${marks.join()}</technical>';
 
   String _lyricXml(String id) {
     final lyrics = _lyricsById[id];

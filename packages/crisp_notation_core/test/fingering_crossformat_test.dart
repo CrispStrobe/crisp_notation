@@ -70,6 +70,35 @@ void main() {
         [2]);
   });
 
+  test('MusicXML keeps a sparse fingering on its original chord notehead', () {
+    const xml = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+    <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+    <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>
+      <notations><technical><fingering>3</fingering></technical></notations>
+    </note>
+  </measure></part>
+</score-partwise>
+''';
+    final score = scoreFromMusicXml(xml);
+    final chord = first(score);
+    expect(chord.fingerings, [3]);
+    expect(chord.fingeringPitchIndices, [2]);
+    expect(scoreToBraille(score), '⠐⠳⠬⠇⠔');
+
+    final written = scoreToMusicXml(score);
+    final notes = RegExp(r'<note>.*?</note>').allMatches(written).toList();
+    expect(notes[0][0], isNot(contains('<fingering>')));
+    expect(notes[1][0], isNot(contains('<fingering>')));
+    expect(notes[2][0], contains('<step>E</step>'));
+    expect(notes[2][0], contains('<fingering>3</fingering>'));
+    expect(first(scoreFromMusicXml(written)), chord);
+  });
+
   test('a fingering does not disturb an articulation on the same note', () {
     final s = Score(
       clef: Clef.treble,

@@ -249,6 +249,19 @@ class NoteElement extends MusicElement {
   /// [pitches]; an empty list draws nothing.
   final List<int> fingerings;
 
+  /// Optional indices in [pitches], one for each entry in [fingerings].
+  /// An empty list leaves the fingering stack attached to the whole event.
+  final List<int> fingeringPitchIndices;
+
+  /// Fingerings for this written tone. An unassigned stack is carried on the
+  /// first written tone when exporting to a notehead-based format.
+  List<int> fingeringsForPitch(int pitchIndex) => fingeringPitchIndices.isEmpty
+      ? (pitchIndex == 0 ? fingerings : const [])
+      : [
+          for (final (index, finger) in fingerings.indexed)
+            if (fingeringPitchIndices[index] == pitchIndex) finger,
+        ];
+
   /// Arpeggio (rolled chord) sign drawn as a vertical wavy line to the left
   /// of the chord, or null. Model-only (no DSL shorthand).
   final Arpeggio? arpeggio;
@@ -288,6 +301,7 @@ class NoteElement extends MusicElement {
     this.graceTiesToMain = const {},
     this.ornament,
     this.fingerings = const [],
+    this.fingeringPitchIndices = const [],
     this.arpeggio,
     this.tremolo,
     this.notehead = NoteheadShape.normal,
@@ -353,6 +367,7 @@ class NoteElement extends MusicElement {
     Set<int>? graceTiesToMain,
     Ornament? ornament,
     List<int>? fingerings,
+    List<int>? fingeringPitchIndices,
     Arpeggio? arpeggio,
     int? tremolo,
     NoteheadShape? notehead,
@@ -372,6 +387,8 @@ class NoteElement extends MusicElement {
         graceTiesToMain: graceTiesToMain ?? this.graceTiesToMain,
         ornament: ornament ?? this.ornament,
         fingerings: fingerings ?? this.fingerings,
+        fingeringPitchIndices: fingeringPitchIndices ??
+            (fingerings == null ? this.fingeringPitchIndices : const []),
         arpeggio: arpeggio ?? this.arpeggio,
         tremolo: tremolo ?? this.tremolo,
         notehead: notehead ?? this.notehead,
@@ -399,7 +416,8 @@ class NoteElement extends MusicElement {
       setEquals(other.articulations, articulations) &&
       listEquals(other.graceNotes, graceNotes) &&
       setEquals(other.graceTiesToMain, graceTiesToMain) &&
-      listEquals(other.fingerings, fingerings);
+      listEquals(other.fingerings, fingerings) &&
+      listEquals(other.fingeringPitchIndices, fingeringPitchIndices);
 
   @override
   int get hashCode => Object.hash(
@@ -420,6 +438,7 @@ class NoteElement extends MusicElement {
         Object.hashAll(graceNotes),
         Object.hashAllUnordered(graceTiesToMain),
         Object.hashAll(fingerings),
+        Object.hashAll(fingeringPitchIndices),
       );
 
   @override

@@ -123,6 +123,12 @@ For braille fingerings, use `Score.simple(notes: 'c4:q=2 c4+e4+g4:q=1,3,5')`.
 Give one number per chord tone from lowest to highest. Use `0` for an
 open string and `kFingeringThumb` in `NoteElement.fingerings` for the
 left-hand thumb.
+To attach fingerings to individual noteheads, set
+`NoteElement.fingeringPitchIndices` to one zero-based index in `pitches`
+per entry in `fingerings`. For example, `fingerings: [3]` with
+`fingeringPitchIndices: [1]` marks only the second listed pitch.
+MusicXML import and export use these associations, and braille follows
+them when it reorders chord intervals.
 Use `Score.simple(notes: '{d4,e4}f4:q')` for two short grace notes before F.
 In the score model, set `NoteElement.graceStyle` to `GraceStyle.appoggiatura`
 for a single unslashed grace note and use `graceTiesToMain` to identify
