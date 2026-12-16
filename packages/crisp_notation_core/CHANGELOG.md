@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write sustain-pedal starts, releases, and shared-note changes in braille exports.
 - Write let-ring ties for each affected note and chord tone in braille exports.
 - Write repeated-note and repeated-chord tremolos in braille exports.
 - Preserve MusicXML chord fingerings on their individual noteheads through MusicXML and braille exports.

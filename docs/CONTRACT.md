@@ -147,6 +147,11 @@ Braille uses a separate let-ring sign for a `LaissezVibrer` mark, after
 the note and any fingering. A chord receives the sign on each tone.
 Following notes keep their written attacks and use the ordinary
 accidental rules.
+Braille writes pedal-down before the opening note and its dynamics,
+slurs, or other prefixes. Pedal-up follows the closing note or chord
+and its ties. When separate spans share an endpoint, a single change
+sign precedes the shared note. A span confined to one note has a press
+before and a release after that note.
 Braille uses a long appoggiatura sign for a single unslashed grace and short
 signs for slashed or grouped graces. A group of four or more doubles its first
 sign and closes with a single sign. Grace pitches use eighth-note cells,

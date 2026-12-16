@@ -46,6 +46,7 @@ String scoreToBraille(Score score) {
   final (slursBefore, slursAfter) = _slurMarks(score);
   final (trillStarts, trillEnds) = _trillMarks(score);
   final (slideStarts, slideEnds, slideBars) = _slideMarks(score);
+  final (pedalDown, pedalUp, pedalChanges) = _pedalMarks(score);
   var elementIndex = 0;
   var barNumber = 1;
   final repeatSources = <int?>[];
@@ -127,6 +128,14 @@ String scoreToBraille(Score score) {
           afterWordSign = false;
           readsUp = ascending;
         }
+      }
+      if (pedalDown.contains(element.id)) {
+        _writeMusicCells(
+          buffer,
+          pedalChanges.contains(element.id) ? '⠡⠣⠉' : '⠣⠉',
+          afterWordSign: afterWordSign,
+        );
+        afterWordSign = false;
       }
       final tuplet = tupletMarks[i] ?? '';
       if (dynamics[element.id] case final levels?) {
@@ -286,6 +295,9 @@ String scoreToBraille(Score score) {
         BreathSymbol.caesura => '⠠⠌',
         null => '',
       });
+      if (pedalUp.contains(element.id) && !pedalChanges.contains(element.id)) {
+        buffer.write('⠡⠉');
+      }
       final end = hairpinEnds[element.id];
       afterWordSign = end != null;
       if (end != null) {
@@ -502,6 +514,27 @@ Map<String, int> _noteOrder(Score score) => {
           in score.measures.expand((measure) => measure.elements).indexed)
         if (element is NoteElement && element.id != null) element.id!: index,
     };
+
+(Set<String>, Set<String>, Set<String>) _pedalMarks(Score score) {
+  if (score.pedals.isEmpty) return (const {}, const {}, const {});
+  final order = _noteOrder(score);
+  final starts = <String>{};
+  final ends = <String>{};
+  final presses = <String>{};
+  final releases = <String>{};
+  for (final pedal in score.pedals) {
+    final start = order[pedal.startId];
+    final end = order[pedal.endId];
+    if (start == null || end == null || start > end) continue;
+    starts.add(pedal.startId);
+    ends.add(pedal.endId);
+    if (start < end) {
+      presses.add(pedal.startId);
+      releases.add(pedal.endId);
+    }
+  }
+  return (starts, ends, presses.intersection(releases));
+}
 
 (Map<String, String>, Set<String>, Set<int>) _slideMarks(Score score) {
   if (score.glissandos.isEmpty && score.portamentos.isEmpty) {

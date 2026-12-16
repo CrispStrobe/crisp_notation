@@ -129,7 +129,8 @@ their endpoints, including across barlines. Braille also writes fingering
 digits 1–5, open strings, and left-hand thumb signs. Fingerings attached
 to individual MusicXML noteheads stay on those pitches, even in a partly
 fingered chord. Repeated-note and repeated-chord tremolos retain their
-subdivision. Chords read down from
+subdivision. MusicXML sustain-pedal start and stop directions become
+pedal-down and release signs in the staff that carries them. Chords read down from
 their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,

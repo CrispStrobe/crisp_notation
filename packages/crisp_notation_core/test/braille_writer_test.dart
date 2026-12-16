@@ -686,6 +686,29 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
+    test('pedal starts before dynamics and releases after ordinary ties', () {
+      final score = Score.simple(notes: 'c4:q d4:q~ | d4:q e4:q').copyWith(
+        dynamics: const [DynamicMarking('e0', DynamicLevel.p)],
+        pedals: const [Pedal('e0', 'e1')],
+      );
+      const expected = '⠣⠉⠜⠏⠐⠹⠱⠈⠉⠡⠉ ⠱⠫';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a shared pedal endpoint uses a single change sign', () {
+      final score = Score.simple(notes: 'c4:q d4 e4 | f4:q').copyWith(
+        pedals: const [
+          Pedal('e0', 'e1'),
+          Pedal('e1', 'e2'),
+          Pedal('e3', 'e3'),
+          Pedal('e3', 'missing'),
+        ],
+      );
+      expect(scoreToBraille(score), '⠣⠉⠐⠹⠡⠣⠉⠱⠫⠡⠉ ⠣⠉⠻⠡⠉');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(
