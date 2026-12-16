@@ -117,9 +117,11 @@ breaks. For visual delivery, render the score.
 `crisp_notation convert tune.musicxml tune.brl` writes Unicode braille music.
 Each staff contributes its first voice and receives a heading in multipart
 output. The writer marks repeats and numbered endings, tuplets, ties, slurs,
-dynamic levels such as `mf`, and crescendo and diminuendo hairpins. Chords read
-down from their highest note in treble and alto clefs, and up from their lowest
-note in bass and tenor clefs. A clef sign introduces a change in direction.
+dynamic levels such as `mf`, and crescendo and diminuendo hairpins. It also
+carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
+and caesuras. Chords read down from their highest note in treble and alto clefs,
+and up from their lowest note in bass and tenor clefs. A clef sign introduces
+a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,
 spaces separate measures on a continuous line.
 An accidental applies to its written pitch until the next bar or a

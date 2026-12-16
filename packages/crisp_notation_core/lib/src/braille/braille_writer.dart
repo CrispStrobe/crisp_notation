@@ -37,6 +37,9 @@ String scoreToBraille(Score score) {
   for (final mark in score.dynamics) {
     (dynamics[mark.elementId] ??= []).add(mark.level);
   }
+  final breaths = {
+    for (final mark in score.breathMarks) mark.noteId: mark.symbol
+  };
   final pendingDynamics = <DynamicLevel>[];
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   final (slursBefore, slursAfter) = _slurMarks(score);
@@ -169,8 +172,9 @@ String scoreToBraille(Score score) {
           final acc = accidentalFor(ref);
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
-          _writeMusicCells(buffer,
-              '$tuplet$acc$octave${_noteCell(ref.step, element.duration.base)}',
+          final prefix = _articulationPrefix(element);
+          final note = _noteCell(ref.step, element.duration.base);
+          _writeMusicCells(buffer, '$tuplet$prefix$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (pitches.length > 1 && !chordTie && tied.contains(ref)) {
@@ -201,6 +205,9 @@ String scoreToBraille(Score score) {
           } else if (tied.contains(pitches.last)) {
             buffer.write(_noteTie);
           }
+          if (element.articulations.contains(Articulation.fermata)) {
+            buffer.write('⠣⠇');
+          }
           previous = ref;
           incomingTies = tied;
         case RestElement():
@@ -215,6 +222,16 @@ String scoreToBraille(Score score) {
           buffer.write(slurAfter);
           incomingTies = const {};
       }
+      final breath = breaths[element.id] ??
+          (element is NoteElement &&
+                  element.articulations.contains(Articulation.breath)
+              ? BreathSymbol.comma
+              : null);
+      buffer.write(switch (breath) {
+        BreathSymbol.comma => '⠜⠂',
+        BreathSymbol.caesura => '⠠⠌',
+        null => '',
+      });
       final end = hairpinEnds[element.id];
       afterWordSign = end != null;
       if (end != null) {
@@ -283,6 +300,28 @@ final _noteTie = _cell([4]) + _cell([1, 4]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';
+
+String _articulationPrefix(NoteElement note) {
+  final marks = note.articulations;
+  if (marks.isEmpty && note.arpeggio == null) return '';
+  // Bowing precedes the nuances. Within the nuances, the arpeggio comes
+  // first, then staccato, accents, and tenuto (Music Braille Code §22.1).
+  final arpeggio = switch (note.arpeggio) {
+    Arpeggio.up => '⠜⠅',
+    Arpeggio.down => '⠜⠅⠅',
+    null => '',
+  };
+  return [
+    if (marks.contains(Articulation.upBow)) '⠣⠄',
+    if (marks.contains(Articulation.downBow)) '⠣⠃',
+    arpeggio,
+    if (marks.contains(Articulation.staccato)) '⠦',
+    if (marks.contains(Articulation.staccatissimo)) '⠠⠦',
+    if (marks.contains(Articulation.accent)) '⠨⠦',
+    if (marks.contains(Articulation.marcato)) '⠰⠦',
+    if (marks.contains(Articulation.tenuto)) '⠸⠦',
+  ].join();
+}
 
 String _dynamicCells(DynamicLevel level) {
   const letters = {'f': '⠋', 'm': '⠍', 'p': '⠏', 'r': '⠗', 's': '⠎', 'z': '⠵'};

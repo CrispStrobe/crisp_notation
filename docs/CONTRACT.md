@@ -108,6 +108,11 @@ the same cell with an octave mark. Octaves 0 and 8 use doubled end signs.
 Braille places a dynamic at the affected note and surrounds a hairpin's
 affected notes with its opening and closing signs. The next pitched note
 after a word sign receives an octave mark.
+Braille places bowing before an arpeggio, then writes staccato or staccatissimo,
+accents, and tenuto before the affected note's accidental and octave sign.
+Fermatas, breath marks, and caesuras follow the note and its chord intervals.
+An anchored `BreathMark` takes precedence over a note's breath articulation,
+so a MusicXML breath mark represented in both places appears once.
 Braille uses single slur marks for short phrases and brackets for longer
 phrases. It counts rests within the phrase and distinguishes successive
 phrases that share an endpoint. An enclosing phrase uses brackets around

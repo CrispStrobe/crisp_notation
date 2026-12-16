@@ -102,6 +102,11 @@ values, and `Hairpin` wedges anchored in that voice. The braille tuplet sign
 records the group number. Hidden timing spans use their written note values.
 The initial `Score.clef`, each `Measure.clefChange`, and any
 `Measure.inlineClefs` determine how chord intervals are read.
+Use `NoteElement.articulations` for staccato, staccatissimo, tenuto, accents,
+bowing, and fermatas. Set `NoteElement.arpeggio` for a rolled chord and
+anchor a `BreathMark` by element ID for a comma or caesura.
+For example, `scoreToBraille(Score.simple(notes: "c4:q>' d4:q@"))`
+writes accented staccato on C and a fermata on D.
 
 ## Lay out notation and export it
 

@@ -57,6 +57,12 @@ Both writers emit independent dynamics with the word sign and place the
 hairpin closing sign after the final affected note and its ties.
 [crisp_notation expression tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore hairpin logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2873)
 
+Both writers use the same cells for staccato, staccatissimo, accents,
+tenuto, bowing, and upward and downward arpeggios. crisp_notation writes
+combined marks in Music Braille Code order and places fermatas and
+breath marks after the affected note or chord.
+[crisp_notation expression tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore articulation cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L283) · [MuseScore articulation mapping](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L1536) · [Music Braille Code §22](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=184)
+
 Both writers use single slur marks for short phrases, bracket marks for
 longer phrases, and convergence signs when consecutive phrases meet on a note.
 [crisp_notation slur tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore slur logic](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2956)

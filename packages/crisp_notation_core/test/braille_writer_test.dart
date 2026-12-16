@@ -410,6 +410,51 @@ void main() {
       expect(scoreToBraille(changed), '⠆⠐⠋⠬⠜⠼⠇⠐⠑⠬⠋⠬⠻⠌ ⠜⠌⠇⠐⠫⠬');
     });
 
+    test('articulations precede accidentals and follow the code order', () {
+      final score = Score.simple(notes: "c#4:q_>' d4:q^ e4:q@");
+      expect(scoreToBraille(score), '⠦⠨⠦⠸⠦⠩⠐⠹⠰⠦⠱⠫⠣⠇');
+    });
+
+    test('bowing, arpeggios, and pauses survive MusicXML export and import',
+        () {
+      final base = Score.simple(notes: 'c4+e4:q.~ | c4+e4:q');
+      final first = base.measures.first.elements.single as NoteElement;
+      final last = base.measures.last.elements.single as NoteElement;
+      final score = base.copyWith(
+        measures: [
+          base.measures.first.copyWith(elements: [
+            first.copyWith(
+              arpeggio: Arpeggio.down,
+              articulations: {
+                Articulation.staccatissimo,
+                Articulation.upBow,
+                Articulation.fermata,
+                Articulation.breath,
+              },
+            ),
+          ]),
+          base.measures.last.copyWith(elements: [
+            last.copyWith(
+                arpeggio: Arpeggio.up, articulations: {Articulation.downBow}),
+          ]),
+        ],
+        breathMarks: [BreathMark(last.id!, BreathSymbol.caesura)],
+      );
+      const expected = '⠣⠄⠜⠅⠅⠠⠦⠐⠫⠄⠬⠨⠉⠣⠇⠜⠂ ⠣⠃⠜⠅⠫⠬⠠⠌';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a dynamic is terminated before a staccato sign', () {
+      final base = Score.simple(notes: "c4:q'");
+      final score = base.copyWith(dynamics: [
+        DynamicMarking(
+            base.measures.single.elements.single.id!, DynamicLevel.f),
+      ]);
+      expect(scoreToBraille(score), '⠜⠋⠄⠦⠐⠹');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(
