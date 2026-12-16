@@ -1421,7 +1421,7 @@ class _PartReader {
     var pendingDynamicAbove = _carriedDynamicAbove;
     _carriedDynamic = null;
     _carriedDynamicAbove = false;
-    // Harmony before the next note or rest, each with its own offset.
+    // Harmony before the next note or rest, with absolute onsets in quarters.
     final pendingChords = <(
       ({
         Pitch root,
@@ -1449,7 +1449,7 @@ class _PartReader {
     // early (a bass note on beat 3 landed on beat 1).
     var cursor = Fraction.zero;
 
-    Fraction tempoOnset(XmlNode? offset) {
+    Fraction positionWithOffset(XmlNode? offset) {
       var position = cursor;
       if (offset != null && _divisions > 0) {
         final value = offset.text.trim();
@@ -1463,6 +1463,11 @@ class _PartReader {
               Fraction(numerator, denominator) * Fraction(1, _divisions);
         }
       }
+      return position;
+    }
+
+    Fraction tempoOnset(XmlNode? offset) {
+      final position = positionWithOffset(offset);
       return position < Fraction.zero
           ? Fraction.zero
           : position * Fraction(1, 4);
@@ -1865,15 +1870,10 @@ class _PartReader {
             }
           }
         case 'harmony':
+          if (!_isForStaff(node)) break;
           if (_chordSymbolOf(node) case final chord?) {
-            // `<offset>` is in divisions from where the harmony stands.
-            final offset = int.tryParse(node.childText('offset')?.trim() ?? '');
-            pendingChords.add((
-              chord,
-              offset == null || offset == 0
-                  ? Fraction.zero
-                  : Fraction(offset, 4 * _divisions),
-            ));
+            pendingChords
+                .add((chord, positionWithOffset(node.child('offset'))));
           }
         case 'figured-bass':
           pendingFigures = [
@@ -2198,14 +2198,14 @@ class _PartReader {
             if (lv != null) _laissezVibrer.add(lv);
           }
           if (!hidden) {
-            for (final (chord, offset) in pendingChords) {
+            for (final (chord, onset) in pendingChords) {
               _chordSymbols.add(
                 ChordSymbol(
                   id,
                   chord.root,
                   chord.quality,
                   bass: chord.bass,
-                  offset: offset,
+                  offset: (onset - noteStart) * Fraction(1, 4),
                   degrees: chord.degrees,
                 ),
               );

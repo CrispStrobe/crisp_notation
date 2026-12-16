@@ -470,10 +470,11 @@ int _lcm(int a, int b) {
 final _noteBlock = RegExp(r'<note\b[^>]*>.*?</note>', dotAll: true);
 final _directionBlock =
     RegExp(r'<direction\b[^>]*>.*?</direction>', dotAll: true);
+final _harmonyBlock = RegExp(r'<harmony\b[^>]*>.*?</harmony>', dotAll: true);
 final _measureBlock =
     RegExp(r'(<measure\b[^>]*>)(.*?)</measure>', dotAll: true);
 
-/// [xml]'s notes and directions placed on [staff], their voices moved up by
+/// [xml]'s notes, directions, and harmony placed on [staff], with voices moved up by
 /// [voiceShift] (the lower staff's voices follow the upper's).
 String _onStaff(String xml, int staff, int voiceShift) {
   String voice(String block) => voiceShift == 0
@@ -490,13 +491,18 @@ String _onStaff(String xml, int staff, int voiceShift) {
     return '${block.substring(0, at)}<staff>$staff</staff>'
         '${block.substring(at)}';
   });
-  return xml.replaceAllMapped(_directionBlock, (m) {
+  xml = xml.replaceAllMapped(_directionBlock, (m) {
     if (m[0]!.contains('<staff>')) return m[0]!;
     final block = voice(m[0]!);
     final sound = block.indexOf('<sound');
     final at = sound >= 0 ? sound : block.lastIndexOf('</direction>');
     return '${block.substring(0, at)}<staff>$staff</staff>'
         '${block.substring(at)}';
+  });
+  return xml.replaceAllMapped(_harmonyBlock, (m) {
+    final block = m[0]!;
+    if (block.contains('<staff>')) return block;
+    return block.replaceFirst('</harmony>', '<staff>$staff</staff></harmony>');
   });
 }
 

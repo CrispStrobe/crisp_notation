@@ -165,8 +165,11 @@ and starts a new braille segment at a rehearsal label.
 
 crisp_notation aligns lead-sheet chord symbols below their notes or rests.
 The export preserves the written qualities, altered degrees, and slash
-basses, and marks entries delayed from the written anchor.
+basses, and marks entries delayed from the written anchor. MusicXML
+round trips keep the staff assignment and the harmony onset even when a
+cursor movement intervenes before the written anchor.
 [crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §23](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=194) · [Music Braille Code §27](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=221)
+[crisp_notation MusicXML timing tests](../packages/crisp_notation_core/test/chord_symbol_timing_test.dart)
 
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and

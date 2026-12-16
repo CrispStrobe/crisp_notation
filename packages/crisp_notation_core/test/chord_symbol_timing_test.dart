@@ -318,6 +318,51 @@ m = \relative c' { c4 r4 r2 }
       expect(placed(scoreFromMusicXml(xml)), want);
     });
 
+    test('MusicXML keeps harmony on its staff and honors the cursor', () {
+      const source = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>4</divisions><staves>2</staves>
+      <clef number="1"><sign>G</sign><line>2</line></clef>
+      <clef number="2"><sign>F</sign><line>4</line></clef>
+    </attributes>
+    <harmony><root><root-step>G</root-step></root><kind>dominant</kind>
+      <offset>4.5</offset><staff>2</staff></harmony>
+    <harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>
+    <note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>16</duration><voice>1</voice><type>whole</type><staff>1</staff></note>
+    <harmony><root><root-step>F</root-step></root><kind>major</kind>
+      <offset>-11</offset><staff>2</staff></harmony>
+    <backup><duration>16</duration></backup>
+    <forward><duration>4</duration><voice>5</voice><staff>2</staff></forward>
+    <note><rest/><duration>12</duration><voice>5</voice>
+      <type>half</type><dot/><staff>2</staff></note>
+  </measure></part>
+</score-partwise>''';
+      final score = multiPartScoreFromMusicXml(source);
+      void check(MultiPartScore doc) {
+        final [upper, lower] = doc.parts;
+        expect(placed(upper), [(Fraction.zero, 'C')]);
+        expect(
+            placed(lower), [(Fraction(9, 32), 'G7'), (Fraction(5, 16), 'F')]);
+        final restId = lower.measures.single.elements.last.id;
+        expect(lower.chordSymbols.map((chord) => chord.elementId),
+            [restId, restId]);
+        expect(lower.chordSymbols.map((chord) => chord.offset),
+            [Fraction(1, 32), Fraction(1, 16)]);
+        expect(scoreToBraille(upper), isNot(contains('⠠⠛⠼⠛')));
+        expect(scoreToBraille(lower), contains('⠤⠠⠛⠼⠛⠤⠠⠋'));
+      }
+
+      check(score);
+      final written = multiPartToMusicXml(score);
+      expect(written, contains('<staves>2</staves>'));
+      expect(written, contains('<staff>1</staff></harmony>'));
+      expect(written, contains('<staff>2</staff></harmony>'));
+      check(multiPartScoreFromMusicXml(written));
+    });
+
     test('MuseScore keeps offsets with <location>', () {
       final mscx = scoreToMscx(halves(timed));
       expect(mscx, contains('<location><fractions>1/4</fractions>'));

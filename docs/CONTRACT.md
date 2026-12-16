@@ -224,7 +224,11 @@ and align with the associated notes or rests. Positive offsets add a
 hyphen, and multiple symbols on one anchor follow offset order. The
 hyphen indicates a delayed entry. The line uses the stored anchor
 for placement.
-MusicXML import attaches harmony to the next visible note or rest.
+MusicXML import attaches harmony to the next visible note or rest on its
+assigned staff, with the top staff as the default. It measures the
+`<offset>` from the MusicXML cursor at the harmony, then stores the
+difference from the anchor's onset. Export writes the staff number
+when multiple staves share one MusicXML part.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

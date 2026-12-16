@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep chord symbols on their assigned staff and preserve their onset through MusicXML cursor movements.
 - Align chord symbols under their notes or rests in braille and preserve harmony anchored to MusicXML rests.
 - Export braille text directions and preserve MusicXML rehearsal labels as segment markers.
 - Write initial, barline, and inline metronome marks in braille exports.

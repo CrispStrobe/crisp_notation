@@ -112,6 +112,9 @@ rest in voice 1. For example, `ChordSymbol('e0', Pitch(Step.g),
 ChordSymbolKind.dominantSeventh, bass: Pitch(Step.b))` writes G7/B beneath
 the event with ID `e0`. Use a positive `ChordSymbol.offset` for a chord
 that begins after its anchor. Braille marks that entry with a hyphen.
+When using `multiPartToMusicXml`, keep each chord symbol on the
+`Score` that contains its anchor. The writer emits its staff number
+when the staves share one MusicXML part.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.

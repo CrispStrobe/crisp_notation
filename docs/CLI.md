@@ -124,8 +124,10 @@ beats and tempo changes inside a bar.
 MusicXML text directions appear at their note or rest. A rehearsal
 label opens a new braille segment on its own line.
 MusicXML chord symbols appear on a second line under the notes or rests
-they accompany. The export keeps qualities, accidentals, altered degrees,
-and slash basses. A chord that starts after its anchor has a hyphen.
+they accompany, on the staff that carries the harmony. In a multistaff
+part, harmony without a staff number goes on the top staff. Braille keeps
+qualities, accidentals, altered degrees, and slash basses. A chord that
+starts after its anchor has a hyphen.
 
 The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,
