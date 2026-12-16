@@ -534,6 +534,43 @@ void main() {
       expect(scoreToBraille(score), '⠜⠋⠄⠢⠐⠑⠢⠋⠆⠛⠓⠊');
     });
 
+    test('an extended trill carries over a barline and closes after a tie', () {
+      final score = Score.simple(notes: 'c4:h~ | c4:q~ c4:q d4:q').copyWith(
+        trillExtensions: const [TrillExtension('e0', 'e1')],
+      );
+      const expected = '⠖⠄⠄⠐⠝⠈⠉ ⠹⠈⠉⠜⠄⠐⠹⠱';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a one-note trill line writes the trill sign alone', () {
+      final score = Score.simple(notes: 'c4:q d4').copyWith(
+        trillExtensions: const [
+          TrillExtension('e0', 'e0'),
+          TrillExtension('e1', 'e0'),
+          TrillExtension('e1', 'missing'),
+        ],
+      );
+      expect(scoreToBraille(score), '⠖⠐⠹⠱');
+    });
+
+    test('a trill line shares the opening trill and its auxiliary accidental',
+        () {
+      final base = Score.simple(notes: 'c4:q d4').copyWith(
+        trillExtensions: const [TrillExtension('e0', 'e1')],
+      );
+      final bar = base.measures.single;
+      final start = bar.elements.first as NoteElement;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          start.copyWith(ornament: Ornament.trillSharp),
+          bar.elements.last,
+        ]),
+      ]);
+      expect(scoreToBraille(score), '⠩⠖⠄⠄⠐⠹⠱⠜⠄');
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

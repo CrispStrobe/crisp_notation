@@ -43,6 +43,7 @@ String scoreToBraille(Score score) {
   final pendingDynamics = <DynamicLevel>[];
   final (hairpinStarts, hairpinEnds) = _hairpinMarks(score);
   final (slursBefore, slursAfter) = _slurMarks(score);
+  final (trillStarts, trillEnds) = _trillMarks(score);
   var elementIndex = 0;
   var barNumber = 1;
   final repeatSources = <int?>[];
@@ -198,7 +199,8 @@ String scoreToBraille(Score score) {
           final octave =
               _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
           final articulation = _articulationPrefix(element);
-          final ornament = _ornamentCells(element.ornament);
+          final ornament =
+              _ornamentCells(element.ornament, trillStarts[element.id]);
           final note = _noteCell(ref.step, element.duration.base);
           _writeMusicCells(
               buffer, '$tuplet$articulation$ornament$acc$octave$note',
@@ -232,10 +234,12 @@ String scoreToBraille(Score score) {
           } else if (tied.contains(pitches.last)) {
             buffer.write(_noteTie);
           }
+          final endsTrill = trillEnds.contains(element.id);
+          if (endsTrill) buffer.write('⠜⠄');
           if (element.articulations.contains(Articulation.fermata)) {
             buffer.write('⠣⠇');
           }
-          previous = ref;
+          previous = endsTrill ? null : ref;
           incomingTies = tied;
         case RestElement():
           if (restRun == null) {
@@ -350,20 +354,23 @@ String _articulationPrefix(NoteElement note) {
   ].join();
 }
 
-String _ornamentCells(Ornament? ornament) => switch (ornament) {
-      null => '',
-      Ornament.shortTrill => '⠐⠖',
-      Ornament.mordent => '⠐⠖⠇',
-      Ornament.turn => '⠠⠲',
-      Ornament.invertedTurn => '⠠⠲⠇',
-      // The auxiliary accidental precedes the trill sign and belongs only
-      // to the ornament. The written note retains its own accidental state.
-      Ornament.trill ||
-      Ornament.trillSharp ||
-      Ornament.trillFlat ||
-      Ornament.trillNatural =>
-        '${_accidentalCells(ornament.trillAccidentalAlter)}⠖',
-    };
+String _ornamentCells(Ornament? ornament, bool? extendedTrill) {
+  // The auxiliary accidental belongs to the ornament, so it leaves the
+  // written note's accidental state intact.
+  final auxiliary = ornament?.trillAccidentalAlter;
+  final cells = switch (ornament) {
+    null => '',
+    Ornament.shortTrill => '⠐⠖',
+    Ornament.mordent => '⠐⠖⠇',
+    Ornament.turn => '⠠⠲',
+    Ornament.invertedTurn => '⠠⠲⠇',
+    _ => '${_accidentalCells(auxiliary)}⠖',
+  };
+  if (extendedTrill == null) return cells;
+  final trill = ornament == Ornament.trill || auxiliary != null ? '' : '⠖';
+  final continuation = extendedTrill ? '⠄⠄' : '';
+  return '$cells$trill$continuation';
+}
 
 String _dynamicCells(DynamicLevel level) {
   const letters = {'f': '⠋', 'm': '⠍', 'p': '⠏', 'r': '⠗', 's': '⠎', 'z': '⠵'};
@@ -422,13 +429,34 @@ String _voltaCells(Measure measure) {
   return (starts, ends);
 }
 
+Map<String, int> _noteOrder(Score score) => {
+      for (final (index, element)
+          in score.measures.expand((measure) => measure.elements).indexed)
+        if (element is NoteElement && element.id != null) element.id!: index,
+    };
+
+(Map<String, bool>, Set<String>) _trillMarks(Score score) {
+  if (score.trillExtensions.isEmpty) return (const {}, const {});
+  final order = _noteOrder(score);
+  final starts = <String, bool>{};
+  final ends = <String>{};
+  for (final trill in score.trillExtensions) {
+    final start = order[trill.startId];
+    final end = order[trill.endId];
+    if (start == null || end == null || start > end) continue;
+    if (start < end) {
+      starts[trill.startId] = true;
+      ends.add(trill.endId);
+    } else {
+      starts.putIfAbsent(trill.startId, () => false);
+    }
+  }
+  return (starts, ends);
+}
+
 (Map<int, String>, Map<int, String>) _slurMarks(Score score) {
   if (score.slurs.isEmpty) return (const {}, const {});
-  final order = {
-    for (final (index, element)
-        in score.measures.expand((measure) => measure.elements).indexed)
-      if (element is NoteElement && element.id != null) element.id!: index,
-  };
+  final order = _noteOrder(score);
   final spans = <(int, int)>{};
   for (final slur in score.slurs) {
     final start = order[slur.startId];

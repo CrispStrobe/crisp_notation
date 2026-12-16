@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve extended trill lines across notes and barlines in braille exports.
 - Preserve grace pitches, short and long appoggiatura signs, and grace ties in braille exports.
 - Preserve note-attached trills, trill accidentals, mordents, and turns in braille exports.
 - Preserve articulations, bowing, arpeggio direction, and pauses in braille exports.

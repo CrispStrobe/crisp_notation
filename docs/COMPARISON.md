@@ -66,7 +66,8 @@ breath marks after the affected note or chord.
 Both writers use the same cells for note-attached trills, upper and lower
 mordents, and standard and inverted turns. crisp_notation places a trill's
 auxiliary accidental before the trill sign, independently of the main note's
-accidental.
+accidental. For a MusicXML trill line, crisp_notation also writes the
+continuation and termination signs around the span.
 [crisp_notation ornament tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore ornament cells](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L233) · [Music Braille Code §16.3](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=137)
 
 Both writers use the same short and long appoggiatura signs. crisp_notation
