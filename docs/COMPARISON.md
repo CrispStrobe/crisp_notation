@@ -83,6 +83,10 @@ retakes, and releases on the affected voice's channel. It imports these
 events as quantized note-anchored pedal spans.
 [MIDI export tests](../packages/crisp_notation_core/test/midi_test.dart) · [MIDI control change reference](https://midi.org/midi-1-0-control-change-messages)
 
+MEI round trips preserve note-anchored pedal events across barlines,
+including `bounce` for a release and immediate re-press.
+[MEI pedal tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI piano pedal reference](https://music-encoding.org/guidelines/dev/mei-all/content/cmn.html)
+
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
 Hairpins produce a velocity ramp across that voice's note onsets.

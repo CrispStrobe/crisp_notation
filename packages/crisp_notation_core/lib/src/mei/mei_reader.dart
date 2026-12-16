@@ -801,8 +801,9 @@ class _MeiReader {
       ],
       pedals: [
         for (final p in _pedals)
-          Pedal(_xmlIdToId[p.startId] ?? p.startId,
-              _xmlIdToId[p.endId] ?? p.endId),
+          if (_xmlIdToId[p.startId] case final start?)
+            if (_xmlIdToId[p.endId] case final end?) Pedal(start, end),
+        ..._pedalsFromControls(measures),
       ],
       laissezVibrer: [
         for (final l in _laissezVibrer)
@@ -900,6 +901,37 @@ class _MeiReader {
   final _trillExtensions = <TrillExtension>[];
 
   final _pedals = <Pedal>[];
+  final _pedalControls = <String, List<String>>{};
+
+  List<Pedal> _pedalsFromControls(List<Measure> measures) {
+    if (_pedalControls.isEmpty) return const [];
+    final controlsById = {
+      for (final entry in _pedalControls.entries)
+        if (_xmlIdToId[entry.key] case final id?) id: entry.value,
+    };
+    final active = <int, String>{};
+    final spans = <Pedal>[];
+    for (final measure in measures) {
+      for (var voice = 0; voice < 4; voice++) {
+        for (final event in measure.voiceAt(voice)) {
+          final id = event.id;
+          final controls = controlsById[id];
+          if (id == null || controls == null) continue;
+          for (final dir in controls) {
+            if (dir == 'up' || dir == 'bounce') {
+              if (active.remove(voice) case final start?) {
+                spans.add(Pedal(start, id));
+              }
+            }
+            if (dir == 'down' || dir == 'bounce') {
+              active.putIfAbsent(voice, () => id);
+            }
+          }
+        }
+      }
+    }
+    return spans;
+  }
 
   /// Note ids carrying a `<breath>` control event.
   ///
@@ -1067,12 +1099,12 @@ class _MeiReader {
         }
       }
       if (node.name == 'pedal' && startid != null) {
+        final start = startid.replaceFirst('#', '');
         final end = node.attributes['endid'];
         if (end != null) {
-          _pedals.add(Pedal(
-            startid.replaceFirst('#', ''),
-            end.replaceFirst('#', ''),
-          ));
+          _pedals.add(Pedal(start, end.replaceFirst('#', '')));
+        } else if (node.attributes['dir'] case final dir?) {
+          (_pedalControls[start] ??= []).add(dir);
         }
       }
       if (node.name == 'gliss' && startid != null) {

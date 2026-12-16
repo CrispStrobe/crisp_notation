@@ -23,6 +23,43 @@ void main() {
     expect(scoreFromMei(scoreToMei(source)), source);
   });
 
+  test('MEI keeps pedal retakes and final releases across a barline', () {
+    final score = Score.simple(notes: 'c4:q | d4:q').copyWith(
+      pedals: const [Pedal('e0', 'e1'), Pedal('e1', 'e1')],
+    );
+    final xml = scoreToMei(score);
+    expect(xml, contains('<pedal startid="#e0" dir="down"/>'));
+    expect(xml, contains('<pedal startid="#e1" dir="bounce"/>'));
+    expect(xml, contains('<pedal startid="#e1" dir="up"/>'));
+    final back = scoreFromMei(xml);
+    expect(back.pedals, score.pedals);
+    expect(scoreToBraille(back), scoreToBraille(score));
+  });
+
+  test('MEI pedals stay on their staff and legacy spans still import', () {
+    final upper = Score.simple(notes: 'c5:q | d5:q');
+    final lower = Score.simple(notes: 'c3:q | d3:q').copyWith(
+      pedals: const [Pedal('e0', 'e1')],
+    );
+    final xml = multiPartToMei(MultiPartScore([upper, lower]));
+    expect(xml, contains('<pedal startid="#p1_e0" dir="down"/>'));
+    expect(xml, contains('<pedal startid="#p1_e1" dir="up"/>'));
+    for (final input in [
+      xml,
+      xml
+          .replaceFirst('<pedal startid="#p1_e0" dir="down"/>',
+              '<pedal startid="#p1_e0" endid="#p1_e1" dir="down"/>')
+          .replaceFirst('<pedal startid="#p1_e1" dir="up"/>', ''),
+    ]) {
+      final [top, bottom] = multiPartScoreFromMei(input).parts;
+      expect(top.pedals, isEmpty);
+      expect(bottom.pedals, [
+        Pedal(bottom.measures.first.elements.single.id!,
+            bottom.measures.last.elements.single.id!),
+      ]);
+    }
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

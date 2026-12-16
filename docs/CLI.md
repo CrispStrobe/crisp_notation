@@ -72,6 +72,8 @@ MIDI dynamics affect note velocities independently in each voice.
 Hairpins gradually change note velocities in the affected voice.
 MIDI import converts sustain events on each musical track into pedal
 spans on the quantized notes for MusicXML and braille export.
+MEI round trips keep note-anchored pedal presses, retakes, and releases
+across measures.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

@@ -132,6 +132,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
     list.sort((a, b) => a.verse.compareTo(b.verse));
   }
 
+  final pedalControls = _pedalControls(score);
   var meter = score.timeSignature;
   for (var m = 0; m < score.measures.length; m++) {
     // A volta (1st/2nd ending) is an <ending n="…"> wrapping its measure(s).
@@ -139,7 +140,8 @@ String scoreToMei(Score score, {String title = 'Music'}) {
       out.writeln(_endingTag(score.measures, m));
     }
     meter = score.measures[m].timeChange ?? meter;
-    _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4);
+    _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4,
+        pedalControls[m] ?? '');
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
   }
 
@@ -256,6 +258,10 @@ String multiPartToMei(MultiPartScore multiPart,
   final measureCount =
       parts.map((p) => p.measures.length).reduce((a, b) => a > b ? a : b);
 
+  final pedalControls = [
+    for (final (index, part) in parts.indexed)
+      _pedalControls(part, prefix: 'p${index}_'),
+  ];
   var meter = lead.timeSignature;
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
@@ -319,6 +325,7 @@ String multiPartToMei(MultiPartScore multiPart,
           m < parts[p].measures.length ? parts[p].measures[m] : null;
       if (measure != null) {
         controls.write(_measureControls(parts[p], measure, m, 'p${p}_'));
+        controls.write(pedalControls[p][m] ?? '');
       }
     }
     if (master?.navigation != null) {
@@ -530,7 +537,7 @@ String _measureControls(
           'endid="#$prefix${p.endId}" lform="solid"/>');
     }
   }
-  // An ottava is `<octave>`, a pedal `<pedal>` — both start/end control events.
+  // An ottava is an `<octave>` start/end control event.
   // `dis.place` follows the model's `down`, which uses the MusicXML sense: down
   // means the notes are WRITTEN LOWER, i.e. an 8va bracket ABOVE them.
   for (final oc in score.ottavas) {
@@ -538,12 +545,6 @@ String _measureControls(
       controls.write('<octave startid="#$prefix${oc.startId}" '
           'endid="#$prefix${oc.endId}" dis="8" '
           'dis.place="${oc.down ? 'above' : 'below'}"/>');
-    }
-  }
-  for (final pd in score.pedals) {
-    if (measureIds.contains(pd.startId) && measureIds.contains(pd.endId)) {
-      controls.write('<pedal startid="#$prefix${pd.startId}" '
-          'endid="#$prefix${pd.endId}" dir="down"/>');
     }
   }
   // A trill extension whose start note carries NO trill ornament still needs
@@ -572,7 +573,7 @@ String _meterAttrs(TimeSignature time, {required bool dotted}) {
 }
 
 void _writeMeasure(StringBuffer out, Score score, int index,
-    Map<String, List<Lyric>> lyricsById, int beatUnit) {
+    Map<String, List<Lyric>> lyricsById, int beatUnit, String pedalControls) {
   final measure = score.measures[index];
   final metcon = measure.pickup ? ' metcon="false"' : '';
   final number = score.barNumberAt(index) ?? 0;
@@ -779,7 +780,7 @@ void _writeMeasure(StringBuffer out, Score score, int index,
           'endid="#${p.endId}" lform="solid"/>');
     }
   }
-  // An ottava is `<octave>`, a pedal `<pedal>` — both start/end control events.
+  // An ottava is an `<octave>` start/end control event.
   // `dis.place` follows the model's `down`, which uses the MusicXML sense: down
   // means the notes are WRITTEN LOWER, i.e. an 8va bracket ABOVE them.
   for (final oc in score.ottavas) {
@@ -789,12 +790,7 @@ void _writeMeasure(StringBuffer out, Score score, int index,
           'dis.place="${oc.down ? 'above' : 'below'}"/>');
     }
   }
-  for (final pd in score.pedals) {
-    if (measureIds.contains(pd.startId) && measureIds.contains(pd.endId)) {
-      controls.write('<pedal startid="#${pd.startId}" '
-          'endid="#${pd.endId}" dir="down"/>');
-    }
-  }
+  controls.write(pedalControls);
   // A trill extension whose start note carries NO trill ornament still needs
   // its `<trill>` — the span rides on the ornament event when there is one,
   // and would otherwise have no element at all.
@@ -814,6 +810,53 @@ void _writeMeasure(StringBuffer out, Score score, int index,
   }
   if (controls.isNotEmpty) out.writeln('        $controls');
   out.writeln('      </measure>');
+}
+
+Map<int, String> _pedalControls(Score score, {String prefix = ''}) {
+  if (score.pedals.isEmpty) return const {};
+  final locations = <String, (int, int, int)>{};
+  for (final (bar, measure) in score.measures.indexed) {
+    for (var voice = 0; voice < 4; voice++) {
+      for (final (index, event) in measure.voiceAt(voice).indexed) {
+        if (event.id case final id?) locations[id] = (bar, voice, index);
+      }
+    }
+  }
+  final starts = <String>{};
+  final releases = <String>{};
+  final singleNoteReleases = <String>{};
+  final controls = <int, StringBuffer>{};
+  for (final pedal in score.pedals.toSet()) {
+    final start = locations[pedal.startId];
+    final end = locations[pedal.endId];
+    if (start == null || end == null || start.$1 > end.$1) continue;
+    if (start.$2 != end.$2) {
+      // The legacy spanning form also represents cross-layer references.
+      (controls[start.$1] ??= StringBuffer())
+          .write('<pedal startid="#$prefix${pedal.startId}" '
+              'endid="#$prefix${pedal.endId}" dir="down"/>');
+      continue;
+    }
+    if (start.$1 == end.$1 && start.$3 > end.$3) continue;
+    starts.add(pedal.startId);
+    if (pedal.startId == pedal.endId) {
+      singleNoteReleases.add(pedal.endId);
+    } else {
+      releases.add(pedal.endId);
+    }
+  }
+  for (final entry in locations.entries) {
+    final id = entry.key;
+    final bar = entry.value.$1;
+    final retake = starts.contains(id) && releases.contains(id);
+    void write(String dir) => (controls[bar] ??= StringBuffer())
+        .write('<pedal startid="#$prefix$id" dir="$dir"/>');
+    if (starts.contains(id)) write(retake ? 'bounce' : 'down');
+    if (singleNoteReleases.contains(id) || (releases.contains(id) && !retake)) {
+      write('up');
+    }
+  }
+  return controls.map((bar, value) => MapEntry(bar, value.toString()));
 }
 
 String _tempoAttributes(Tempo? tempo) {

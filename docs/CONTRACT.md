@@ -176,6 +176,9 @@ MIDI import reads controller 64 per track and channel. It anchors the
 pedal span to the note fragments it overlaps on the sixteenth-note
 grid, keeping written note lengths independent of the pedal. An
 immediate release and press share the next span's first note.
+MEI export writes note-anchored `pedal` controls with `down`, `bounce`,
+or `up` at each event's measure. Import pairs those events within each
+staff and layer, and also reads pedal spans with `startid` and `endid`.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take
