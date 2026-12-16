@@ -125,9 +125,10 @@ when the staves share one MusicXML part.
 Use `scoreFromMei` and `scoreToMei` for one staff, or the multipart
 MEI functions above to preserve staff assignments. Styled chord labels
 import as structured chord symbols, including SMuFL accidentals and
-chord-quality signs. A local MEI chord definition can supply the
-name or pitches for an otherwise unlabeled entry. An MEI chord timestamp
-becomes a `ChordSymbol.offset` relative to the event in its layer. MEI
+chord-quality signs. A local MEI chord definition can name the chord
+or spell its notes as pitches and intervals above a named bass. An MEI
+chord timestamp becomes a `ChordSymbol.offset` relative to the event
+in its layer. MEI
 export writes a displaced chord as a beat timestamp and can move it to
 an earlier or later measure on the same staff and layer.
 An entry in trailing silence imports as an offset from the last

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Identify MEI chord definitions with intervals above a named bass.
 - Import MEI chord references from local definitions with names or written pitches.
 - Import SMuFL chord-quality signs, extension groups and bass slashes from MEI.
 - Recognize SMuFL accidental glyphs inside MEI chord labels.

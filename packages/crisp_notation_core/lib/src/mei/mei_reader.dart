@@ -26,6 +26,7 @@ import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
+import '../theory/interval.dart';
 import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
@@ -1419,8 +1420,16 @@ class _MeiReader {
     final label = definition.attributes['label'];
     if (parseChordName(label ?? '') case final chord?) return chord;
     final pitches = <Pitch>[];
+    final intervals = <String>[];
     for (final member in definition.childrenNamed('chordMember')) {
       if (member.attributes['tab.fret'] == 'x') continue;
+      if (member.attributes['pname'] == null &&
+          member.attributes['oct'] == null) {
+        final interval = member.attributes['inth'];
+        if (interval == null) return null;
+        intervals.add(interval);
+        continue;
+      }
       final step = Step.values.asNameMap()[member.attributes['pname']];
       final octave = int.tryParse(member.attributes['oct'] ?? '');
       final accidental = member.attributes['accid.ges'];
@@ -1435,8 +1444,54 @@ class _MeiReader {
       }
       pitches.add(Pitch(step, octave: octave, alter: alter));
     }
+    if (pitches.isEmpty) return null;
+    if (intervals.isNotEmpty) {
+      final bass =
+          pitches.reduce((a, b) => a.midiNumber <= b.midiNumber ? a : b);
+      for (final interval in intervals) {
+        final pitch = _chordMemberAbove(bass, interval);
+        if (pitch == null) return null;
+        pitches.add(pitch);
+      }
+    }
     final name = chordSymbolFor(pitches);
     return name == null ? null : parseChordName(name);
+  }
+
+  static final _chordMemberInterval = RegExp(r'^([AdMmP])([1-9][0-9]*)$');
+
+  static Pitch? _chordMemberAbove(Pitch bass, String text) {
+    final match = _chordMemberInterval.firstMatch(text.trim());
+    if (match == null) return null;
+    final size = int.tryParse(match[2]!);
+    if (size == null) return null;
+    final octave = bass.octave + (size - 1) ~/ 7;
+    if (octave > 9) return null;
+
+    final number = (size - 1) % 7 + 1;
+    final quality = switch (match[1]) {
+      'A' => IntervalQuality.augmented,
+      'd' => IntervalQuality.diminished,
+      'M' => IntervalQuality.major,
+      'm' => IntervalQuality.minor,
+      _ => IntervalQuality.perfect,
+    };
+    final perfectClass = number == 1 || number == 4 || number == 5;
+    if (perfectClass
+        ? quality == IntervalQuality.major || quality == IntervalQuality.minor
+        : quality == IntervalQuality.perfect) {
+      return null;
+    }
+
+    final origin = Pitch(bass.step, octave: octave, alter: bass.alter);
+    try {
+      final pitch = origin.transposeBy(Interval(quality, number));
+      return pitch.octave <= 9 && pitch.midiNumber >= bass.midiNumber
+          ? pitch
+          : null;
+    } on ArgumentError {
+      return null;
+    }
   }
 
   static final _chordLabelLineBreak = RegExp(r'[ \t]*[\r\n][ \t]*');

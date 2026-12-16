@@ -455,8 +455,8 @@ void main() {
           <chordMember oct="4" pname="c" accid.ges="s"/>
           <chordMember oct="4" pname="f" accid.ges="s"/>
         </chordDef>
-        <chordDef xml:id="partial">
-          <chordMember oct="3" pname="c"/>
+        <chordDef xml:id="relative">
+          <chordMember inth="P1"/>
           <chordMember inth="M3"/>
           <chordMember inth="P5"/>
         </chordDef>
@@ -472,7 +472,7 @@ void main() {
       <harm staff="2" tstamp="2" chordref="#named"/>
       <harm startid="#third" chordref="#voiced">G7</harm>
       <harm staff="2" tstamp="4" chordref="#voiced"/>
-      <harm staff="2" tstamp="4" chordref="#partial"/>
+      <harm staff="2" tstamp="4" chordref="#relative"/>
       <harm staff="2" tstamp="4" chordref="another.mei#named"/>
       <harm staff="2" tstamp="4" chordref="#missing"/>
     </measure></section>
@@ -493,6 +493,72 @@ void main() {
     check(score);
     check(multiPartScoreFromMei(multiPartToMei(score)));
     check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
+  });
+
+  test('MEI resolves chord-member intervals above the named bass', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+      <chordTable>
+        <chordDef xml:id="inversion">
+          <chordMember pname="e" oct="3"/>
+          <chordMember inth="m3"/>
+          <chordMember inth="m6"/>
+          <chordMember inth="P8"/>
+          <chordMember inth="m10"/>
+        </chordDef>
+        <chordDef xml:id="mixed">
+          <chordMember pname="g" oct="4"/>
+          <chordMember inth="P1"/>
+          <chordMember pname="c" oct="3"/>
+          <chordMember inth="M10"/>
+        </chordDef>
+        <chordDef xml:id="ninth">
+          <chordMember pname="g" oct="2"/>
+          <chordMember inth="M3"/>
+          <chordMember inth="P5"/>
+          <chordMember inth="m7"/>
+          <chordMember inth="M9"/>
+        </chordDef>
+        <chordDef xml:id="badQuality">
+          <chordMember pname="c" oct="3"/>
+          <chordMember inth="M3"/>
+          <chordMember inth="M5"/>
+        </chordDef>
+        <chordDef xml:id="unspellable">
+          <chordMember pname="c" accid.ges="ss" oct="3"/>
+          <chordMember inth="A1"/>
+          <chordMember inth="P5"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="e" oct="3" dur="4"/><note pname="c" oct="3" dur="4"/>
+        <note pname="g" oct="3" dur="4"/><note pname="c" oct="3" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1" chordref="#inversion"/>
+      <harm tstamp="2" chordref="#mixed"/>
+      <harm tstamp="3.5" chordref="#ninth"/>
+      <harm tstamp="4" chordref="#badQuality"/>
+      <harm tstamp="4" chordref="#unspellable"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      final symbols = score.chordSymbols;
+      expect(symbols.map(chordName), ['C/E', 'C', 'G9']);
+      expect(symbols.map((symbol) => symbol.elementId),
+          score.measures.single.elements.take(3).map((event) => event.id));
+      expect(symbols.last.offset, Fraction(1, 8));
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',

@@ -214,9 +214,11 @@ when no extension number follows. Unsupported glyphs cause import to
 skip that chord label. MEI export
 writes the canonical chord name as text. An entry without inline text can
 reference a local `chordDef` with `chordref`. Import uses a parseable
-definition label or identifies a chord from explicitly named pitches.
-Unlabeled interval-only definitions and external references are outside
-this workflow. Import stores a chord symbol with its harmonic bass.
+definition label or identifies a chord from written pitches. A member
+with `inth` can supply a simple or compound interval above the lowest
+named pitch. This needs an explicit bass pitch in the definition.
+Import resolves local references and stores the chord symbol with its
+harmonic bass.
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
 remaining time in whole notes. Export resolves positive and negative

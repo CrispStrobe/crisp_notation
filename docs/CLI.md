@@ -86,9 +86,10 @@ directions, dynamics, hairpins, slurs, slides, octave brackets, and trill lines.
 
 MEI conversion preserves chord names split across styled text and
 reads SMuFL accidentals and chord-quality signs in those names. An
-entry without inline text can use a local chord definition's name or
-explicitly named pitches. Timed entries can fall between notes, on
-tuplet subdivisions, or in the silence after a layer's last event.
+entry without inline text can use a local chord definition's name,
+written pitches, or intervals above a named bass. Timed entries can
+fall between notes, on tuplet subdivisions, or in the silence after a
+layer's last event.
 A chord offset that crosses a barline exports at the beat in its
 destination measure. MEI import uses gestural beats when the file
 supplies no written beat and preserves chord lengths given by end beats. Braille places a chord
