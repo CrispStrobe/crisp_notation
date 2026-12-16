@@ -777,13 +777,17 @@ List<int> _valueDots(DurationBase base) => switch (base) {
       DurationBase.eighth || DurationBase.oneHundredTwentyEighth => [],
     };
 
-String _noteCell(Step step, DurationBase base) =>
-    _cell([..._noteNameDots[step]!, ..._valueDots(base)]);
+String _noteCell(Step step, DurationBase base) {
+  final note = _cell([..._noteNameDots[step]!, ..._valueDots(base)]);
+  // The compound breve stays distinct from a whole note with a fifth-finger
+  // or open-string mark, which has the same cells as the short breve.
+  return base == DurationBase.breve ? '$note⠘⠉$note' : note;
+}
 
 /// The rest sign for a value category: whole ⠍, half ⠥, quarter ⠧, eighth ⠭.
 String _restCell(DurationBase base) => switch (base) {
+      DurationBase.breve => '⠍⠅',
       DurationBase.whole ||
-      DurationBase.breve ||
       DurationBase.long ||
       DurationBase.maxima ||
       DurationBase.sixteenth ||

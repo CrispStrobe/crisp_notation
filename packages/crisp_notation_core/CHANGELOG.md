@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Distinguish breve notes and rests from whole values in braille exports.
 - Preserve quarter-tone accidentals in braille and write their explicit MusicXML accidental signs.
 - Write navigation targets and jump instructions, including their closing double barlines, in braille exports.
 - Preserve MusicXML sustain-pedal changes through import, export, and braille conversion.

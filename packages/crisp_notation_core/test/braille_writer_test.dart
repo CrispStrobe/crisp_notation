@@ -154,6 +154,20 @@ void main() {
           ]));
     });
 
+    test('breve notes and rests use distinct signs from their whole values',
+        () {
+      final score = Score.simple(notes: 'c4:b. r:b c4:w=5 r:w');
+      const expected = '⠐⠽⠘⠉⠽⠄⠍⠅⠽⠅⠍';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a chord writes one compound breve before its intervals and tie', () {
+      final score = Score.simple(notes: 'c4+e4:b=1,5~ | c4+e4:b');
+      expect(scoreToBraille(score), '⠐⠯⠘⠉⠯⠅⠬⠁⠨⠉ ⠯⠘⠉⠯⠬');
+    });
+
     test('rests use the value rest signs', () {
       expect(scoreToBraille(Score.simple(notes: 'r:q')), cell([1, 2, 3, 6]));
       expect(scoreToBraille(Score.simple(notes: 'r:h')), cell([1, 3, 6]));

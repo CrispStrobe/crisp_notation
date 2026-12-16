@@ -134,6 +134,11 @@ Both braille writers use repeated whole-rest cells for two or three
 measures of silence and a numbered whole-rest cell for longer rest runs.
 [crisp_notation rest tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore multi-measure rest writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2439)
 
+Both writers distinguish written breve rests from whole rests. For a
+pitched breve, crisp_notation uses the compound form and MuseScore uses
+the whole-note cell plus a suffix.
+[crisp_notation breve tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore note values](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2532) · [Music Braille Code §2.2](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/2.html)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.
