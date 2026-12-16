@@ -248,6 +248,9 @@ change and is written in the leading attributes.
 Other inline clefs use the MusicXML cursor in divisions. Export can
 move the cursor to the clef's onset and restore it so sustain durations
 and other voices retain their timing.
+Import applies these clefs in musical time across voice backups. An
+unpitched note without a display position uses the middle line of the
+clef in force at that note's onset.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

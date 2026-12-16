@@ -762,7 +762,7 @@ class _PartReader {
   int _nextId = 0;
   int _divisions = 1;
 
-  Clef? _clef; // running clef (mid-score changes update it)
+  late Clef _clef;
   Clef? _leadingClef;
   KeySignature? _key; // running key; _leadingKey holds the score's initial
   KeySignature? _leadingKey;
@@ -1368,8 +1368,31 @@ class _PartReader {
     final voiceOnsets = List<Fraction>.filled(4, Fraction.zero);
     final voiceOrder = <String>[]; // distinct voice labels in first-seen order
     final tuplets = <TupletSpan>[];
+    final precedingClef = _clef;
+    final clefs = _measureClefs(measureNode);
+    Clef clefAt(Fraction time) {
+      for (final entry in clefs.reversed) {
+        if (entry.key <= time) return entry.value;
+      }
+      return precedingClef;
+    }
+
     final inlineClefs = <InlineClefChange>[];
     Clef? clefChange;
+    for (final entry in clefs) {
+      final clef = entry.value;
+      if (clef == _clef) continue;
+      _clef = clef;
+      if (entry.key == Fraction.zero) {
+        if (_leadingSet) {
+          clefChange = clef;
+        } else {
+          _leadingClef = clef;
+        }
+      } else {
+        inlineClefs.add(InlineClefChange(entry.key * Fraction(1, 4), clef));
+      }
+    }
     KeySignature? keyChange;
     TimeSignature? timeChange;
     // The written length of the bar's whole-measure rest, in divisions.
@@ -1508,11 +1531,6 @@ class _PartReader {
     // at the chord's time, rather than joining whatever came before.
     var chordHere = false;
     final voiceEnd = List<Fraction>.filled(4, Fraction.zero);
-    Fraction lengthOf(XmlNode node) {
-      final d = int.tryParse(node.childText('duration') ?? '');
-      return d == null || d <= 0 ? Fraction.zero : Fraction(d, _divisions);
-    }
-
     void advance(Fraction by) {
       cursor = cursor + by;
       if (cursor > barEnd) barEnd = cursor;
@@ -1651,10 +1669,10 @@ class _PartReader {
     for (final node in measureNode.children) {
       switch (node.name) {
         case 'backup':
-          cursor = cursor - lengthOf(node);
+          cursor = cursor - _lengthOf(node, _divisions);
           if (cursor < Fraction.zero) cursor = Fraction.zero;
         case 'forward':
-          advance(lengthOf(node));
+          advance(_lengthOf(node, _divisions));
         case 'sound':
           // A bare `<sound tempo>` in the bar (as this writer emits for an
           // unprinted tempo): playback tempo, no printed mark.
@@ -1732,24 +1750,6 @@ class _PartReader {
             measureRepeat = int.tryParse(repeatNode.attributes['slashes'] ??
                     repeatNode.text.trim()) ??
                 1;
-          }
-          for (final clefNode in node.childrenNamed('clef')) {
-            final number =
-                int.tryParse(clefNode.attributes['number'] ?? '1') ?? 1;
-            if (number != staff) continue;
-            final clef = _clefOf(clefNode);
-            final onset = cursor * Fraction(1, 4);
-            if (!_leadingSet && onset == Fraction.zero) {
-              _clef = clef;
-              _leadingClef = clef;
-            } else if (clef != _clef) {
-              if (onset == Fraction.zero) {
-                clefChange = clef;
-              } else {
-                inlineClefs.add(InlineClefChange(onset, clef));
-              }
-              _clef = clef;
-            }
           }
           final transpose = node.child('transpose');
           if (transpose != null) {
@@ -1894,12 +1894,11 @@ class _PartReader {
         case 'note':
           // Every note takes its time, imported or not (another staff's, a
           // hidden one): the next note of a voice starts after it.
-          final timed =
-              node.child('grace') == null && node.child('chord') == null;
+          final timed = _advancesCursor(node);
           final noteStart = timed ? cursor : chordStart;
           if (timed) {
             chordStart = cursor;
-            advance(lengthOf(node));
+            advance(_lengthOf(node, _divisions));
           }
           // Every note's slur marks count, imported or not: a stop that was
           // skipped left its start open, and the next stop with that number
@@ -1972,7 +1971,7 @@ class _PartReader {
           var voiceIndex = opensChord
               ? _voiceIndexOf(voiceLabel, voiceOrder, claim: timed)
               : chordSlot[voiceLabel] ?? _voiceIndexOf(voiceLabel, voiceOrder);
-          final noteEnd = noteStart + lengthOf(node);
+          final noteEnd = noteStart + _lengthOf(node, _divisions);
           _GapFill? fill;
           if (opensChord) {
             var gap = noteStart - voiceEnd[voiceIndex];
@@ -2004,7 +2003,7 @@ class _PartReader {
               // all four): it joins, as chord tones, a note that starts
               // with it. Appended after a slot's notes it ran past the bar,
               // and the bar came back longer from a round trip.
-              final pitch = _soundingPitchOf(node);
+              final pitch = _soundingPitchOf(node, clefAt(noteStart));
               if (gap < Fraction.zero &&
                   fill == null &&
                   pitch != null &&
@@ -2057,7 +2056,7 @@ class _PartReader {
             if (last is NoteElement) {
               // An unpitched chord tone (a snare struck with the hi-hat) is
               // a tone of the chord too.
-              final pitch = _soundingPitchOf(node);
+              final pitch = _soundingPitchOf(node, clefAt(noteStart));
               final notehead = _noteheadOf(node);
               if (pitch != null &&
                   (node.child('unpitched') == null ||
@@ -2084,7 +2083,7 @@ class _PartReader {
           // staff line) instead of <pitch>. A note that is neither pitched,
           // unpitched, nor a rest keeps its timing as a rest rather than
           // aborting the whole import.
-          final pitch = _soundingPitchOf(node);
+          final pitch = _soundingPitchOf(node, clefAt(noteStart));
           int at;
           if (hidden) {
             // A spacer: no id to hang marks on, so text or a dynamic waiting
@@ -2618,14 +2617,54 @@ class _PartReader {
     };
   }
 
+  static Fraction _lengthOf(XmlNode node, int divisions) {
+    final duration = int.tryParse(node.childText('duration') ?? '');
+    return duration == null || duration <= 0
+        ? Fraction.zero
+        : Fraction(duration, divisions);
+  }
+
+  static bool _advancesCursor(XmlNode note) =>
+      note.child('grace') == null && note.child('chord') == null;
+
+  /// Collect clefs by score time before reading notes. A backup can put a
+  /// clef earlier than one already encountered in the document.
+  List<MapEntry<Fraction, Clef>> _measureClefs(XmlNode measure) {
+    if (!measure
+        .childrenNamed('attributes')
+        .any((node) => node.child('clef') != null)) {
+      return const [];
+    }
+    final clefs = <Fraction, Clef>{};
+    var cursor = Fraction.zero;
+    var divisions = _divisions;
+    for (final node in measure.children) {
+      switch (node.name) {
+        case 'attributes':
+          divisions =
+              int.tryParse(node.childText('divisions') ?? '') ?? divisions;
+          for (final clef in node.childrenNamed('clef')) {
+            final number = int.tryParse(clef.attributes['number'] ?? '') ?? 1;
+            if (number == staff) clefs[cursor] = _clefOf(clef);
+          }
+        case 'backup':
+          cursor -= _lengthOf(node, divisions);
+          if (cursor < Fraction.zero) cursor = Fraction.zero;
+        case 'forward':
+          cursor += _lengthOf(node, divisions);
+        case 'note' when _advancesCursor(node):
+          cursor += _lengthOf(node, divisions);
+      }
+    }
+    return clefs.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  }
+
   /// A note's `<pitch>`, or its `<unpitched>` staff position: the
   /// `<display-step>`/`<display-octave>` it states, else the middle line.
-  Pitch? _soundingPitchOf(XmlNode note) =>
+  Pitch? _soundingPitchOf(XmlNode note, Clef clef) =>
       _pitchOf(note.child('pitch')) ??
       _unpitchedOf(note.child('unpitched')) ??
-      (note.child('unpitched') == null
-          ? null
-          : (_clef ?? Clef.treble).pitchAt(4));
+      (note.child('unpitched') == null ? null : clef.pitchAt(4));
 
   // A percussion `<unpitched>` mapped to the staff line it displays on
   // (`display-step` / `display-octave`), so it renders as a normal notehead.

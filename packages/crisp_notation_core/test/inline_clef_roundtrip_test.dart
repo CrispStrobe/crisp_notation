@@ -112,6 +112,47 @@ void main() {
         ]);
   });
 
+  test('MusicXML reads clefs in score order after a voice backup', () {
+    const xml = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><clef><sign>G</sign><line>2</line></clef></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch>
+        <duration>4</duration><voice>1</voice><type>whole</type></note>
+      <backup><duration>1</duration></backup>
+      <attributes><clef><sign>F</sign><line>4</line></clef></attributes>
+      <backup><duration>2</duration></backup>
+      <attributes><clef><sign>F</sign><line>4</line></clef></attributes>
+      <note><unpitched/><duration>1</duration><voice>2</voice><type>quarter</type></note>
+      <attributes><clef><sign>C</sign><line>3</line></clef></attributes>
+      <note><unpitched/><duration>1</duration><voice>2</voice><type>quarter</type></note>
+    </measure>
+    <measure number="2">
+      <note><unpitched/><duration>1</duration><voice>1</voice><type>quarter</type></note>
+    </measure>
+  </part>
+</score-partwise>''';
+    final score = scoreFromMusicXml(xml);
+    final [first, second] = score.measures;
+    expect(score.clef, Clef.treble);
+    expect(first.inlineClefs, [
+      InlineClefChange(Fraction(1, 4), Clef.bass),
+      InlineClefChange(Fraction(1, 2), Clef.alto),
+      InlineClefChange(Fraction(3, 4), Clef.bass),
+    ]);
+    expect(
+        first.voice2
+            .whereType<NoteElement>()
+            .map((note) => note.pitches.single),
+        [Clef.bass.pitchAt(4), Clef.alto.pitchAt(4)]);
+    expect((second.elements.single as NoteElement).pitches.single,
+        Clef.bass.pitchAt(4));
+    final roundTrip = scoreFromMusicXml(scoreToMusicXml(score));
+    expect(roundTrip.measures.first.inlineClefs, first.inlineClefs);
+  });
+
   test(
       'a bar with no inline clef emits none (byte-identity for the common case)',
       () {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Apply MusicXML clefs in score order across voice backups and use the clef at each unpitched note's onset.
 - Preserve the exact timing of mid-measure MusicXML clefs without splitting sustained notes.
 - Preserve inline clef changes at the start of a measure in MusicXML export.
 - Write MusicXML voice backups only when the cursor has advanced, using the duration already serialized.
