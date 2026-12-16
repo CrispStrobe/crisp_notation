@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mark 256th-note and rest passages and their value changes in braille exports.
 - Distinguish breve notes and rests from whole values in braille exports.
 - Preserve quarter-tone accidentals in braille and write their explicit MusicXML accidental signs.
 - Write navigation targets and jump instructions, including their closing double barlines, in braille exports.

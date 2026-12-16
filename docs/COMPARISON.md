@@ -139,6 +139,11 @@ pitched breve, crisp_notation uses the compound form and MuseScore uses
 the whole-note cell plus a suffix.
 [crisp_notation breve tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore note values](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2532) · [Music Braille Code §2.2](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/2.html)
 
+Both writers use the same value sign for 256th notes and rests.
+crisp_notation writes it once per passage and uses value signs at
+subsequent transitions. MuseScore prefixes each 256th event individually.
+[crisp_notation rhythm tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore 256th-note writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2547) · [Music Braille Code §2.4](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=74)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.

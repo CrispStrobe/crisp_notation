@@ -32,6 +32,7 @@ String scoreToBraille(Score score) {
   var key = score.keySignature; // the running key, tracking mid-score changes
   var clef = score.clef;
   var readsUp = false; // direction indicated to the reader
+  _ValueRange? valueRange;
   Pitch? previous; // last note, for the octave-mark interval rule
   var incomingTies = const <Pitch>{};
   final dynamics = <String, List<DynamicLevel>>{};
@@ -97,6 +98,12 @@ String scoreToBraille(Score score) {
     final restRun = count != null && elements.every((e) => e is RestElement)
         ? _multiRestCells(count)
         : null;
+    if (restRun != null &&
+        valueRange != null &&
+        valueRange != _ValueRange.large) {
+      buffer.write(_ValueRange.large.cells);
+      valueRange = _ValueRange.large;
+    }
     if (restRun != null && elements.isEmpty) buffer.write(restRun);
     final repeat = measure.measureRepeat;
     if (repeat != null && elements.isEmpty && restRun == null) {
@@ -104,6 +111,12 @@ String scoreToBraille(Score score) {
       // stores one bar per mark, even for a two- or four-bar lookback.
       final source = repeat <= m ? repeatSources[m - repeat] : null;
       repeatSources.add(source);
+      if (source == null &&
+          valueRange != null &&
+          valueRange != _ValueRange.large) {
+        buffer.write(_ValueRange.large.cells);
+        valueRange = _ValueRange.large;
+      }
       buffer.write(switch (source) {
         null => _restCell(DurationBase.whole),
         _ when repeat == 1 => '⠶',
@@ -165,6 +178,11 @@ String scoreToBraille(Score score) {
         afterWordSign = false;
       }
       final slurAfter = slursAfter[elementIndex] ?? '';
+      final base = element.duration.base;
+      final nextRange =
+          restRun == null ? _valueRange(base, valueRange) : valueRange;
+      final valueSign = nextRange == valueRange ? '' : nextRange!.cells;
+      valueRange = nextRange;
       switch (element) {
         case NoteElement():
           final slide = slideStarts[element.id] ?? '';
@@ -227,12 +245,12 @@ String scoreToBraille(Score score) {
           final articulation = _articulationPrefix(element);
           final ornament =
               _ornamentCells(element.ornament, trillStarts[element.id]);
-          final note = _noteCell(ref.step, element.duration.base);
+          final note = _noteCell(ref.step, base);
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
           final ring = letRing.contains(element.id) ? '⠰⠉' : '';
           _writeMusicCells(
-              buffer, '$tuplet$articulation$ornament$acc$octave$note',
+              buffer, '$tuplet$articulation$ornament$valueSign$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (fingerings.isNotEmpty) buffer.write(fingerings.first);
@@ -281,8 +299,7 @@ String scoreToBraille(Score score) {
           incomingTies = tied;
         case RestElement():
           if (restRun == null) {
-            _writeMusicCells(
-                buffer, '$tuplet${_restCell(element.duration.base)}',
+            _writeMusicCells(buffer, '$tuplet$valueSign${_restCell(base)}',
                 afterWordSign: afterWordSign);
             buffer.write(_augmentationDots(element.duration.dots));
           } else if (i == 0) {
@@ -385,6 +402,26 @@ final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';
 const _slideSign = '⠈⠁';
+
+enum _ValueRange {
+  large('⠘⠣⠂'),
+  small('⠠⠣⠂'),
+  twoHundredFiftySixth('⠰⠣⠂');
+
+  const _ValueRange(this.cells);
+
+  final String cells;
+}
+
+_ValueRange? _valueRange(DurationBase base, _ValueRange? current) {
+  if (base == DurationBase.twoHundredFiftySixth) {
+    return _ValueRange.twoHundredFiftySixth;
+  }
+  // Leave ordinary passages to meter and context until an explicit 256th
+  // value sign has put the reader in a specific range.
+  if (current == null) return null;
+  return base.flagCount >= 2 ? _ValueRange.small : _ValueRange.large;
+}
 
 List<String> _fingeringCells(NoteElement note, List<(int, Pitch)> readingOrder,
     {required bool ascending}) {

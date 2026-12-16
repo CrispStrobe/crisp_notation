@@ -168,6 +168,37 @@ void main() {
       expect(scoreToBraille(score), '⠐⠯⠘⠉⠯⠅⠬⠁⠨⠉ ⠯⠘⠉⠯⠬');
     });
 
+    test('a 256th passage marks entry and changes back to other values', () {
+      const short = NoteDuration(DurationBase.twoHundredFiftySixth);
+      final score = Score(clef: Clef.treble, measures: [
+        Measure([
+          NoteElement.note(const Pitch(Step.c), NoteDuration.quarter),
+          NoteElement.note(
+            const Pitch(Step.d, alter: 1),
+            const NoteDuration(DurationBase.twoHundredFiftySixth, dots: 1),
+          ),
+          const RestElement(short),
+          NoteElement.note(const Pitch(Step.e),
+              const NoteDuration(DurationBase.oneHundredTwentyEighth)),
+          NoteElement.note(const Pitch(Step.f), NoteDuration.eighth),
+        ]),
+      ]);
+      const expected = '⠐⠹⠰⠣⠂⠩⠵⠄⠍⠠⠣⠂⠋⠘⠣⠂⠛';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('a 256th passage can start on a rest and continue across bars', () {
+      const short = NoteDuration(DurationBase.twoHundredFiftySixth);
+      final score = Score(clef: Clef.treble, measures: [
+        const Measure([RestElement(short)]),
+        Measure([NoteElement.note(const Pitch(Step.c), short)]),
+        const Measure([RestElement(NoteDuration.whole)]),
+      ]);
+      expect(scoreToBraille(score), '⠰⠣⠂⠍ ⠐⠽ ⠘⠣⠂⠍');
+    });
+
     test('rests use the value rest signs', () {
       expect(scoreToBraille(Score.simple(notes: 'r:q')), cell([1, 2, 3, 6]));
       expect(scoreToBraille(Score.simple(notes: 'r:h')), cell([1, 3, 6]));

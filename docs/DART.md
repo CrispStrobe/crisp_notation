@@ -103,6 +103,9 @@ records the group number. Hidden timing spans use their written note values.
 Use `:b` in `Score.simple` for a breve, as in `c4:b` or `r:b`.
 Braille uses a compound sign for the pitched breve and a two-cell sign
 for the breve rest.
+Use `NoteDuration(DurationBase.twoHundredFiftySixth)` for a 256th note
+or rest. Braille marks the start of the passage and subsequent changes
+of value range.
 Set `Pitch.microtone` to a `MicrotonalAccidental` to give a note or chord
 tone a quarter-tone or three-quarter-tone alteration. Braille writes the
 corresponding accidental and carries it within the measure.

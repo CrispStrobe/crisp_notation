@@ -138,7 +138,8 @@ their highest note in treble and alto clefs, and up from their lowest note in
 bass and tenor clefs. A clef sign introduces a change in direction.
 Octave marks distinguish wide intervals and unisons. Within each section,
 spaces separate measures on a continuous line.
-Written breves have their own note and rest signs.
+Written breves have their own note and rest signs. A value sign marks
+passages of 256th notes and rests and distinguishes the following rhythm.
 An accidental applies to its written pitch until the next bar or a
 cancellation. This includes quarter-tone and three-quarter-tone accidentals
 imported from MusicXML. A tied pitch keeps its alteration through the tie.

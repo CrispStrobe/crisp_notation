@@ -192,6 +192,11 @@ with an octave mark on the next pitched note.
 Braille uses the compound double-whole sign for a written breve note,
 which distinguishes it from a whole note marked with a fifth finger or
 open string. A written breve rest uses the two-cell breve-rest sign.
+In a passage of written 256th notes or rests, braille places the 256th
+value sign before the first event. A subsequent change of value range
+gets the corresponding sign for eighths and longer or for 16ths through
+128ths. The 512th and 1024th durations still share the 32nd and 64th
+cells, respectively.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.
