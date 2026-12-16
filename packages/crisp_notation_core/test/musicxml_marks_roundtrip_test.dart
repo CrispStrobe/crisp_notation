@@ -73,6 +73,41 @@ void main() {
       expect(anchor, rest.id);
     });
 
+    test('voiced text and rehearsal labels wait for the matching event', () {
+      const source = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Text</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <direction placement="below">
+      <direction-type><words font-style="italic">dolce</words></direction-type><voice>2</voice>
+    </direction>
+    <direction placement="above">
+      <direction-type><rehearsal font-weight="bold">B2</rehearsal></direction-type><voice>2</voice>
+    </direction>
+    <direction><direction-type><words>solo</words></direction-type></direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>1</duration><voice>1</voice><type>quarter</type></note>
+    <backup><duration>1</duration></backup>
+    <note><rest/><duration>1</duration><voice>2</voice><type>quarter</type></note>
+  </measure></part>
+</score-partwise>''';
+      final score = scoreFromMusicXml(source);
+      final measure = score.measures.single;
+      final primary = measure.elements.single.id!;
+      final rest = measure.voice2.single.id!;
+      expect(score.annotations, [
+        Annotation(primary, 'solo'),
+        Annotation(rest, 'dolce',
+            placement: AnnotationPlacement.below, italic: true),
+        Annotation(rest, 'B2', rehearsal: true, bold: true),
+      ]);
+      expect(scoreToBraille(score), '⠜⠎⠕⠇⠕⠐⠹');
+      final xml = scoreToMusicXml(score);
+      expect(xml, contains('B2</rehearsal></direction-type><voice>2</voice>'));
+      expect(scoreFromMusicXml(xml).annotations, score.annotations);
+    });
+
     test('dynamics over rests stay on their rests (a LilyPond Dynamics line)',
         () {
       final score =

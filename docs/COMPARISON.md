@@ -180,7 +180,8 @@ the mark for that barline.
 [crisp_notation tempo tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore metronome writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2667) · [Music Braille Code §1.8](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=65)
 
 crisp_notation writes MusicXML text directions at their note or rest
-and starts a new braille segment at a rehearsal label.
+and starts a new braille segment at a rehearsal label. These marks keep
+their voice assignment through MusicXML round trips.
 [crisp_notation text tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §22.3.8](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/22/3_8.html) · [Music Braille Code §24.2](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=196)
 
 crisp_notation aligns lead-sheet chord symbols below their notes or rests.

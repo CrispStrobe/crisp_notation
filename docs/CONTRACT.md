@@ -224,7 +224,9 @@ uncontracted letters, numbers, common Latin accents, and punctuation.
 Multiword directions sit between word signs, with a music hyphen when
 they interrupt a measure. Rehearsal labels retain capitals and open a
 new segment above the associated music. MusicXML round-trips the
-distinction between `words` and `rehearsal` directions.
+distinction between `words` and `rehearsal` directions. A voice label
+keeps either kind of direction with its note or rest when voices are
+interleaved.
 Braille writes a companion line below each measure with voice 1
 `ChordSymbol` anchors. Chord names follow the model's printed spellings.
 Signed offsets place a chord under the event sounding at its entry in

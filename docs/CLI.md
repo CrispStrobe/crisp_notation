@@ -131,7 +131,8 @@ beats and tempo changes inside a bar.
 An inline metronome mark at offset zero is treated as a barline mark.
 Key and meter overrides on the first measure appear in the opening header.
 MusicXML text directions appear at their note or rest. A rehearsal
-label opens a new braille segment on its own line.
+label opens a new braille segment on its own line. Braille includes
+these directions when their anchor is in the staff's first voice.
 MusicXML chord symbols appear on a second line under the notes or rests
 they accompany, on the staff that carries the harmony. In a multistaff
 part, harmony without a staff number goes on the top staff. Braille keeps

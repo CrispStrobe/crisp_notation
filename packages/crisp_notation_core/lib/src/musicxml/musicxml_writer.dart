@@ -1317,7 +1317,8 @@ class _PartWriter {
           final tag = annotation.rehearsal ? 'rehearsal' : 'words';
           out.writeln('      <direction placement="$placement">'
               '<direction-type><$tag$style>'
-              '${_escape(annotation.text)}</$tag></direction-type></direction>');
+              '${_escape(annotation.text)}</$tag></direction-type>'
+              '<voice>$voice</voice></direction>');
         }
         final figuredBass = _figuredBassById[id];
         if (figuredBass != null) {

@@ -1459,10 +1459,9 @@ class _PartReader {
       pendingChords.clear();
     }
 
-    // Every text direction before the next note, each with its own
-    // placement ("dolce" below and "Allegro" above can share a note).
+    // Text directions can share a note or rest and keep separate placement.
     final pendingAnnotations =
-        <(String, AnnotationPlacement, bool, bool, bool)>[];
+        <(String, AnnotationPlacement, bool, bool, bool, String?)>[];
     List<String>? pendingFigures;
     // The brackets open in each voice, by their `number` (nested tuplets
     // number their levels): where each starts and the ratio it draws.
@@ -1806,7 +1805,8 @@ class _PartReader {
               .childrenNamed('direction-type')
               .expand((type) => type.childrenNamed('dynamics'))
               .toList();
-          final directionVoice = node.childText('voice')?.trim();
+          final voiceText = node.childText('voice')?.trim();
+          final directionVoice = voiceText == '' ? null : voiceText;
           for (final group in dynamics) {
             final placement =
                 group.attributes['placement'] ?? node.attributes['placement'];
@@ -1815,7 +1815,7 @@ class _PartReader {
                 _pendingDynamics.add((
                   level,
                   placement == 'above',
-                  directionVoice == '' ? null : directionVoice,
+                  directionVoice,
                 ));
               }
             }
@@ -1869,6 +1869,7 @@ class _PartReader {
               wordsNode?.attributes['font-style'] == 'italic',
               wordsNode?.attributes['font-weight'] == 'bold',
               false,
+              directionVoice,
             ));
           }
           for (final type in node.childrenNamed('direction-type')) {
@@ -1881,6 +1882,7 @@ class _PartReader {
                 rehearsal.attributes['font-style'] == 'italic',
                 rehearsal.attributes['font-weight'] == 'bold',
                 true,
+                directionVoice,
               ));
             }
           }
@@ -2105,18 +2107,6 @@ class _PartReader {
             if (_writtenOverride case final written?) {
               overridden.add((target, at, written));
             }
-            // Text before a rest belongs to the rest ("Fine", tempo words
-            // over a rest); it lays out there. Carried on to the next note,
-            // it moved, or was lost when the bar ended first.
-            for (final (text, placement, italic, bold, rehearsal)
-                in pendingAnnotations) {
-              _annotations.add(Annotation(id, text,
-                  placement: placement,
-                  italic: italic,
-                  bold: bold,
-                  rehearsal: rehearsal));
-            }
-            pendingAnnotations.clear();
           } else {
             at = place(
               voiceIndex,
@@ -2164,15 +2154,6 @@ class _PartReader {
             pendingGraces = <Pitch>[];
             pendingGraceStyle = GraceStyle.acciaccatura;
             pendingGraceTies = <int>{};
-            for (final (text, placement, italic, bold, rehearsal)
-                in pendingAnnotations) {
-              _annotations.add(Annotation(id, text,
-                  placement: placement,
-                  italic: italic,
-                  bold: bold,
-                  rehearsal: rehearsal));
-            }
-            pendingAnnotations.clear();
             if (pendingFigures != null) {
               if (pendingFigures.isNotEmpty) {
                 _figuredBass.add(FiguredBass(id, pendingFigures));
@@ -2194,6 +2175,16 @@ class _PartReader {
           }
           if (!hidden) {
             final writtenVoice = label.trim();
+            pendingAnnotations.removeWhere((pending) {
+              final (text, placement, italic, bold, rehearsal, voice) = pending;
+              if (voice != null && voice != writtenVoice) return false;
+              _annotations.add(Annotation(id, text,
+                  placement: placement,
+                  italic: italic,
+                  bold: bold,
+                  rehearsal: rehearsal));
+              return true;
+            });
             _pendingDynamics.removeWhere((pending) {
               final (level, above, voice) = pending;
               if (voice != null && voice != writtenVoice) return false;
