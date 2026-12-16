@@ -306,6 +306,65 @@ void main() {
             source.copyWith(chordSymbols: [source.chordSymbols.first]))));
   });
 
+  test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
+      () {
+    final seed = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: 'c4:w | d4:e e4:e r:e f4:h.',
+    );
+    final [first, second] = seed.measures;
+    final source = seed.copyWith(
+      measures: [
+        first,
+        second.copyWith(tuplets: const [
+          TupletSpan(0, 2, actual: 3, normal: 2),
+        ]),
+      ],
+      chordSymbols: [
+        ChordSymbol(first.elements.single.id!, const Pitch(Step.c),
+            ChordSymbolKind.major,
+            offset: Fraction(13, 12)),
+        ChordSymbol(second.elements.first.id!, const Pitch(Step.g),
+            ChordSymbolKind.dominantSeventh,
+            offset: Fraction(1, 6)),
+      ],
+    );
+
+    void checkXml(String xml, {String prefix = ''}) {
+      final measures = xml.split('</measure>');
+      expect(measures[0], isNot(contains('<harm')));
+      expect(
+          measures[1],
+          contains(
+              '<harm startid="#$prefix${second.elements[1].id}">C</harm>'));
+      expect(
+          measures[1],
+          contains(
+              '<harm startid="#$prefix${second.elements[2].id}">G7</harm>'));
+    }
+
+    void checkScore(Score score) {
+      final events = score.measures.last.elements;
+      expect(score.chordSymbols.map((chord) => chord.elementId),
+          [events[1].id, events[2].id]);
+      expect(score.chordSymbols.map((chord) => chord.offset),
+          [Fraction.zero, Fraction.zero]);
+      expect(scoreToBraille(score), scoreToBraille(source));
+    }
+
+    final single = scoreToMei(source);
+    checkXml(single);
+    checkScore(scoreFromMei(single));
+    final multipart = multiPartToMei(MultiPartScore([
+      Score.simple(timeSignature: TimeSignature.fourFour, notes: 'a5:w | b5:w'),
+      source,
+    ]));
+    checkXml(multipart, prefix: 'p1_');
+    final [upper, lower] = multiPartScoreFromMei(multipart).parts;
+    expect(upper.chordSymbols, isEmpty);
+    checkScore(lower);
+  });
+
   test('MEI imports explicit chord lengths and preserves playback gaps', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">

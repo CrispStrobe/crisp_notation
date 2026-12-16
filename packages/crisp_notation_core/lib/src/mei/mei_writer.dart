@@ -268,7 +268,8 @@ String multiPartToMei(MultiPartScore multiPart,
     for (final (index, part) in parts.indexed)
       _spanningControls(part, prefix: 'p${index}_', suppressed: crossSuppress),
   ];
-  final harmony = _harmonyControls(parts, measureCount, prefixIds: true);
+  final harmony = _harmonyControls(parts, measureCount,
+      prefixIds: true, suppressed: crossSuppress);
   var meter = lead.timeSignature;
   for (var m = 0; m < measureCount; m++) {
     final master = m < lead.measures.length ? lead.measures[m] : null;
@@ -693,7 +694,7 @@ void _writeMeasure(
 }
 
 Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
-    {bool prefixIds = false}) {
+    {bool prefixIds = false, Set<String> suppressed = const {}}) {
   if (parts.every((part) => part.chordSymbols.isEmpty)) return const {};
   final chordIds = [
     for (final part in parts)
@@ -778,8 +779,15 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
           if (layer != null && onset < layer.lengths[anchor.voice]) {
             final stamp = Fraction(1, 1) + onset * Fraction(layer.beatUnit, 1);
             bar = target;
-            position = 'staff="${staff + 1}" layer="${anchor.voice + 1}" '
-                'tstamp="${_beatText(stamp)}"';
+            final eventId = _timestampScale % stamp.denominator == 0
+                ? null
+                : _harmonyAnchorAt(
+                    part.measures[target], target, anchor.voice, onset,
+                    prefix: prefix, suppressed: suppressed);
+            position = eventId != null
+                ? 'startid="#${_escape(eventId)}"'
+                : 'staff="${staff + 1}" layer="${anchor.voice + 1}" '
+                    'tstamp="${_beatText(stamp)}"';
           }
         }
       }
@@ -794,6 +802,26 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
     }
   }
   return controls.map((bar, value) => MapEntry(bar, value.toString()));
+}
+
+/// A recurring timestamp can round to the wrong side of an event boundary.
+String? _harmonyAnchorAt(Measure measure, int bar, int voice, Fraction onset,
+    {required String prefix, required Set<String> suppressed}) {
+  var time = Fraction.zero;
+  for (final (index, event) in measure.voiceAt(voice).indexed) {
+    if (time == onset) {
+      if (event is NoteElement && !suppressed.contains(event.id)) {
+        return _meiIdFor(event, bar, voice + 1, index, prefix: prefix);
+      }
+      if (event case RestElement(:final id?)) {
+        return '$prefix$id';
+      }
+      return null;
+    }
+    time += measure.effectiveDurationAt(index, voice: voice);
+    if (time > onset) break;
+  }
+  return null;
 }
 
 Map<int, String> _pedalControls(Score score, {String prefix = ''}) {
@@ -851,6 +879,8 @@ String _tempoAttributes(Tempo? tempo) {
       '${tempo.dots == 0 ? '' : ' mm.dots="${tempo.dots}"'}$midi';
 }
 
+const _timestampScale = 100000000;
+
 String _beatText(Fraction stamp) =>
     stamp.toDouble().toStringAsFixed(8).replaceFirst(RegExp(r'\.?0+$'), '');
 
@@ -867,14 +897,13 @@ void _writeTempos(
   if (tempos.isEmpty) return;
   final onsets = tempos.keys.toList()..sort();
   final anchors = <Fraction, String>{};
-  const timestampScale = 100000000;
   // Recurring fractions (for example a tuplet subdivision) can use a note
   // reference to preserve their exact timing through MEI's decimal clock.
   final stamps = {
     for (final onset in onsets)
       onset: Fraction(1, 1) + onset * Fraction(beatUnit, 1),
   };
-  if (stamps.values.any((stamp) => timestampScale % stamp.denominator != 0)) {
+  if (stamps.values.any((stamp) => _timestampScale % stamp.denominator != 0)) {
     for (final (staffMeasure, prefix) in staves) {
       for (var voice = 0; voice < 4; voice++) {
         var onset = Fraction.zero;
@@ -891,7 +920,7 @@ void _writeTempos(
     final tempo = tempos[onset]!;
     final stamp = stamps[onset]!;
     final anchor =
-        timestampScale % stamp.denominator == 0 ? null : anchors[onset];
+        _timestampScale % stamp.denominator == 0 ? null : anchors[onset];
     final position =
         anchor != null ? 'startid="#$anchor"' : 'tstamp="${_beatText(stamp)}"';
     final target = staff == null ? '' : ' staff="$staff"';

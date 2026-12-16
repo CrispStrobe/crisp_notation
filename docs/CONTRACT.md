@@ -211,6 +211,10 @@ a timestamp with up to eight decimal places in the destination measure.
 The timestamp uses that measure's beat unit and keeps the anchor's staff
 and layer. If the onset falls outside the score or the destination layer
 has no event there, export uses the original anchor.
+If a shifted onset exactly matches an event with an exported ID and
+the decimal beat would require rounding, export points `startid` at
+that event in the destination measure. Other shifted entries use the
+decimal timestamp.
 MEI chord lengths use `dur.metrical`, a count of the containing
 measure's beat units. Import also accepts a written `dur` value or
 a space-separated sum of note values when a metrical length is absent
