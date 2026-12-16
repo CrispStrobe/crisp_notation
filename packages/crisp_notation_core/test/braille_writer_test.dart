@@ -589,6 +589,32 @@ void main() {
       expect(scoreToBraille(displaced), expected);
     });
 
+    test('harmony can align below a simile and a compressed rest sign', () {
+      final base = Score.simple(notes: 'c4:q | !mrest=4 | d4:q');
+      final score = base.copyWith(
+        measures: [
+          base.measures.first,
+          Measure([], measureRepeat: 1),
+          ...base.measures.skip(1),
+        ],
+        chordSymbols: [
+          ChordSymbol(
+              'e0', const Pitch(Step.g), ChordSymbolKind.dominantSeventh,
+              offset: Fraction(1, 4)),
+          ChordSymbol('e0', const Pitch(Step.f), ChordSymbolKind.major,
+              offset: Fraction(1, 2)),
+        ],
+      );
+      expect(scoreToBraille(score).split('\n'), [
+        '⠐⠹',
+        '⠼⠃ ⠶',
+        '   ⠠⠛⠼⠛',
+        '⠼⠉ ⠼⠙⠍',
+        '   ⠠⠋',
+        '⠐⠱',
+      ]);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

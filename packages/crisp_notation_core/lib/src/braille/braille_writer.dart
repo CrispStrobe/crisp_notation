@@ -115,6 +115,12 @@ String scoreToBraille(Score score) {
     var onset = Fraction.zero;
     final buffer = StringBuffer();
     final chordColumns = <int, List<_BrailleChord>>{};
+    void placeChords(int index, int column) {
+      if (measureChords?[index] case final chords?) {
+        (chordColumns[column] ??= []).addAll(chords);
+      }
+    }
+
     void writeTemposThrough(Fraction limit, {required bool followedByMusic}) {
       var wroteTempo = false;
       while (tempoIndex < tempoChanges.length &&
@@ -175,7 +181,10 @@ String scoreToBraille(Score score) {
       buffer.write(_ValueRange.large.cells);
       valueRange = _ValueRange.large;
     }
-    if (restRun != null && elements.isEmpty) buffer.write(restRun);
+    if (restRun != null && elements.isEmpty) {
+      placeChords(0, buffer.length);
+      buffer.write(restRun);
+    }
     final repeat = measure.measureRepeat;
     if (repeat != null && elements.isEmpty && restRun == null) {
       // Resolve through simile marks to the written source. The model
@@ -188,6 +197,7 @@ String scoreToBraille(Score score) {
         buffer.write(_ValueRange.large.cells);
         valueRange = _ValueRange.large;
       }
+      placeChords(0, buffer.length);
       buffer.write(switch (source) {
         null => _restCell(DurationBase.whole),
         _ when repeat == 1 => '⠶',
@@ -218,12 +228,6 @@ String scoreToBraille(Score score) {
         afterWordSign = false;
       }
       final chordStart = buffer.length;
-      final chordMarks = measureChords?[i];
-      void placeChords(int column) {
-        if (chordMarks != null) {
-          (chordColumns[column] ??= []).addAll(chordMarks);
-        }
-      }
 
       if (element is NoteElement && element.pitches.length > 1) {
         final ascending = _readsAscending(clef);
@@ -365,7 +369,7 @@ String scoreToBraille(Score score) {
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
           final ring = letRing.contains(element.id) ? '⠰⠉' : '';
-          placeChords(graces.isEmpty ? chordStart : buffer.length);
+          placeChords(i, graces.isEmpty ? chordStart : buffer.length);
           _writeMusicCells(buffer,
               '$tuplet$head$articulation$ornament$valueSign$acc$octave$note',
               afterWordSign: afterWordSign);
@@ -416,7 +420,7 @@ String scoreToBraille(Score score) {
           previous = endsTrill ? null : ref;
           incomingTies = tied;
         case RestElement():
-          placeChords(chordStart);
+          placeChords(i, chordStart);
           if (restRun == null) {
             _writeMusicCells(buffer, '$tuplet$valueSign${_restCell(base)}',
                 afterWordSign: afterWordSign);
@@ -662,11 +666,14 @@ typedef _BrailleEvent = ({
 });
 
 /// Resolves symbols in written order against the sounding spans of voice 1.
-/// An onset outside these spans keeps the source anchor.
+/// A compressed sign can take a chord at its onset. Other entries outside
+/// written events keep the source anchor.
 Map<int, Map<int, List<_BrailleChord>>> _chordsByMeasure(Score score) {
   if (score.chordSymbols.isEmpty) return const {};
   final byId = <String, _BrailleEvent>{};
   final spans = <_BrailleEvent>[];
+  final signsAt = <Fraction, _BrailleEvent>{};
+  final barLengths = <Fraction>[];
   var meter = score.timeSignature;
   var barStart = Fraction.zero;
   for (final (bar, measure) in score.measures.indexed) {
@@ -695,8 +702,23 @@ Map<int, Map<int, List<_BrailleChord>>> _chordsByMeasure(Score score) {
       if (element.id case final id?) byId[id] = span;
       clock = end;
     }
-    final minimumEnd = barStart + (runLength ?? minimum);
-    barStart = clock > minimumEnd ? clock : minimumEnd;
+    final repeat = measure.measureRepeat;
+    final sourceLength = repeat != null && repeat <= bar
+        ? barLengths[bar - repeat]
+        : Fraction.zero;
+    final minimumEnd = barStart +
+        (runLength ??
+            (measure.elements.isEmpty && capacity == null
+                ? sourceLength
+                : minimum));
+    final barEnd = clock > minimumEnd ? clock : minimumEnd;
+    if (measure.elements.isEmpty &&
+        (restRun != null || repeat != null) &&
+        barEnd > barStart) {
+      signsAt[barStart] = (bar: bar, index: 0, start: barStart, end: barEnd);
+    }
+    barLengths.add(barEnd - barStart);
+    barStart = barEnd;
   }
 
   _BrailleEvent? eventAt(Fraction time) {
@@ -718,8 +740,9 @@ Map<int, Map<int, List<_BrailleChord>>> _chordsByMeasure(Score score) {
     final origin = byId[symbol.elementId];
     if (origin == null) continue;
     final time = origin.start + symbol.offset;
-    final target =
-        symbol.offset == Fraction.zero ? origin : eventAt(time) ?? origin;
+    final target = symbol.offset == Fraction.zero
+        ? origin
+        : signsAt[time] ?? eventAt(time) ?? origin;
     final events = result[target.bar] ??= {};
     (events[target.index] ??= [])
         .add((symbol: symbol, delay: time - target.start));

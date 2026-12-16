@@ -173,6 +173,10 @@ with an offset back into the measure also keeps its onset.
 [crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §23](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=194) · [Music Braille Code §27](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=221)
 [crisp_notation MusicXML timing tests](../packages/crisp_notation_core/test/chord_symbol_timing_test.dart)
 
+When a timed chord coincides with the start of a measure repeat or
+compressed rest, crisp_notation can align it below the corresponding sign.
+[crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §27.1.2](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=222)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.

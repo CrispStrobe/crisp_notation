@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Align timed braille chord symbols below measure-repeat and compressed-rest signs at their start.
 - Follow timed braille chord symbols across barlines, including pickups and compressed rests.
 - Preserve MusicXML chord symbols written after a measure's last note or rest.
 - Align timed braille chord symbols to the note or rest sounding at their entry within the measure.

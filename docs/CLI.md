@@ -129,6 +129,8 @@ part, harmony without a staff number goes on the top staff. Braille keeps
 qualities, accidentals, altered degrees, and slash basses. A timed chord
 appears under the note or rest sounding at its entry, even across a
 barline. A hyphen marks an entry partway through that note or rest.
+A chord that starts with a measure-repeat or compressed rest sign can
+appear directly beneath that sign.
 
 The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,

@@ -225,7 +225,9 @@ written score order, using tuplet-adjusted durations and accounting for
 pickups, bar capacities, and compressed rests. A chord on an event
 boundary aligns with the event beginning there. A hyphen marks an entry
 partway through an event. Multiple symbols at an event follow entry
-order. Entries with no written event at that time use the original anchor.
+order. A chord at the start of a measure-repeat or compressed rest sign
+aligns below the sign. Entries without an available note, rest, or sign
+at that time use the original anchor.
 MusicXML import attaches harmony to the next visible note or rest on its
 assigned staff, with the top staff as the default. It measures the
 `<offset>` from the MusicXML cursor at the harmony, then stores the
