@@ -825,8 +825,10 @@ class _MeiReader {
       ],
       portamentos: portamentos,
       figuredBass: [
-        for (final f in _figuredBass)
-          FiguredBass(_xmlIdToId[f.noteId] ?? f.noteId, f.figures),
+        for (final (figure, resolved) in _figuredBass)
+          if ((resolved ? figure.noteId : _xmlIdToId[figure.noteId])
+              case final id?)
+            FiguredBass(id, figure.figures),
       ],
       cueNoteIds: [
         for (final c in _cueNoteIds) _xmlIdToId[c] ?? c,
@@ -860,7 +862,7 @@ class _MeiReader {
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
   final _cueNoteIds = <String>[];
-  final _figuredBass = <FiguredBass>[];
+  final _figuredBass = <(FiguredBass, bool resolved)>[];
 
   /// MEI's `@head.shape` back to the model's shape.
   static NoteheadShape _headOf(XmlNode n) =>
@@ -1341,10 +1343,12 @@ class _MeiReader {
       if (control.child('fb') case final figuredBass?) {
         final figures = [
           for (final figure in figuredBass.childrenNamed('f'))
-            if (figure.text.trim().isNotEmpty) figure.text.trim(),
+            if (figure.deepText case final String text when text.isNotEmpty)
+              text,
         ];
-        if (sourceId != null && figures.isNotEmpty) {
-          _figuredBass.add(FiguredBass(sourceId, figures));
+        final anchor = sourceId ?? _figuredBassAnchor(control, measure);
+        if (anchor != null && figures.isNotEmpty) {
+          _figuredBass.add((FiguredBass(anchor, figures), sourceId == null));
         }
         continue;
       }
@@ -1381,6 +1385,14 @@ class _MeiReader {
         ));
       }
     }
+  }
+
+  String? _figuredBassAnchor(XmlNode control, Measure measure) {
+    final position =
+        _timedControlPosition(control, measure, allowGestural: true);
+    if (position == null) return null;
+    return _eventAt(measure, position.layer, position.onset, notesOnly: true)
+        ?.id;
   }
 
   List<ChordSymbol> _resolvedHarmony(
@@ -1583,13 +1595,17 @@ class _MeiReader {
     bool includeMeasureEnd = false,
     bool includeHidden = false,
     bool includeTrailing = false,
+    bool notesOnly = false,
   }) {
     var end = Fraction.zero;
     ({String? id, Fraction onset, Fraction end})? last;
     for (final (index, event) in measure.voiceAt(layer).indexed) {
       final start = end;
       end += measure.effectiveDurationAt(index, voice: layer);
-      if (!includeHidden && event is RestElement && event.hidden) continue;
+      if (event is RestElement &&
+          (notesOnly || (!includeHidden && event.hidden))) {
+        continue;
+      }
       last = (id: event.id, onset: start, end: end);
       if (end > onset) return last;
     }

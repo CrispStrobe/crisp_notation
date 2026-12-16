@@ -235,6 +235,11 @@ For harmony, `tstamp.ges` is the fallback when there is no `startid`
 or parseable `tstamp`. If a chord has no explicit length or parseable
 `tstamp2`, import uses `tstamp2.ges` to determine its end. These fallbacks
 use the same staff, layer and meter rules as the written beat attributes.
+For MEI figured bass in `harm/fb`, a timestamp resolves to the note
+sounding at that beat, or the next note in the same staff, layer,
+and measure. Resolution uses tuplet-adjusted time. A timestamp with
+no suitable note produces no stack. An explicit `startid` preserves its
+event anchor. Export writes the resolved anchor as `startid`.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

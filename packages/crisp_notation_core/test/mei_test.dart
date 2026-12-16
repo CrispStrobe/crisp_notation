@@ -645,6 +645,53 @@ void main() {
     expect(voiced.duration, Fraction(1, 8));
   });
 
+  test('MEI imports figured-bass beats in the indicated staff and layer', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="5" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="c" oct="5" dur="2"/></layer></staff>
+      <staff n="2">
+        <layer n="1"><note pname="e" oct="4" dur="2"/></layer>
+        <layer n="2">
+          <tuplet num="3" numbase="2">
+            <note pname="c" oct="3" dur="8"/><note pname="d" oct="3" dur="8"/><rest dur="8"/>
+          </tuplet>
+          <note pname="e" oct="3" dur="8"/><note xml:id="bass" pname="g" oct="3" dur="8"/><rest dur="8"/>
+        </layer>
+      </staff>
+      <harm staff="2" layer="2" tstamp="2"><fb><f><rend>6</rend></f><f>4</f></fb></harm>
+      <harm staff="2" layer="2" tstamp.ges="2.5"><fb><f>5</f></fb></harm>
+      <harm startid="#bass"><fb><f>7</f></fb></harm>
+      <harm staff="2" layer="2" tstamp="5"><fb><f>9</f></fb></harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+
+    void checkFigures(Score score) {
+      final layer = score.measures.single.voice2;
+      expect(score.chordSymbols, isEmpty);
+      expect(score.figuredBass, [
+        FiguredBass(layer[1].id!, ['6', '4']),
+        FiguredBass(layer[3].id!, ['5']),
+        FiguredBass(layer[4].id!, ['7']),
+      ]);
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    expect(score.parts.first.figuredBass, isEmpty);
+    checkFigures(score.parts.last);
+    final exported = multiPartToMei(score);
+    expect(exported, contains('<fb><f>6</f><f>4</f></fb>'));
+    final roundTrip = multiPartScoreFromMei(exported);
+    expect(roundTrip.parts.first.figuredBass, isEmpty);
+    checkFigures(roundTrip.parts.last);
+    checkFigures(scoreFromMusicXml(scoreToMusicXml(score.parts.last)));
+  });
+
   test('MEI span timestamps use the meters of both endpoint measures', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">

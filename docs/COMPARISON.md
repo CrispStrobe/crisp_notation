@@ -121,6 +121,8 @@ after the last event of a short layer within its measure.
 MEI also imports chord end beats across barlines and meter changes.
 Gestural start and end beats provide timing when the corresponding
 written timings are absent.
+MEI import also resolves timestamped figured bass to its staff and layer,
+and MusicXML conversion keeps the resulting stack on the bass note.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary

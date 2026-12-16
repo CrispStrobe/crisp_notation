@@ -94,6 +94,8 @@ MEI import also recognizes chord end beats in the same or a later
 measure and preserves the resulting length on MEI export.
 Chord labels supplied with gestural beat timestamps also survive
 conversion when the file supplies no written beat.
+MEI figured bass can use beat timestamps too. Conversion to MusicXML
+preserves the figure stack on the resolved bass note.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |
