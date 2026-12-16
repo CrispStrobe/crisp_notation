@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import timed MEI pedal controls by staff, layer, and beat.
 - Preserve note-anchored MEI pedal presses, retakes, and releases across measures.
 - Render crescendos and diminuendos as MIDI velocity ramps in the affected voice.
 - Keep MIDI dynamics independent across voices and apply rest-anchored marks to the next note in their voice.

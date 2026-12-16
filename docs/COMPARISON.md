@@ -84,7 +84,8 @@ events as quantized note-anchored pedal spans.
 [MIDI export tests](../packages/crisp_notation_core/test/midi_test.dart) · [MIDI control change reference](https://midi.org/midi-1-0-control-change-messages)
 
 MEI round trips preserve note-anchored pedal events across barlines,
-including `bounce` for a release and immediate re-press.
+including `bounce` for a release and immediate re-press. Import also
+supports pedal controls addressed by staff, layer, and beat timestamp.
 [MEI pedal tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI piano pedal reference](https://music-encoding.org/guidelines/dev/mei-all/content/cmn.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary

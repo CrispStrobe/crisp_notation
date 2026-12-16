@@ -60,6 +60,40 @@ void main() {
     }
   });
 
+  test('MEI resolves timestamped pedals by staff, layer, and beat', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="3" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1"><mRest/></layer></staff>
+        <staff n="2"><layer n="2">
+          <note pname="c" oct="3" dur="8"/><note pname="d" oct="3" dur="8"/>
+          <note pname="e" oct="3" dur="8"/>
+        </layer></staff>
+        <pedal staff="2" layer="2" tstamp="1.5" dir="down"/>
+        <pedal staff="2" layer="2" tstamp="2" dir="bounce"/>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1"><mRest/></layer></staff>
+        <staff n="2"><layer n="2"><note pname="f" oct="3" dur="8"/></layer></staff>
+        <pedal staff="2" layer="2" tstamp="1" dir="up"/>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    final [upper, lower] = multiPartScoreFromMei(xml).parts;
+    expect(upper.pedals, isEmpty);
+    final notes = lower.measures.first.voice2;
+    expect(lower.pedals, [
+      Pedal(notes[0].id!, notes[1].id!),
+      Pedal(notes[1].id!, notes[2].id!),
+    ]);
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

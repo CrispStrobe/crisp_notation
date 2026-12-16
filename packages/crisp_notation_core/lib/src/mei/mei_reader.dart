@@ -735,7 +735,7 @@ class _MeiReader {
       for (final child in node.children) {
         switch (child.name) {
           case 'measure':
-            final m = _readMeasure(child);
+            final m = _readMeasure(child, measures.length);
             measures.add(ending == null ? m : ending(m));
           case 'section':
             collect(child, ending);
@@ -901,14 +901,57 @@ class _MeiReader {
   final _trillExtensions = <TrillExtension>[];
 
   final _pedals = <Pedal>[];
-  final _pedalControls = <String, List<String>>{};
+  final _pedalControls =
+      <(String, String?, ({int bar, int layer, Fraction onset})?)>[];
 
   List<Pedal> _pedalsFromControls(List<Measure> measures) {
     if (_pedalControls.isEmpty) return const [];
-    final controlsById = {
-      for (final entry in _pedalControls.entries)
-        if (_xmlIdToId[entry.key] case final id?) id: entry.value,
-    };
+    final notes = List.generate(
+        4, (_) => <({int bar, Fraction start, Fraction end, String id})>[]);
+    if (_pedalControls.any((control) => control.$3 != null)) {
+      for (final (bar, measure) in measures.indexed) {
+        for (var voice = 0; voice < 4; voice++) {
+          var start = Fraction.zero;
+          for (final (index, event) in measure.voiceAt(voice).indexed) {
+            final end =
+                start + measure.effectiveDurationAt(index, voice: voice);
+            if (event is NoteElement && event.id != null) {
+              notes[voice]
+                  .add((bar: bar, start: start, end: end, id: event.id!));
+            }
+            start = end;
+          }
+        }
+      }
+    }
+    String? anchorAt(int bar, int layer, Fraction onset,
+        {required bool release}) {
+      final voice = notes[layer];
+      var first = 0;
+      var last = voice.length;
+      while (first < last) {
+        final middle = (first + last) ~/ 2;
+        final note = voice[middle];
+        final before = note.bar < bar ||
+            (note.bar == bar &&
+                (release ? note.start < onset : note.end <= onset));
+        if (before) {
+          first = middle + 1;
+        } else {
+          last = middle;
+        }
+      }
+      final index = release ? first - 1 : first;
+      return index >= 0 && index < voice.length ? voice[index].id : null;
+    }
+
+    final controlsById = <String, List<String>>{};
+    for (final (dir, sourceId, stamp) in _pedalControls) {
+      final id = stamp == null
+          ? _xmlIdToId[sourceId]
+          : anchorAt(stamp.bar, stamp.layer, stamp.onset, release: dir == 'up');
+      if (id != null) (controlsById[id] ??= []).add(dir);
+    }
     final active = <int, String>{};
     final spans = <Pedal>[];
     for (final measure in measures) {
@@ -963,7 +1006,7 @@ class _MeiReader {
     return id;
   }
 
-  Measure _readMeasure(XmlNode measureNode) {
+  Measure _readMeasure(XmlNode measureNode, int bar) {
     final pickup = measureNode.attributes['metcon'] == 'false';
     _ornaments = {};
     NavigationMark? navigation;
@@ -1103,8 +1146,6 @@ class _MeiReader {
         final end = node.attributes['endid'];
         if (end != null) {
           _pedals.add(Pedal(start, end.replaceFirst('#', '')));
-        } else if (node.attributes['dir'] case final dir?) {
-          (_pedalControls[start] ??= []).add(dir);
         }
       }
       if (node.name == 'gliss' && startid != null) {
@@ -1399,7 +1440,33 @@ class _MeiReader {
       barline: _barlineOf(measureNode.attributes['right']),
       navigation: navigation,
     );
+    _readPedalControls(measureNode, measure, bar);
     return _readMeasureTempos(measureNode, measure);
+  }
+
+  void _readPedalControls(XmlNode node, Measure measure, int bar) {
+    for (final control in node.childrenNamed('pedal')) {
+      final dir = control.attributes['dir'];
+      if (dir != 'down' && dir != 'up' && dir != 'bounce') continue;
+      if (control.attributes.containsKey('endid')) continue;
+      if (control.attributes['startid'] case final source?) {
+        _pedalControls.add((dir!, source.replaceFirst('#', ''), null));
+        continue;
+      }
+      final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
+      if (staves == null ? staffN != 1 : !staves.contains('$staffN')) continue;
+      final beat = _beatOf(control.attributes['tstamp']);
+      if (beat == null) continue;
+      final declared = int.tryParse(control.attributes['layer'] ?? '');
+      final layer = declared == null
+          ? [0, 1, 2, 3].firstWhere(
+              (voice) => measure.voiceAt(voice).isNotEmpty,
+              orElse: () => 0)
+          : declared - 1;
+      if (layer < 0 || layer >= 4) continue;
+      final onset = _beatOffset(beat);
+      _pedalControls.add((dir!, null, (bar: bar, layer: layer, onset: onset)));
+    }
   }
 
   Measure _readMeasureTempos(XmlNode node, Measure measure) {
@@ -1424,9 +1491,9 @@ class _MeiReader {
       final written = control.attributes['tstamp'];
       final stamp = _beatOf(gestural);
       final beat = _beatOf(written);
-      final onset = (stamp == null ? null : _tempoOffset(stamp)) ??
+      final onset = (stamp == null ? null : _beatOffset(stamp)) ??
           anchors[_xmlIdToId[start]] ??
-          (beat == null ? null : _tempoOffset(beat));
+          (beat == null ? null : _beatOffset(beat));
       if (onset != null) {
         tempos[onset] = tempo;
       } else if (start == null &&
@@ -1439,7 +1506,7 @@ class _MeiReader {
     return tempos.isEmpty ? measure : withMeasureTempoChanges(measure, tempos);
   }
 
-  Fraction _tempoOffset(Fraction beat) => beat <= Fraction(1, 1)
+  Fraction _beatOffset(Fraction beat) => beat <= Fraction(1, 1)
       ? Fraction.zero
       : (beat - Fraction(1, 1)) * Fraction(1, _time?.beatUnit ?? 4);
 
