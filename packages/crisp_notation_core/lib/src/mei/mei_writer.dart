@@ -412,7 +412,7 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
         final id = _meiIdFor(element, index, voiceNum, i, prefix: prefix);
         if (id != null) {
           controls.write(_ornamentEvent(element.ornament!, id,
-              trillEnd: spans.trillEnds[id]));
+              trillSpan: spans.trillSpans[id]));
         }
       }
     }
@@ -603,7 +603,7 @@ void _writeMeasure(
         final id = _meiIdFor(element, index, voiceNum, i);
         if (id != null) {
           controls.write(_ornamentEvent(element.ornament!, id,
-              trillEnd: spans.trillEnds[id]));
+              trillSpan: spans.trillSpans[id]));
         }
       }
     }
@@ -860,22 +860,30 @@ String _verses(List<Lyric>? lyrics) {
 
 /// A `<trill>`/`<mordent>`/`<turn>` control event anchored to note [id].
 ///
-/// [trillEnd] is where an extended trill's wavy line stops, when there is one.
-String _ornamentEvent(Ornament ornament, String id, {String? trillEnd}) =>
+String _ornamentEvent(Ornament ornament, String id, {_TrillSpan? trillSpan}) =>
     switch (ornament) {
-      Ornament.trill => trillEnd == null
-          ? '<trill startid="#$id"/>'
-          : '<trill startid="#$id" endid="#$trillEnd"/>',
+      Ornament.trill ||
+      Ornament.trillSharp ||
+      Ornament.trillFlat ||
+      Ornament.trillNatural =>
+        '<trill startid="#$id"'
+            '${trillSpan == null ? '' : ' endid="#${trillSpan.$1}"'}'
+            '${_trillAccidental(trillSpan?.$2 ?? _ornamentAlter(ornament))}/>',
       Ornament.shortTrill => '<mordent form="upper" startid="#$id"/>',
       Ornament.mordent => '<mordent form="lower" startid="#$id"/>',
       Ornament.turn => '<turn startid="#$id"/>',
       Ornament.invertedTurn => '<turn form="lower" startid="#$id"/>',
-      // MEI has no trill-with-accidental sign; fall back to a plain trill.
-      Ornament.trillSharp ||
-      Ornament.trillFlat ||
-      Ornament.trillNatural =>
-        '<trill startid="#$id"/>',
     };
+
+int? _ornamentAlter(Ornament ornament) => switch (ornament) {
+      Ornament.trillSharp => 1,
+      Ornament.trillFlat => -1,
+      Ornament.trillNatural => 0,
+      _ => null,
+    };
+
+String _trillAccidental(int? alter) =>
+    alter == null ? '' : ' accidupper="${_accidCodes[alter]}"';
 
 (MusicElement?, MusicElement?) _adjacentNotes(
     List<Measure> measures, int bar, int voice, int index) {
@@ -1149,9 +1157,10 @@ String _escape(String text) => text
 String _bpm(double bpm) =>
     bpm == bpm.roundToDouble() ? bpm.round().toString() : bpm.toString();
 
+typedef _TrillSpan = (String, int?);
 typedef _SpanningControls = ({
   Map<int, String> events,
-  Map<String, String> trillEnds,
+  Map<String, _TrillSpan> trillSpans,
 });
 
 /// Writes each span with its first note's measure, including forward references.
@@ -1161,7 +1170,7 @@ _SpanningControls _spanningControls(Score score,
       score.portamentos.isEmpty &&
       score.ottavas.isEmpty &&
       score.trillExtensions.isEmpty) {
-    return (events: const {}, trillEnds: const {});
+    return (events: const {}, trillSpans: const {});
   }
   final anchors = <String, (int, MusicElement)>{
     for (final (bar, measure) in score.measures.indexed)
@@ -1171,7 +1180,7 @@ _SpanningControls _spanningControls(Score score,
             event.id!: (bar, event),
   };
   final events = <int, StringBuffer>{};
-  final trillEnds = <String, String>{};
+  final trillSpans = <String, _TrillSpan>{};
   void write(String tag, String startId, String endId,
       [String attributes = '']) {
     final start = anchors[startId];
@@ -1198,17 +1207,25 @@ _SpanningControls _spanningControls(Score score,
   for (final span in score.trillExtensions) {
     final start = anchors[span.startId]?.$2;
     if (start is NoteElement &&
-        start.ornament == Ornament.trill &&
+        switch (start.ornament) {
+          Ornament.trill ||
+          Ornament.trillSharp ||
+          Ornament.trillFlat ||
+          Ornament.trillNatural =>
+            true,
+          _ => false,
+        } &&
         anchors[span.endId]?.$2 is NoteElement) {
-      trillEnds.putIfAbsent(
-          '$prefix${span.startId}', () => '$prefix${span.endId}');
+      trillSpans.putIfAbsent('$prefix${span.startId}',
+          () => ('$prefix${span.endId}', span.auxiliaryAlter));
     } else {
-      write('trill', span.startId, span.endId);
+      write('trill', span.startId, span.endId,
+          _trillAccidental(span.auxiliaryAlter));
     }
   }
   return (
     events: events.map((bar, value) => MapEntry(bar, value.toString())),
-    trillEnds: trillEnds,
+    trillSpans: trillSpans,
   );
 }
 

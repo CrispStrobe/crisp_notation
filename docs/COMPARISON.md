@@ -105,6 +105,10 @@ MEI imports timestamped hairpins, slurs, slides, and octave brackets
 with endpoints in the same or a later measure, using the meter at each endpoint.
 [MEI span tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI slur reference](https://music-encoding.org/guidelines/v5/elements/slur.html)
 
+MEI trill lines can use beat timestamps and keep their written upper
+auxiliary accidental through import, export, and braille conversion.
+[MEI trill tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI trill reference](https://music-encoding.org/guidelines/v5/elements/trill.html)
+
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.
 Hairpins produce a velocity ramp across that voice's note onsets.

@@ -298,6 +298,63 @@ void main() {
     expect(scoreToBraille(imported), scoreToBraille(score));
   });
 
+  test('MEI imports timed trill lines and keeps upper accidentals', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="2" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1">
+          <note pname="c" oct="4" dur="4"/>
+          <note xml:id="short" pname="d" oct="4" dur="4"/>
+        </layer></staff>
+        <trill staff="1" tstamp="1" tstamp2="1m+1" accidupper="ff"/>
+        <trill startid="#short" accidupper="n"/>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1"><note pname="e" oct="4" dur="2"/></layer></staff>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(xml);
+    final [first, second] = score.measures;
+    expect((first.elements.first as NoteElement).ornament, isNull);
+    expect(
+        (first.elements.last as NoteElement).ornament, Ornament.trillNatural);
+    expect(score.trillExtensions, [
+      TrillExtension(first.elements.first.id!, second.elements.first.id!,
+          auxiliaryAlter: -2),
+    ]);
+    final written = scoreToMei(score);
+    expect(written, contains('endid="#e2" accidupper="ff"'));
+    expect(written, contains('<trill startid="#e1" accidupper="n"/>'));
+    expect(scoreFromMei(written), score);
+    expect(scoreToBraille(score), contains('⠣⠣⠖'));
+  });
+
+  test('MEI writes one trill control when an ornament starts the extension',
+      () {
+    final first = NoteElement.note(const Pitch(Step.c), NoteDuration.quarter,
+        id: 'a', ornament: Ornament.trillSharp);
+    final second =
+        NoteElement.note(const Pitch(Step.d), NoteDuration.quarter, id: 'b');
+    final score = Score(
+      clef: Clef.treble,
+      measures: [
+        Measure([first]),
+        Measure([second])
+      ],
+      trillExtensions: const [TrillExtension('a', 'b')],
+    );
+    final xml = scoreToMei(score);
+    expect('<trill '.allMatches(xml), hasLength(1));
+    expect(xml, contains('<trill startid="#a" endid="#b" accidupper="s"/>'));
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

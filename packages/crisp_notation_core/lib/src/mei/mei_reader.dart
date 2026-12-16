@@ -773,6 +773,7 @@ class _MeiReader {
     final glissandos = <Glissando>[];
     final portamentos = <Portamento>[];
     final ottavas = <Ottava>[];
+    final trillExtensions = <TrillExtension>[];
     for (final (control, start, end) in _spanAnchors(measures, leadingTime)) {
       switch (control.name) {
         case 'slur':
@@ -795,6 +796,9 @@ class _MeiReader {
         case 'octave':
           ottavas.add(Ottava(start, end,
               down: control.attributes['dis.place'] == 'below'));
+        case 'trill':
+          trillExtensions.add(TrillExtension(start, end,
+              auxiliaryAlter: _accidAlters[control.attributes['accidupper']]));
       }
     }
     final instrument = staffDef?.attributes['label'];
@@ -806,11 +810,7 @@ class _MeiReader {
       slurs: slurs,
       dynamics: _dynamics,
       annotations: _annotations,
-      trillExtensions: [
-        for (final t in _trillExtensions)
-          if (_xmlIdToId[t.startId] case final start?)
-            if (_xmlIdToId[t.endId] case final end?) TrillExtension(start, end),
-      ],
+      trillExtensions: trillExtensions,
       ottavas: ottavas,
       pedals: [
         for (final p in _pedals)
@@ -894,7 +894,6 @@ class _MeiReader {
         'invis' => BarlineStyle.none,
         _ => BarlineStyle.normal,
       };
-  final _trillExtensions = <TrillExtension>[];
 
   final _pedals = <Pedal>[];
   final _pedalControls =
@@ -1041,8 +1040,17 @@ class _MeiReader {
           ));
         }
       }
+      final extendedTrill = node.name == 'trill' &&
+          (node.attributes.containsKey('endid') ||
+              node.attributes.containsKey('tstamp2'));
       final ornament = switch (node.name) {
-        'trill' => Ornament.trill,
+        'trill' when !extendedTrill => switch (
+              _accidAlters[node.attributes['accidupper']]) {
+            1 => Ornament.trillSharp,
+            -1 => Ornament.trillFlat,
+            0 => Ornament.trillNatural,
+            _ => Ornament.trill,
+          },
         'mordent' => node.attributes['form'] == 'upper'
             ? Ornament.shortTrill
             : Ornament.mordent,
@@ -1053,23 +1061,11 @@ class _MeiReader {
       };
       final startid = node.attributes['startid'];
       if (ornament != null && startid != null) {
-        // A `<trill>` carrying `@endid` is an EXTENDED trill, and the model's
-        // canonical form for one is the span ALONE — the same convention the
-        // MusicXML reader states for `trill-mark` + `wavy-line`. Recording the
-        // ornament as well would make every writer draw the sign twice: once
-        // for the ornament and once as the span's own head.
-        final end = node.attributes['endid'];
-        if (node.name == 'trill' && end != null) {
-          _trillExtensions.add(TrillExtension(
-            startid.replaceFirst('#', ''),
-            end.replaceFirst('#', ''),
-          ));
-        } else {
-          _ornaments[startid.replaceFirst('#', '')] = ornament;
-        }
+        _ornaments[startid.replaceFirst('#', '')] = ornament;
       }
       switch (node.name) {
         case 'slur' || 'hairpin' || 'gliss' || 'octave':
+        case 'trill' when extendedTrill:
           _spanControls.add((bar, node));
       }
       if (node.name == 'arpeg' && startid != null) {
