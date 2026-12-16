@@ -515,6 +515,37 @@ void main() {
       ]);
     });
 
+    test('harmony offsets follow tuplet onsets in both directions', () {
+      final score = Score.simple(notes: 'c4:q r:q d4:q e4:q');
+      final triplet = score.copyWith(
+        measures: [
+          score.measures.single.copyWith(tuplets: const [
+            TupletSpan(0, 2, actual: 3, normal: 2),
+          ]),
+        ],
+      );
+      final c = ChordSymbol('e1', const Pitch(Step.c), ChordSymbolKind.major,
+          offset: Fraction(-1, 12));
+      final g = ChordSymbol('e0', const Pitch(Step.g), ChordSymbolKind.major,
+          offset: Fraction(1, 6));
+      final f = ChordSymbol('e3', const Pitch(Step.f), ChordSymbolKind.minor,
+          offset: Fraction(-1, 12));
+      final displaced = triplet.copyWith(chordSymbols: [c, g, f]);
+      final reanchored = triplet.copyWith(chordSymbols: [
+        c.copyWith(elementId: 'e0', offset: Fraction(1, 12)),
+        g.copyWith(elementId: 'e1', offset: Fraction.zero),
+        f.copyWith(elementId: 'e2', offset: Fraction(1, 12)),
+      ]);
+      final expected = scoreToBraille(reanchored);
+      final [music, harmony] = expected.split('\n');
+      expect(harmony.trimLeft(), startsWith('⠤⠠⠉'));
+      expect(harmony.indexOf('⠠⠛'), music.indexOf('⠧'));
+      expect(harmony.indexOf('⠤⠠⠋⠍'), music.indexOf('⠱'));
+      expect(scoreToBraille(displaced), expected);
+      expect(scoreToBraille(scoreFromMusicXml(scoreToMusicXml(displaced))),
+          expected);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

@@ -126,8 +126,9 @@ label opens a new braille segment on its own line.
 MusicXML chord symbols appear on a second line under the notes or rests
 they accompany, on the staff that carries the harmony. In a multistaff
 part, harmony without a staff number goes on the top staff. Braille keeps
-qualities, accidentals, altered degrees, and slash basses. A chord that
-starts after its anchor has a hyphen.
+qualities, accidentals, altered degrees, and slash basses. Within a
+measure, a timed chord appears under the note or rest sounding at its
+entry. A hyphen marks an entry partway through that note or rest.
 
 The export carries over articulations, bowing, arpeggio direction, fermatas, breath marks,
 and caesuras. Note-attached trills, mordents, and turns retain their own signs,

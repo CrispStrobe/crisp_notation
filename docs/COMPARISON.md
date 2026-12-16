@@ -165,7 +165,8 @@ and starts a new braille segment at a rehearsal label.
 
 crisp_notation aligns lead-sheet chord symbols below their notes or rests.
 The export preserves the written qualities, altered degrees, and slash
-basses, and marks entries delayed from the written anchor. MusicXML
+basses. It uses tuplet-adjusted durations to place timed entries and
+marks chords that start partway through a note or rest. MusicXML
 round trips keep the staff assignment and the harmony onset even when a
 cursor movement intervenes before the written anchor.
 [crisp_notation harmony tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §23](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=194) · [Music Braille Code §27](https://www.brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=221)

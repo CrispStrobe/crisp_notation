@@ -75,8 +75,8 @@ String scoreToBraille(Score score) {
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
-    final hasChordLine = chordSymbols.isNotEmpty &&
-        measure.elements.any((element) => chordSymbols.containsKey(element.id));
+    final measureChords = _chordsByEvent(measure, chordSymbols);
+    final hasChordLine = measureChords.isNotEmpty;
     final measureLabel =
         hasChordLine ? '$_numberSign${_upperDigits(barNumber)} ' : '';
     final openingRehearsal = rehearsals[measure.elements.firstOrNull?.id];
@@ -117,7 +117,7 @@ String scoreToBraille(Score score) {
     var tempoIndex = 0;
     var onset = Fraction.zero;
     final buffer = StringBuffer();
-    final chordColumns = <int, List<ChordSymbol>>{};
+    final chordColumns = <int, List<_BrailleChord>>{};
     void writeTemposThrough(Fraction limit, {required bool followedByMusic}) {
       var wroteTempo = false;
       while (tempoIndex < tempoChanges.length &&
@@ -221,7 +221,7 @@ String scoreToBraille(Score score) {
         afterWordSign = false;
       }
       final chordStart = buffer.length;
-      final chordMarks = chordSymbols[element.id];
+      final chordMarks = measureChords[i];
       void placeChords(int column) {
         if (chordMarks != null) {
           (chordColumns[column] ??= []).addAll(chordMarks);
@@ -656,9 +656,44 @@ String _dynamicCells(DynamicLevel level) =>
 
 const _brailleLetters = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
 
+typedef _BrailleChord = ({ChordSymbol symbol, Fraction delay});
+
+/// Resolves each symbol against the sounding spans in the exported voice.
+/// A symbol outside this measure keeps its original anchor.
+Map<int, List<_BrailleChord>> _chordsByEvent(
+    Measure measure, Map<String, List<ChordSymbol>> symbols) {
+  if (symbols.isEmpty) return const {};
+  final anchored = {
+    for (final (index, event) in measure.elements.indexed)
+      if (symbols[event.id] case final chords?) index: chords,
+  };
+  if (anchored.isEmpty) return const {};
+
+  final onsets = [Fraction.zero];
+  for (var index = 0; index < measure.elements.length; index++) {
+    onsets.add(onsets.last + measure.effectiveDurationAt(index));
+  }
+  final result = <int, List<_BrailleChord>>{};
+  for (final entry in anchored.entries) {
+    for (final symbol in entry.value) {
+      var index = entry.key;
+      var delay = symbol.offset;
+      final time = onsets[index] + delay;
+      if (delay != Fraction.zero &&
+          time >= Fraction.zero &&
+          time < onsets.last) {
+        index = onsets.lastIndexWhere((onset) => onset <= time);
+        delay = time - onsets[index];
+      }
+      (result[index] ??= []).add((symbol: symbol, delay: delay));
+    }
+  }
+  return result;
+}
+
 /// Lays out each pair of lines independently across rehearsal breaks.
 String _withChordLines(
-    String prefix, String music, Map<int, List<ChordSymbol>> columns) {
+    String prefix, String music, Map<int, List<_BrailleChord>> columns) {
   final lines = <String>[];
   final entries = columns.entries.toList();
   var index = 0;
@@ -675,11 +710,11 @@ String _withChordLines(
       notes.write(line.substring(cursor, column));
       final ordered = entry.value.indexed.toList()
         ..sort((a, b) {
-          final order = a.$2.offset.compareTo(b.$2.offset);
+          final order = a.$2.delay.compareTo(b.$2.delay);
           return order != 0 ? order : a.$1.compareTo(b.$1);
         });
       final minimum = chords.length +
-          ((separate || ordered.first.$2.quality == ChordSymbolKind.none)
+          ((separate || ordered.first.$2.symbol.quality == ChordSymbolKind.none)
               ? 1
               : 0);
       final gap = minimum - notes.length;
@@ -692,12 +727,12 @@ String _withChordLines(
       }
       chords.write(' ' * (notes.length - chords.length));
       separate = false;
-      for (final (groupIndex, (_, chord)) in ordered.indexed) {
-        final noChord = chord.quality == ChordSymbolKind.none;
+      for (final (groupIndex, (_, (:symbol, :delay))) in ordered.indexed) {
+        final noChord = symbol.quality == ChordSymbolKind.none;
         if (groupIndex > 0 && (separate || noChord)) chords.write(' ');
-        if (chord.offset > Fraction.zero) chords.write('⠤');
-        chords.write(_chordSymbolCells(chord));
-        separate = chord.bass != null || noChord;
+        if (delay > Fraction.zero) chords.write('⠤');
+        chords.write(_chordSymbolCells(symbol));
+        separate = symbol.bass != null || noChord;
       }
       cursor = column;
     }

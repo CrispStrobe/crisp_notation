@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Align timed braille chord symbols to the note or rest sounding at their entry within the measure.
 - Keep chord symbols on their assigned staff and preserve their onset through MusicXML cursor movements.
 - Align chord symbols under their notes or rests in braille and preserve harmony anchored to MusicXML rests.
 - Export braille text directions and preserve MusicXML rehearsal labels as segment markers.
