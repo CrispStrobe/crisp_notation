@@ -109,6 +109,22 @@ void main() {
     expect(anchor.start + harmony.offset, Fraction(19, 84));
   });
 
+  test('an empty leading voice needs no MusicXML backup', () {
+    final score = Score(clef: Clef.treble, measures: [
+      Measure([], voice2: [_n(Step.d, _h)], voice4: [_n(Step.g, _q)]),
+    ]);
+    final xml = scoreToMusicXml(score);
+    expect(
+        RegExp(r'<backup><duration>(\d+)</duration></backup>')
+            .allMatches(xml)
+            .map((match) => match[1]),
+        ['2']);
+    final imported = scoreFromMusicXml(xml);
+    expect(imported.measures.single.elements, isEmpty);
+    expect(playbackTimeline(imported).map((note) => (note.voice, note.start)),
+        [(1, Fraction.zero), (3, Fraction.zero)]);
+  });
+
   test('whole-bar rests use the divisions of their actual written length', () {
     final score = Score(
       clef: Clef.treble,

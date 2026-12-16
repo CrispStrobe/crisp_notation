@@ -238,7 +238,9 @@ if the harmony starts earlier. Export writes the staff number
 when multiple staves share one MusicXML part.
 MusicXML export chooses divisions from the exact durations of all four
 voices, including tuplet ratios and whole-bar rest lengths, as well as
-tempo and harmony offsets. Voice backups use the same divisions.
+tempo and harmony offsets. A voice backup rewinds the exact duration
+already written. If the preceding voices are empty, the first written
+voice starts at the barline.
 Explicit clef, key, and meter changes on the first measure supply the
 opening MusicXML signatures. Import reads them as the score's starting values.
 Braille uses a full-measure repeat for a simile that refers to the previous

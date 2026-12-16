@@ -43,7 +43,8 @@ same input. Convert directly to MIDI when you need the specified playback.
 
 MusicXML export preserves the relative timing of overlapping voices,
 including tuplets in secondary voices, whole-bar rests, and harmony
-offsets. [MusicXML timing tests](../packages/crisp_notation_core/test/musicxml_voice_tuplet_tempo_test.dart)
+offsets. A secondary voice can begin at the barline with voice 1 empty.
+[MusicXML timing tests](../packages/crisp_notation_core/test/musicxml_voice_tuplet_tempo_test.dart)
 
 MusicXML export uses the first measure's clef, key, and meter overrides
 as the opening signatures, including the meter used to size a bar rest.

@@ -1049,20 +1049,18 @@ class _PartWriter {
     // voice 1's notes at the same indices (whose <duration> is unscaled) while
     // the real voice-2 notes got none — corrupting BOTH voices' rhythm on
     // reopen. `tupletsForVoice` exists for exactly this.
-    final barRest = _barRestXml(meter);
-    if (measure.multiRest != null && measure.elements.isEmpty) {
+    final barRestDivisions = _meterDurationInDivisions(meter);
+    final barRest = '      <note><rest measure="yes"/>'
+        '<duration>$barRestDivisions</duration><voice>1</voice></note>';
+    final writesRest = measure.multiRest != null && measure.elements.isEmpty;
+    if (writesRest) {
       out.writeln(barRest);
     }
-    _writeVoice(measure, measure.elements, '1', measure.tupletsForVoice(0),
-        inlineClefs: measure.inlineClefs,
-        barRest: _barRestLength(measure, measure.elements, meter));
-    // Each further voice: rewind (backup) by the just-written voice's total
-    // duration to the measure start, then write it. The backup uses the
-    // tuplet-adjusted duration of the PREVIOUS voice (effectiveDurationAt is
-    // voice-aware), so a tuplet in any voice — not just voice 1 — rewinds by the
-    // right amount.
-    var lastVoice = measure.elements;
-    var lastVoiceIndex = 0;
+    var cursor = (writesRest ? barRestDivisions : 0) +
+        _writeVoice(measure, measure.elements, '1', measure.tupletsForVoice(0),
+            inlineClefs: measure.inlineClefs,
+            barRest: _barRestLength(measure, measure.elements, meter));
+    // Rewind the actual amount written before starting each subsequent voice.
     for (final (elements, label, voiceIndex) in [
       (measure.voice2, '2', 1),
       (measure.voice3, '3', 2),
@@ -1072,24 +1070,12 @@ class _PartWriter {
         _pendingTies.remove(label);
         continue;
       }
-      var total = Fraction(0, 1);
-      final lastBarRest = _barRestLength(measure, lastVoice, meter);
-      if (lastBarRest != null) {
-        total = _quarters(lastBarRest);
-      } else {
-        for (var i = 0; i < lastVoice.length; i++) {
-          total = total +
-              _quarters(measure.effectiveDurationAt(i, voice: lastVoiceIndex));
-        }
+      if (cursor > 0) {
+        out.writeln('      <backup><duration>$cursor</duration></backup>');
       }
-      final scaled = total * Fraction(divisions, 1);
-      out.writeln('      <backup><duration>'
-          '${scaled.numerator ~/ scaled.denominator}'
-          '</duration></backup>');
-      _writeVoice(measure, elements, label, measure.tupletsForVoice(voiceIndex),
+      cursor = _writeVoice(
+          measure, elements, label, measure.tupletsForVoice(voiceIndex),
           barRest: _barRestLength(measure, elements, meter));
-      lastVoice = elements;
-      lastVoiceIndex = voiceIndex;
     }
 
     // Navigation instructions (D.C./D.S./To Coda/Fine) close the measure.
@@ -1146,15 +1132,12 @@ class _PartWriter {
     out.writeln('    </measure>');
   }
 
-  /// A whole-bar rest (`<rest measure="yes"/>`) for the prevailing [meter].
-  String _barRestXml(TimeSignature? meter) {
+  int _meterDurationInDivisions(TimeSignature? meter) {
     final quarters = meter == null
         ? Fraction(4, 1)
         : _quarters(Fraction(meter.beats, meter.beatUnit));
     final d = quarters * Fraction(divisions, 1);
-    return '      <note><rest measure="yes"/>'
-        '<duration>${d.numerator ~/ d.denominator}</duration>'
-        '<voice>1</voice></note>';
+    return d.numerator ~/ d.denominator;
   }
 
   void _writeTempo(Tempo tempo, Fraction onset) {
@@ -1177,7 +1160,7 @@ class _PartWriter {
         '</direction-type>$offset<sound tempo="$sound"/></direction>');
   }
 
-  void _writeVoice(
+  int _writeVoice(
     Measure measure,
     List<MusicElement> elements,
     String voice,
@@ -1192,6 +1175,7 @@ class _PartWriter {
       ..sort((a, b) => a.onset.compareTo(b.onset));
     final levels = _tupletLevels(tuplets);
     var onset = Fraction.zero;
+    var elapsedDivisions = 0;
     for (var i = 0; i < elements.length; i++) {
       final element = elements[i];
       final previous = _pendingTies.remove(voice);
@@ -1224,6 +1208,7 @@ class _PartWriter {
       final quarters = _quarters(wholeNotes);
       final scaled = quarters * Fraction(divisions, 1);
       final durationDivisions = scaled.numerator ~/ scaled.denominator;
+      elapsedDivisions += durationDivisions;
 
       // Every span covering the note, outermost first: nested spans time it
       // by the product of their ratios, and each visible one draws its own
@@ -1453,6 +1438,7 @@ class _PartWriter {
     for (final ic in pendingClefs) {
       out.writeln('      <attributes>${_clefXml(ic.clef)}</attributes>');
     }
+    return elapsedDivisions;
   }
 
   /// The `<time-modification>` for a note inside [spans] (outermost first):

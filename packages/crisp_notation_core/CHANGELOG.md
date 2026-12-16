@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Write MusicXML voice backups only when the cursor has advanced, using the duration already serialized.
 - Honor first-measure clef, key, and meter overrides in MusicXML export.
 - Preserve exact MusicXML durations for tuplets in every voice and for whole-bar rests in short or irregular measures.
 - Align timed braille chord symbols below measure-repeat and compressed-rest signs at their start.
