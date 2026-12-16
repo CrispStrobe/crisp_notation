@@ -703,7 +703,8 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
   final anchors = <(int, String), ({int bar, int voice, Fraction onset})>{};
   final meters = List.filled(parts.length, parts.first.timeSignature);
   final starts = <Fraction>[];
-  final layers = <(int, int), ({int beatUnit, List<Fraction> lengths})>{};
+  final layers =
+      <(int, int), ({int beatUnit, Fraction end, Set<int> voices})>{};
   var start = Fraction.zero;
   for (var index = 0; index < measureCount; index++) {
     starts.add(start);
@@ -715,14 +716,13 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
       final measure = part.measures[index];
       final meter = meters[staff] = measure.timeChange ?? meters[staff];
       final capacity = measure.capacityGiven(meter);
-      if ((!pickup || measure.actualDuration != null) &&
-          capacity != null &&
-          capacity > barLength) {
-        barLength = capacity;
-      }
-      final lengths = <Fraction>[];
+      var staffLength = pickup && measure.actualDuration == null
+          ? Fraction.zero
+          : capacity ?? Fraction.zero;
+      final voices = <int>{};
       for (var voice = 0; voice < 4; voice++) {
         final layer = measure.voiceAt(voice);
+        if (layer.isNotEmpty) voices.add(voice);
         var onset = Fraction.zero;
         for (final (i, event) in layer.indexed) {
           final id = event.id;
@@ -738,11 +738,11 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
               ? capacity
               : measure.effectiveDurationAt(i, voice: voice);
         }
-        lengths.add(onset);
-        if (onset > barLength) barLength = onset;
+        if (onset > staffLength) staffLength = onset;
       }
       layers[(index, staff)] =
-          (beatUnit: meter?.beatUnit ?? 4, lengths: lengths);
+          (beatUnit: meter?.beatUnit ?? 4, end: staffLength, voices: voices);
+      if (staffLength > barLength) barLength = staffLength;
     }
     start += barLength;
   }
@@ -776,7 +776,9 @@ Map<int, String> _harmonyControls(List<Score> parts, int measureCount,
           final target = barAt(time);
           final onset = time - starts[target];
           final layer = layers[(target, staff)];
-          if (layer != null && onset < layer.lengths[anchor.voice]) {
+          if (layer != null &&
+              onset < layer.end &&
+              layer.voices.contains(anchor.voice)) {
             final stamp = Fraction(1, 1) + onset * Fraction(layer.beatUnit, 1);
             bar = target;
             final eventId = _timestampScale % stamp.denominator == 0

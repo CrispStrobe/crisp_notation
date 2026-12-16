@@ -1360,8 +1360,10 @@ class _MeiReader {
       if (_timedControlPosition(control, measure) case final position?
           when sourceId == null) {
         final anchor = _eventAt(measure, position.layer, position.onset,
-            includeHidden: true);
-        if (anchor != null) {
+            includeHidden: true, includeTrailing: true);
+        if (anchor != null &&
+            (position.onset < anchor.end ||
+                _withinHarmonyMeasure(measure, position.onset))) {
           anchorId = anchor.id;
           offset = position.onset - anchor.onset;
         }
@@ -1377,6 +1379,13 @@ class _MeiReader {
         ));
       }
     }
+  }
+
+  bool _withinHarmonyMeasure(Measure measure, Fraction onset) {
+    final capacity = measure.pickup ? null : measure.capacityGiven(_time);
+    return (capacity != null && onset < capacity) ||
+        [0, 1, 2, 3].any((layer) =>
+            _eventAt(measure, layer, onset, includeHidden: true) != null);
   }
 
   Fraction? _harmonyDuration(XmlNode control) {
@@ -1500,23 +1509,24 @@ class _MeiReader {
           {bool includeMeasureEnd = false}) =>
       _eventAt(measure, layer, onset, includeMeasureEnd: includeMeasureEnd)?.id;
 
-  ({String? id, Fraction onset})? _eventAt(
+  ({String? id, Fraction onset, Fraction end})? _eventAt(
     Measure measure,
     int layer,
     Fraction onset, {
     bool includeMeasureEnd = false,
     bool includeHidden = false,
+    bool includeTrailing = false,
   }) {
     var end = Fraction.zero;
-    ({String? id, Fraction onset})? last;
+    ({String? id, Fraction onset, Fraction end})? last;
     for (final (index, event) in measure.voiceAt(layer).indexed) {
       final start = end;
       end += measure.effectiveDurationAt(index, voice: layer);
       if (!includeHidden && event is RestElement && event.hidden) continue;
-      last = (id: event.id, onset: start);
+      last = (id: event.id, onset: start, end: end);
       if (end > onset) return last;
     }
-    return includeMeasureEnd && end == onset ? last : null;
+    return includeTrailing || (includeMeasureEnd && end == onset) ? last : null;
   }
 
   ({int layer, Fraction onset})? _timedControlPosition(

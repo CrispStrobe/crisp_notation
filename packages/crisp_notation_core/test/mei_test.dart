@@ -477,6 +477,75 @@ void main() {
     expect(chord.offset, Fraction(1, 8));
   });
 
+  test('MEI keeps a timestamp after the last event of a short layer', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1">
+        <layer n="1"><note pname="c" oct="4" dur="1"/></layer>
+        <layer n="2"><note pname="e" oct="3" dur="4"/><rest dur="8"/></layer>
+      </staff>
+      <harm layer="2" tstamp="3.5">G7</harm>
+      <harm layer="2" tstamp="5">C</harm>
+      <harm layer="3" tstamp="4">F</harm>
+      <dynam layer="2" tstamp="3.5">pp</dynam>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      final chord = score.chordSymbols.single;
+      expect(chordName(chord), 'G7');
+      expect(chord.elementId, score.measures.single.voice2.last.id);
+      expect(chord.offset, Fraction(3, 8));
+      expect(score.dynamics, isEmpty);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    final exported = scoreToMei(score);
+    expect(
+        exported, contains('<harm staff="1" layer="2" tstamp="3.5">G7</harm>'));
+    check(scoreFromMei(exported));
+    check(
+        scoreFromMei(xml.replaceFirst(' meter.count="4" meter.unit="4"', '')));
+  });
+
+  test('multipart MEI moves a chord to trailing silence after a barline', () {
+    final upper = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'c5:w | d5:w');
+    final lower = Score.simple(
+        timeSignature: TimeSignature.fourFour,
+        notes: 'c3:w ; g3:h | d3:w ; a3:q');
+    final multipart = MultiPartScore([
+      upper,
+      lower.copyWith(chordSymbols: [
+        ChordSymbol(lower.measures.first.voice2.single.id!, const Pitch(Step.d),
+            ChordSymbolKind.minor,
+            offset: Fraction(13, 8), duration: Fraction(1, 8)),
+      ]),
+    ]);
+    final exported = multiPartToMei(multipart);
+    final measures = exported.split('</measure>');
+    expect(measures[0], isNot(contains('<harm')));
+    expect(
+        measures[1],
+        contains(
+            '<harm staff="2" layer="2" tstamp="3.5" dur.metrical="0.5">Dm</harm>'));
+    final [actualUpper, actualLower] = multiPartScoreFromMei(exported).parts;
+    expect(actualUpper.chordSymbols, isEmpty);
+    final chord = actualLower.chordSymbols.single;
+    expect(chord.elementId, actualLower.measures.last.voice2.single.id);
+    expect(chord.offset, Fraction(5, 8));
+    final voiced = playbackTimeline(actualLower, voiceChordSymbols: true)
+        .singleWhere((note) => note.chordPitches != null);
+    expect(voiced.start, Fraction(13, 8));
+    expect(voiced.duration, Fraction(1, 8));
+  });
+
   test('MEI span timestamps use the meters of both endpoint measures', () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">

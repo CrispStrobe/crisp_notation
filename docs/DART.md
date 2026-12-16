@@ -127,6 +127,8 @@ MEI functions above to preserve staff assignments. An MEI chord
 timestamp becomes a `ChordSymbol.offset` relative to the event in its
 layer. MEI export writes a displaced chord as a beat timestamp and can
 move it to an earlier or later measure on the same staff and layer.
+An entry in trailing silence imports as an offset from the last
+event in the layer. The offset can exceed the duration of that event.
 Give tuplet notes and rests IDs so MEI can reference an exact chord
 entry on those events when the beat would need decimal rounding.
 Set `ChordSymbol.duration` in whole notes to give a chord an explicit

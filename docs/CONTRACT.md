@@ -209,8 +209,11 @@ remaining time in whole notes. Export resolves positive and negative
 offsets against the written bar positions, including pickups. It writes
 a timestamp with up to eight decimal places in the destination measure.
 The timestamp uses that measure's beat unit and keeps the anchor's staff
-and layer. If the onset falls outside the score or the destination layer
-has no event there, export uses the original anchor.
+and layer. An entry in trailing silence within the destination measure
+uses the last note or rest of that layer as its imported anchor. A
+short layer can therefore carry an offset longer than its last event.
+Export uses the original anchor if the onset is outside the destination
+staff's written measure or the destination layer is empty.
 If a shifted onset exactly matches an event with an exported ID and
 the decimal beat would require rounding, export points `startid` at
 that event in the destination measure. Other shifted entries use the

@@ -116,7 +116,8 @@ onset to place chords in the transcribed voice.
 For an exact tuplet note or rest onset with an exported ID, MEI uses
 the event reference if a decimal timestamp would round the onset.
 MEI round trips also preserve explicit chord lengths for playback,
-including gaps before the next chord.
+including gaps before the next chord. A timestamp can place a chord
+after the last event of a short layer within its measure.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary

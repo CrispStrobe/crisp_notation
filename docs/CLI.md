@@ -87,8 +87,9 @@ MEI chord symbols keep entries between notes. If a chord offset crosses
 a barline, MEI export writes it at the beat in its destination measure.
 For an entry exactly on a tuplet note or rest with an ID, MEI can use
 that event as the anchor to avoid rounding the beat.
-MEI also preserves explicit chord lengths through import and export.
-Converting that MEI to braille places the chord under its timed note or rest.
+MEI also preserves explicit chord lengths and entries in the silence
+after a layer’s last note or rest. For an entry during a note or rest,
+braille places the chord under that event.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MEI chord entries in trailing silence within a layer’s measure.
 - Keep MEI chord entries exact at tuplet notes and rests with event IDs.
 - Preserve explicit MEI chord lengths, including silence between chords.
 - Preserve beat-timestamped MEI chord labels and write chord offsets across barlines.
