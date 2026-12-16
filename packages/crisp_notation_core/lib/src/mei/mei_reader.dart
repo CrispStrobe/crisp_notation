@@ -768,14 +768,42 @@ class _MeiReader {
       if (id != null) _bindExpression(control, id);
     }
 
-    final spans = _spansFromControls(measures, leadingTime);
+    final slurs = <Slur>[];
+    final hairpins = <Hairpin>[];
+    final glissandos = <Glissando>[];
+    final portamentos = <Portamento>[];
+    final ottavas = <Ottava>[];
+    for (final (control, start, end) in _spanAnchors(measures, leadingTime)) {
+      switch (control.name) {
+        case 'slur':
+          slurs.add(Slur(start, end,
+              placement: switch (control.attributes['curvedir']) {
+                'above' => SlurPlacement.above,
+                'below' => SlurPlacement.below,
+                _ => SlurPlacement.auto,
+              }));
+        case 'hairpin':
+          final type = control.attributes['form'] == 'dim'
+              ? HairpinType.diminuendo
+              : HairpinType.crescendo;
+          hairpins.add(Hairpin(start, end, type,
+              above: control.attributes['place'] == 'above'));
+        case 'gliss' when control.attributes['lform'] == 'solid':
+          portamentos.add(Portamento(start, end));
+        case 'gliss':
+          glissandos.add(Glissando(start, end));
+        case 'octave':
+          ottavas.add(Ottava(start, end,
+              down: control.attributes['dis.place'] == 'below'));
+      }
+    }
     final instrument = staffDef?.attributes['label'];
     return Score(
       clef: leadingClef,
       keySignature: leadingKey,
       timeSignature: leadingTime,
       measures: measures,
-      slurs: spans.slurs,
+      slurs: slurs,
       dynamics: _dynamics,
       annotations: _annotations,
       trillExtensions: [
@@ -783,12 +811,7 @@ class _MeiReader {
           if (_xmlIdToId[t.startId] case final start?)
             if (_xmlIdToId[t.endId] case final end?) TrillExtension(start, end),
       ],
-      ottavas: [
-        for (final o in _ottavas)
-          if (_xmlIdToId[o.startId] case final start?)
-            if (_xmlIdToId[o.endId] case final end?)
-              Ottava(start, end, down: o.down),
-      ],
+      ottavas: ottavas,
       pedals: [
         for (final p in _pedals)
           if (_xmlIdToId[p.startId] case final start?)
@@ -799,11 +822,7 @@ class _MeiReader {
         for (final l in _laissezVibrer)
           LaissezVibrer(_xmlIdToId[l.noteId] ?? l.noteId, down: l.down),
       ],
-      portamentos: [
-        for (final p in _portamentos)
-          if (_xmlIdToId[p.startId] case final start?)
-            if (_xmlIdToId[p.endId] case final end?) Portamento(start, end),
-      ],
+      portamentos: portamentos,
       figuredBass: [
         for (final f in _figuredBass)
           FiguredBass(_xmlIdToId[f.noteId] ?? f.noteId, f.figures),
@@ -811,16 +830,12 @@ class _MeiReader {
       cueNoteIds: [
         for (final c in _cueNoteIds) _xmlIdToId[c] ?? c,
       ],
-      glissandos: [
-        for (final g in _glissandos)
-          if (_xmlIdToId[g.startId] case final start?)
-            if (_xmlIdToId[g.endId] case final end?) Glissando(start, end),
-      ],
+      glissandos: glissandos,
       chordSymbols: [
         for (final c in _chordSymbols)
           if (_xmlIdToId[c.elementId] case final id?) c.copyWith(elementId: id),
       ],
-      hairpins: spans.hairpins,
+      hairpins: hairpins,
       lyrics: _lyrics,
       tempo: scoreDef == null ? null : _tempoOf(scoreDef),
       metadata: ScoreMetadata(
@@ -843,11 +858,9 @@ class _MeiReader {
   final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
   final _chordSymbols = <ChordSymbol>[];
-  final _glissandos = <Glissando>[];
   final _laissezVibrer = <LaissezVibrer>[];
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
-  final _portamentos = <Portamento>[];
   final _cueNoteIds = <String>[];
   final _figuredBass = <FiguredBass>[];
 
@@ -881,7 +894,6 @@ class _MeiReader {
         'invis' => BarlineStyle.none,
         _ => BarlineStyle.normal,
       };
-  final _ottavas = <Ottava>[];
   final _trillExtensions = <TrillExtension>[];
 
   final _pedals = <Pedal>[];
@@ -1056,8 +1068,9 @@ class _MeiReader {
           _ornaments[startid.replaceFirst('#', '')] = ornament;
         }
       }
-      if (node.name == 'slur' || node.name == 'hairpin') {
-        _spanControls.add((bar, node));
+      switch (node.name) {
+        case 'slur' || 'hairpin' || 'gliss' || 'octave':
+          _spanControls.add((bar, node));
       }
       if (node.name == 'arpeg' && startid != null) {
         _arpeggios[startid.replaceFirst('#', '')] =
@@ -1069,35 +1082,11 @@ class _MeiReader {
           (_fingerings[startid.replaceFirst('#', '')] ??= []).add(n);
         }
       }
-      if (node.name == 'octave' && startid != null) {
-        final end = node.attributes['endid'];
-        if (end != null) {
-          _ottavas.add(Ottava(
-            startid.replaceFirst('#', ''),
-            end.replaceFirst('#', ''),
-            down: node.attributes['dis.place'] == 'below',
-          ));
-        }
-      }
       if (node.name == 'pedal' && startid != null) {
         final start = startid.replaceFirst('#', '');
         final end = node.attributes['endid'];
         if (end != null) {
           _pedals.add(Pedal(start, end.replaceFirst('#', '')));
-        }
-      }
-      if (node.name == 'gliss' && startid != null) {
-        final end = node.attributes['endid'];
-        if (end != null) {
-          final a = startid.replaceFirst('#', '');
-          final b = end.replaceFirst('#', '');
-          // `@lform="solid"` is the plain line — a portamento; anything else
-          // (wavy, or unstated) is a glissando.
-          if (node.attributes['lform'] == 'solid') {
-            _portamentos.add(Portamento(a, b));
-          } else {
-            _glissandos.add(Glissando(a, b));
-          }
         }
       }
       if (node.name == 'harm' && startid != null) {
@@ -1428,9 +1417,9 @@ class _MeiReader {
     ));
   }
 
-  ({List<Slur> slurs, List<Hairpin> hairpins}) _spansFromControls(
-      List<Measure> measures, TimeSignature? initialMeter) {
-    if (_spanControls.isEmpty) return (slurs: const [], hairpins: const []);
+  Iterable<(XmlNode, String, String)> _spanAnchors(
+      List<Measure> measures, TimeSignature? initialMeter) sync* {
+    if (_spanControls.isEmpty) return;
     final beatUnits = <int>[];
     final positions = <String, (int, int, int)>{};
     var meter = initialMeter;
@@ -1444,8 +1433,6 @@ class _MeiReader {
       }
     }
 
-    final slurs = <Slur>[];
-    final hairpins = <Hairpin>[];
     for (final (bar, control) in _spanControls) {
       final sourceId = control.attributes['startid']?.replaceFirst('#', '');
       String? start = _xmlIdToId[sourceId];
@@ -1474,24 +1461,8 @@ class _MeiReader {
       if (last.$1 == first.$1 && last.$2 == first.$2 && last.$3 < first.$3) {
         continue;
       }
-      if (control.name == 'slur') {
-        slurs.add(Slur(start, end,
-            placement: switch (control.attributes['curvedir']) {
-              'above' => SlurPlacement.above,
-              'below' => SlurPlacement.below,
-              _ => SlurPlacement.auto,
-            }));
-      } else {
-        hairpins.add(Hairpin(
-            start,
-            end,
-            control.attributes['form'] == 'dim'
-                ? HairpinType.diminuendo
-                : HairpinType.crescendo,
-            above: control.attributes['place'] == 'above'));
-      }
+      yield (control, start, end);
     }
-    return (slurs: slurs, hairpins: hairpins);
   }
 
   static (int, Fraction)? _endBeat(String? text) {

@@ -195,9 +195,10 @@ MEI import resolves a timestamped rehearsal label, text direction, or
 dynamic to the visible event at the given beat or the next
 visible event in that layer. It uses the prevailing meter and tuplet
 timing and keeps the resolved event as the anchor.
-MEI slur and hairpin import accepts `tstamp` and `tstamp2` alongside note and
-rest references. A later-measure endpoint uses its own meter and the
-opening anchor's layer. Export writes the resolved anchors as IDs.
+MEI slur, hairpin, glissando, portamento, and octave-bracket import
+accepts `tstamp` and `tstamp2` alongside event references. A later-measure
+endpoint uses its own meter and the opening anchor's layer. Export
+writes the resolved anchors as IDs.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

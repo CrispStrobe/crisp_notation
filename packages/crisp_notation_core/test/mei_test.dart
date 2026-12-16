@@ -251,6 +251,9 @@ void main() {
         <hairpin staff="1" tstamp="1" tstamp2="4m+1" form="cres"/>
         <slur staff="1" tstamp="3" tstamp2="1m+2" curvedir="below"/>
         <slur startid="#first" tstamp2="0m+2" curvedir="above"/>
+        <gliss staff="1" tstamp="3" tstamp2="1m+2" lform="wavy"/>
+        <gliss startid="#first" tstamp2="0m+2" lform="solid"/>
+        <octave staff="1" tstamp="2" tstamp2="1m+1" dis="8" dis.place="below"/>
       </measure>
       <measure n="2">
         <staff n="1"><layer n="1">
@@ -277,9 +280,21 @@ void main() {
       Slur(first.elements[0].id!, first.elements[1].id!,
           placement: SlurPlacement.above),
     ]);
+    expect(score.glissandos, [
+      Glissando(first.elements[2].id!, second.elements[1].id!),
+    ]);
+    expect(score.portamentos, [
+      Portamento(first.elements[0].id!, first.elements[1].id!),
+    ]);
+    expect(score.ottavas, [
+      Ottava(first.elements[1].id!, second.elements[0].id!, down: true),
+    ]);
     final imported = scoreFromMei(scoreToMei(score));
     expect(imported.hairpins, score.hairpins);
     expect(imported.slurs, score.slurs);
+    expect(imported.glissandos, score.glissandos);
+    expect(imported.portamentos, score.portamentos);
+    expect(imported.ottavas, score.ottavas);
     expect(scoreToBraille(imported), scoreToBraille(score));
   });
 
