@@ -202,6 +202,10 @@ that share a cell, such as a half and a 32nd. It also marks smaller values
 in unmetered passages and incomplete opening or closing bars. Eighth-note
 graces interrupt an active smaller-value range, which resumes on the
 main note when needed.
+Braille uses a shape prefix for X-shaped and diamond-shaped noteheads.
+The prefix precedes a note's articulations, ornaments, and accidentals.
+A chord with a shared shape repeats the prefix before each interval
+and its accidental.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

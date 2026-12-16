@@ -142,6 +142,7 @@ Written breves have their own note and rest signs. A value sign marks
 passages of 256th notes and rests and distinguishes the following rhythm.
 Value signs also distinguish adjoining long and short values that share
 a cell and clarify short values in pickups and unmetered passages.
+X-shaped and diamond-shaped noteheads keep their shape signs.
 An accidental applies to its written pitch until the next bar or a
 cancellation. This includes quarter-tone and three-quarter-tone accidentals
 imported from MusicXML. A tied pitch keeps its alteration through the tie.

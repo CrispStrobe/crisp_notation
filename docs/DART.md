@@ -108,6 +108,9 @@ or rest. Braille marks the start of the passage and subsequent changes
 of value range.
 Braille uses `Score.timeSignature`, measure time changes, and
 `Measure.pickup` when deciding which shorter values need explicit signs.
+Set `NoteElement.notehead` to `NoteheadShape.x` or `NoteheadShape.diamond`
+to include the corresponding braille shape sign. The field applies to
+all the pitches in the element.
 Set `Pitch.microtone` to a `MicrotonalAccidental` to give a note or chord
 tone a quarter-tone or three-quarter-tone alteration. Braille writes the
 corresponding accidental and carries it within the measure.

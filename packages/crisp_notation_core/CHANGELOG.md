@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve X-shaped and diamond-shaped noteheads in braille exports.
 - Mark ambiguous long and short braille values, including short pickups and unmetered rhythms.
 - Mark 256th-note and rest passages and their value changes in braille exports.
 - Distinguish breve notes and rests from whole values in braille exports.

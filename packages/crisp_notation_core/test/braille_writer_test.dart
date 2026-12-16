@@ -846,6 +846,40 @@ void main() {
       expect(scoreToBraille(score), '⠈⠩⠐⠹⠈⠣⠐⠤');
     });
 
+    test('a cross head precedes articulation and the accidental', () {
+      final score = Score(clef: Clef.treble, measures: [
+        Measure([
+          NoteElement.note(
+            const Pitch(Step.c, alter: 1),
+            NoteDuration.quarter,
+            notehead: NoteheadShape.x,
+            articulations: const {Articulation.staccato},
+            id: 'e0',
+          ),
+        ]),
+      ]).copyWith(dynamics: const [DynamicMarking('e0', DynamicLevel.f)]);
+      const expected = '⠜⠋⠄⠢⠃⠦⠩⠐⠹';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
+    test('diamond heads precede both the main note and chord intervals', () {
+      final base = Score.simple(notes: 'c#4+e4:q d4:q');
+      final bar = base.measures.single;
+      final score = base.copyWith(measures: [
+        bar.copyWith(elements: [
+          (bar.elements.first as NoteElement)
+              .copyWith(notehead: NoteheadShape.diamond),
+          bar.elements.last,
+        ]),
+      ]);
+      const expected = '⠢⠇⠐⠫⠢⠇⠩⠬⠱';
+      expect(scoreToBraille(score), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
+    });
+
     test('an octave chord uses the octave interval sign', () {
       // C4 + C5 → reference C5, one octave below it.
       expect(

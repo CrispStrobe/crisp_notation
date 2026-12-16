@@ -270,12 +270,13 @@ String scoreToBraille(Score score) {
           final articulation = _articulationPrefix(element);
           final ornament =
               _ornamentCells(element.ornament, trillStarts[element.id]);
+          final head = _noteheadCells(element.notehead);
           final note = _noteCell(ref.step, base);
           final fingerings =
               _fingeringCells(element, pitches, ascending: readsUp);
           final ring = letRing.contains(element.id) ? '⠰⠉' : '';
-          _writeMusicCells(
-              buffer, '$tuplet$articulation$ornament$valueSign$acc$octave$note',
+          _writeMusicCells(buffer,
+              '$tuplet$head$articulation$ornament$valueSign$acc$octave$note',
               afterWordSign: afterWordSign);
           buffer.write(_augmentationDots(element.duration.dots));
           if (fingerings.isNotEmpty) buffer.write(fingerings.first);
@@ -291,6 +292,7 @@ String scoreToBraille(Score score) {
           for (final (index, (_, tone)) in pitches.skip(1).indexed) {
             final position = _diatonic(tone);
             final gap = (_diatonic(previousTone) - position).abs();
+            buffer.write(head);
             buffer.write(accidentalFor(tone));
             if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
               buffer.write(_octaveMark(tone.octave));
@@ -483,6 +485,12 @@ String _fingeringCell(int finger) => switch (finger) {
       2 => '⠃',
       3 => '⠇',
       4 => '⠂',
+      _ => '',
+    };
+
+String _noteheadCells(NoteheadShape shape) => switch (shape) {
+      NoteheadShape.x => '⠢⠃',
+      NoteheadShape.diamond => '⠢⠇',
       _ => '',
     };
 
