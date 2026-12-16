@@ -231,6 +231,10 @@ from `tstamp2`. A plain beat or `0m+beat` ends it in its own measure.
 unit. The calculation uses the written bar lengths, including pickups.
 An invalid endpoint leaves the chord’s length unspecified. Export
 writes the resulting duration as `dur.metrical`.
+For harmony, `tstamp.ges` is the fallback when there is no `startid`
+or parseable `tstamp`. If a chord has no explicit length or parseable
+`tstamp2`, import uses `tstamp2.ges` to determine its end. These fallbacks
+use the same staff, layer and meter rules as the written beat attributes.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

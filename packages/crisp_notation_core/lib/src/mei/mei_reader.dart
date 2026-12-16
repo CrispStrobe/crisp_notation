@@ -1353,8 +1353,8 @@ class _MeiReader {
       if (parsed == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
-      if (_timedControlPosition(control, measure) case final position?
-          when sourceId == null) {
+      if (_timedControlPosition(control, measure, allowGestural: true)
+          case final position? when sourceId == null) {
         final anchor = _eventAt(measure, position.layer, position.onset,
             includeHidden: true, includeTrailing: true);
         if (anchor != null &&
@@ -1366,6 +1366,10 @@ class _MeiReader {
       }
       if (anchorId != null) {
         final duration = _harmonyDuration(control);
+        final end = duration == null
+            ? _endBeat(control.attributes['tstamp2']) ??
+                _endBeat(control.attributes['tstamp2.ges'])
+            : null;
         _chordSymbols.add((
           ChordSymbol(anchorId, parsed.root, parsed.kind,
               bass: parsed.bass,
@@ -1373,7 +1377,7 @@ class _MeiReader {
               offset: offset,
               duration: duration),
           sourceId == null,
-          duration == null ? _endBeat(control.attributes['tstamp2']) : null,
+          end,
         ));
       }
     }
@@ -1594,10 +1598,13 @@ class _MeiReader {
 
   ({int layer, Fraction onset})? _timedControlPosition(
       XmlNode control, Measure measure,
-      {int? beatUnit}) {
+      {int? beatUnit, bool allowGestural = false}) {
     final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
     if (staves == null ? staffN != 1 : !staves.contains('$staffN')) return null;
-    final beat = _decimalFraction(control.attributes['tstamp']);
+    final beat = _decimalFraction(control.attributes['tstamp']) ??
+        (allowGestural
+            ? _decimalFraction(control.attributes['tstamp.ges'])
+            : null);
     if (beat == null) return null;
     final declared = int.tryParse(control.attributes['layer'] ?? '');
     final layer = declared == null

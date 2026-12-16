@@ -448,6 +448,59 @@ void main() {
     check(scoreFromMei(exported));
   });
 
+  test('MEI uses gestural chord beats as a fallback on the addressed staff',
+      () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="3" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+        <staff n="2">
+          <layer n="1"><rest dur="4" dots="1"/></layer>
+          <layer n="2"><note pname="c" oct="3" dur="8"/><note pname="d" oct="3" dur="4"/></layer>
+        </staff>
+        <harm staff="2" layer="2" tstamp.ges="1.5" tstamp2.ges="1m+1.5">C</harm>
+        <harm staff="2" layer="2" tstamp="2.5" tstamp.ges="1.5" tstamp2="0m+3.5" tstamp2.ges="1m+2">F</harm>
+        <harm staff="2" layer="2" tstamp="invalid" tstamp.ges="3" tstamp2="invalid" tstamp2.ges="0m+3.5">Am</harm>
+        <dynam staff="2" layer="2" tstamp.ges="1.5">pp</dynam>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1"><rest dur="4" dots="1"/></layer></staff>
+        <staff n="2"><layer n="2"><note xml:id="second" pname="e" oct="3" dur="4" dots="1"/></layer></staff>
+        <harm startid="#second" staff="2" tstamp.ges="2" tstamp2.ges="0m+2">G7</harm>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(MultiPartScore score) {
+      final [upper, lower] = score.parts;
+      expect(upper.chordSymbols, isEmpty);
+      expect(lower.dynamics, isEmpty);
+      expect(lower.chordSymbols.map(chordName), ['C', 'F', 'Am', 'G7']);
+      final [first, second] = lower.measures;
+      expect(lower.chordSymbols.map((chord) => chord.elementId), [
+        first.voice2.first.id,
+        first.voice2.last.id,
+        first.voice2.last.id,
+        second.voice2.single.id,
+      ]);
+      expect(lower.chordSymbols.map((chord) => chord.offset),
+          [Fraction(1, 16), Fraction(1, 16), Fraction(1, 8), Fraction.zero]);
+      expect(lower.chordSymbols.map((chord) => chord.duration),
+          [Fraction(3, 8), Fraction(1, 8), Fraction(1, 16), Fraction(1, 8)]);
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    check(score);
+    final exported = multiPartToMei(score);
+    expect(exported, contains('tstamp="1.5" dur.metrical="3">C</harm>'));
+    check(multiPartScoreFromMei(exported));
+  });
+
   test('MEI exports positive and negative chord offsets across barlines', () {
     final seed = Score.simple(
       timeSignature: TimeSignature.fourFour,

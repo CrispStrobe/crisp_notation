@@ -119,6 +119,8 @@ MEI round trips also preserve explicit chord lengths for playback,
 including gaps before the next chord. A timestamp can place a chord
 after the last event of a short layer within its measure.
 MEI also imports chord end beats across barlines and meter changes.
+Gestural start and end beats provide timing when the corresponding
+written timings are absent.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary
