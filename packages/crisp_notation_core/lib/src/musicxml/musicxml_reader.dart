@@ -853,8 +853,8 @@ class _PartReader {
   /// note (a grace's slur to its own principal then collapses and is dropped).
   final _graceSlurStarts = <String>[];
 
-  /// Dynamics waiting for a visible note or rest, potentially in the next bar.
-  final _pendingDynamics = <(DynamicLevel, bool)>[];
+  /// Dynamics waiting for a visible event in their voice, possibly next bar.
+  final _pendingDynamics = <(DynamicLevel, bool, String?)>[];
   static final _dynamicLevels = DynamicLevel.values.asNameMap();
 
   /// Stated beams (`<beam number="1">`): the groups read so far, and per voice
@@ -1806,12 +1806,17 @@ class _PartReader {
               .childrenNamed('direction-type')
               .expand((type) => type.childrenNamed('dynamics'))
               .toList();
+          final directionVoice = node.childText('voice')?.trim();
           for (final group in dynamics) {
             final placement =
                 group.attributes['placement'] ?? node.attributes['placement'];
             for (final mark in group.children) {
               if (_dynamicLevels[mark.name] case final level?) {
-                _pendingDynamics.add((level, placement == 'above'));
+                _pendingDynamics.add((
+                  level,
+                  placement == 'above',
+                  directionVoice == '' ? null : directionVoice,
+                ));
               }
             }
           }
@@ -2188,10 +2193,13 @@ class _PartReader {
             if (lv != null) _laissezVibrer.add(lv);
           }
           if (!hidden) {
-            for (final (level, above) in _pendingDynamics) {
+            final writtenVoice = label.trim();
+            _pendingDynamics.removeWhere((pending) {
+              final (level, above, voice) = pending;
+              if (voice != null && voice != writtenVoice) return false;
               _dynamics.add(DynamicMarking(id, level, above: above));
-            }
-            _pendingDynamics.clear();
+              return true;
+            });
             if (pendingChords.isNotEmpty) {
               final onset = noteStart * Fraction(1, 4);
               bindPendingChords((_) => (id, onset));

@@ -1242,7 +1242,7 @@ class _PartWriter {
           final placement = marking.above ? ' placement="above"' : '';
           out.writeln('      <direction$placement><direction-type><dynamics>'
               '<${marking.level.name}/></dynamics></direction-type>'
-              '</direction>');
+              '<voice>$voice</voice></direction>');
         }
         // ⚠️ `number` is REQUIRED to tell adjacent wedges apart. The reader
         // keys open wedges by it, so without one a note that ends one hairpin

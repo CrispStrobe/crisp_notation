@@ -110,6 +110,8 @@ rest moves to the next note in the voice. Hairpin signs enclose
 the notes in the wedge's range, through any intervening rests.
 MusicXML round trips preserve multiple supported dynamics at one anchor,
 including each mark's order and placement above or below the staff.
+A dynamic direction with a voice label waits for the next visible
+note or rest in that voice. Export writes the voice of the anchor.
 The next pitched note after a word sign receives an octave mark.
 Braille places bowing before an arpeggio, then writes staccato or staccatissimo,
 accents, and tenuto before the affected note's accidental and octave sign.

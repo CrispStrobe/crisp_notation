@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MusicXML voice assignments on dynamic directions.
 - Preserve multiple MusicXML dynamics at one note or rest, including order and staff placement.
 - Place braille hairpin endpoints on the first and last notes within the wedge.
 - Place printed braille tempo marks at offset zero with their barline or opening header.

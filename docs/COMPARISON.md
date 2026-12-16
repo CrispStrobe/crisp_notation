@@ -63,7 +63,8 @@ sustained pitch has its own tie sign.
 
 crisp_notation places a rest-anchored dynamic at the next note and
 positions hairpin endpoints on the affected notes. A group of MusicXML
-dynamics keeps its order when exported to braille.
+dynamics keeps its order when exported to braille. Voice labels keep a
+dynamic with its intended voice when MusicXML interleaves voices.
 [crisp_notation expression tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §22.3](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=185)
 
 crisp_notation writes a let-ring sign after each marked note or interval.

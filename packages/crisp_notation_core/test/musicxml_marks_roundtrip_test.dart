@@ -88,6 +88,35 @@ void main() {
       ]);
     });
 
+    test('a voiced dynamic waits for a matching MusicXML event', () {
+      const xml = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Music</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <direction placement="above">
+      <direction-type><dynamics><ff/></dynamics></direction-type><voice>2</voice>
+    </direction>
+    <direction><direction-type><dynamics><p/></dynamics></direction-type></direction>
+    <note><pitch><step>C</step><octave>4</octave></pitch>
+      <duration>1</duration><voice>1</voice><type>quarter</type></note>
+    <backup><duration>1</duration></backup>
+    <note><rest/><duration>1</duration><voice>2</voice><type>quarter</type></note>
+  </measure></part>
+</score-partwise>''';
+      final score = scoreFromMusicXml(xml);
+      final measure = score.measures.single;
+      expect(score.dynamics, [
+        DynamicMarking(measure.elements.single.id!, DynamicLevel.p),
+        DynamicMarking(measure.voice2.single.id!, DynamicLevel.ff, above: true),
+      ]);
+      expect(scoreToBraille(score), '⠜⠏⠐⠹');
+      final written = scoreToMusicXml(score);
+      expect(written,
+          contains('<ff/></dynamics></direction-type><voice>2</voice>'));
+      expect(scoreFromMusicXml(written).dynamics, score.dynamics);
+    });
+
     test('a dynamic after the last note of a bar carries to the next bar', () {
       const xml = '''<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
