@@ -546,6 +546,49 @@ void main() {
           expected);
     });
 
+    test('harmony can cross barlines after a pickup and a full-bar rest', () {
+      final base = Score.simple(
+          notes: 'c4:q | r:w | d4:q e4:q f4:q',
+          timeSignature: const TimeSignature(3, 4));
+      final score = base.copyWith(measures: [
+        base.measures.first.copyWith(pickup: true),
+        ...base.measures.skip(1),
+      ]);
+      final g = ChordSymbol('e0', const Pitch(Step.g), ChordSymbolKind.major,
+          offset: Fraction(1, 4));
+      final f = ChordSymbol('e2', const Pitch(Step.f), ChordSymbolKind.major,
+          offset: Fraction(-1, 8));
+      final d = ChordSymbol('e1', const Pitch(Step.d), ChordSymbolKind.minor,
+          offset: Fraction(3, 4));
+      final displaced = score.copyWith(chordSymbols: [g, f, d]);
+      final expected = scoreToBraille(score.copyWith(chordSymbols: [
+        g.copyWith(elementId: 'e1', offset: Fraction.zero),
+        f.copyWith(elementId: 'e1', offset: Fraction(5, 8)),
+        d.copyWith(elementId: 'e2', offset: Fraction.zero),
+      ]));
+      final lines = expected.split('\n');
+      expect(lines[2].trimLeft(), '⠠⠛⠤⠠⠋');
+      expect(lines[4].trimLeft(), '⠠⠙⠍');
+      expect(scoreToBraille(displaced), expected);
+    });
+
+    test('harmony offsets count the duration of a compressed rest run', () {
+      final score = Score.simple(
+          notes: 'c4:h. | !mrest=2 | d4:h.',
+          timeSignature: const TimeSignature(3, 4));
+      final first = score.measures.first.elements.single.id!;
+      final last = score.measures.last.elements.single.id!;
+      final chord = ChordSymbol(
+          first, const Pitch(Step.g), ChordSymbolKind.dominantSeventh,
+          offset: Fraction(9, 4));
+      final displaced = score.copyWith(chordSymbols: [chord]);
+      final expected = scoreToBraille(score.copyWith(chordSymbols: [
+        chord.copyWith(elementId: last, offset: Fraction.zero),
+      ]));
+      expect(expected.split('\n')[1], startsWith('⠼⠙ '));
+      expect(scoreToBraille(displaced), expected);
+    });
+
     test('a chord is the top note plus downward interval signs', () {
       // C-E-G → reference G (top), a 3rd and a 5th below it.
       expect(

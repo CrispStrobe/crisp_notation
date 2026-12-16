@@ -53,10 +53,7 @@ String scoreToBraille(Score score) {
     final marks = annotation.rehearsal ? rehearsals : expressions;
     (marks[annotation.elementId] ??= []).add(cells);
   }
-  final chordSymbols = <String, List<ChordSymbol>>{};
-  for (final chord in score.chordSymbols) {
-    (chordSymbols[chord.elementId] ??= []).add(chord);
-  }
+  final chordSymbols = _chordsByMeasure(score);
   final breaths = {
     for (final mark in score.breathMarks) mark.noteId: mark.symbol
   };
@@ -75,8 +72,8 @@ String scoreToBraille(Score score) {
     var afterWordSign = false;
     final accidentals = <int, int>{};
     final measure = score.measures[m];
-    final measureChords = _chordsByEvent(measure, chordSymbols);
-    final hasChordLine = measureChords.isNotEmpty;
+    final measureChords = chordSymbols[m];
+    final hasChordLine = measureChords != null;
     final measureLabel =
         hasChordLine ? '$_numberSign${_upperDigits(barNumber)} ' : '';
     final openingRehearsal = rehearsals[measure.elements.firstOrNull?.id];
@@ -221,7 +218,7 @@ String scoreToBraille(Score score) {
         afterWordSign = false;
       }
       final chordStart = buffer.length;
-      final chordMarks = measureChords[i];
+      final chordMarks = measureChords?[i];
       void placeChords(int column) {
         if (chordMarks != null) {
           (chordColumns[column] ??= []).addAll(chordMarks);
@@ -657,36 +654,75 @@ String _dynamicCells(DynamicLevel level) =>
 const _brailleLetters = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
 
 typedef _BrailleChord = ({ChordSymbol symbol, Fraction delay});
+typedef _BrailleEvent = ({
+  int bar,
+  int index,
+  Fraction start,
+  Fraction end,
+});
 
-/// Resolves each symbol against the sounding spans in the exported voice.
-/// A symbol outside this measure keeps its original anchor.
-Map<int, List<_BrailleChord>> _chordsByEvent(
-    Measure measure, Map<String, List<ChordSymbol>> symbols) {
-  if (symbols.isEmpty) return const {};
-  final anchored = {
-    for (final (index, event) in measure.elements.indexed)
-      if (symbols[event.id] case final chords?) index: chords,
-  };
-  if (anchored.isEmpty) return const {};
-
-  final onsets = [Fraction.zero];
-  for (var index = 0; index < measure.elements.length; index++) {
-    onsets.add(onsets.last + measure.effectiveDurationAt(index));
-  }
-  final result = <int, List<_BrailleChord>>{};
-  for (final entry in anchored.entries) {
-    for (final symbol in entry.value) {
-      var index = entry.key;
-      var delay = symbol.offset;
-      final time = onsets[index] + delay;
-      if (delay != Fraction.zero &&
-          time >= Fraction.zero &&
-          time < onsets.last) {
-        index = onsets.lastIndexWhere((onset) => onset <= time);
-        delay = time - onsets[index];
-      }
-      (result[index] ??= []).add((symbol: symbol, delay: delay));
+/// Resolves symbols in written order against the sounding spans of voice 1.
+/// An onset outside these spans keeps the source anchor.
+Map<int, Map<int, List<_BrailleChord>>> _chordsByMeasure(Score score) {
+  if (score.chordSymbols.isEmpty) return const {};
+  final byId = <String, _BrailleEvent>{};
+  final spans = <_BrailleEvent>[];
+  var meter = score.timeSignature;
+  var barStart = Fraction.zero;
+  for (final (bar, measure) in score.measures.indexed) {
+    meter = measure.timeChange ?? meter;
+    final capacity = measure.capacityGiven(meter);
+    final minimum = measure.pickup && measure.actualDuration == null
+        ? Fraction.zero
+        : capacity ?? Fraction.zero;
+    final restRun = measure.multiRest;
+    final runLength = restRun == null
+        ? null
+        : (capacity ?? Fraction(1, 1)) * Fraction(restRun, 1);
+    var clock = barStart;
+    for (final (index, element) in measure.elements.indexed) {
+      final wholeBarRest = measure.elements.length == 1 &&
+          element is RestElement &&
+          !element.hidden &&
+          element.duration.base == DurationBase.whole &&
+          element.duration.dots == 0;
+      final duration = wholeBarRest && capacity != null
+          ? capacity
+          : measure.effectiveDurationAt(index);
+      final end = clock + duration;
+      final span = (bar: bar, index: index, start: clock, end: end);
+      spans.add(span);
+      if (element.id case final id?) byId[id] = span;
+      clock = end;
     }
+    final minimumEnd = barStart + (runLength ?? minimum);
+    barStart = clock > minimumEnd ? clock : minimumEnd;
+  }
+
+  _BrailleEvent? eventAt(Fraction time) {
+    var low = 0;
+    var high = spans.length;
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (spans[mid].end <= time) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < spans.length && spans[low].start <= time ? spans[low] : null;
+  }
+
+  final result = <int, Map<int, List<_BrailleChord>>>{};
+  for (final symbol in score.chordSymbols) {
+    final origin = byId[symbol.elementId];
+    if (origin == null) continue;
+    final time = origin.start + symbol.offset;
+    final target =
+        symbol.offset == Fraction.zero ? origin : eventAt(time) ?? origin;
+    final events = result[target.bar] ??= {};
+    (events[target.index] ??= [])
+        .add((symbol: symbol, delay: time - target.start));
   }
   return result;
 }

@@ -220,11 +220,12 @@ new segment above the associated music. MusicXML round-trips the
 distinction between `words` and `rehearsal` directions.
 Braille writes a companion line below each measure with voice 1
 `ChordSymbol` anchors. Chord names follow the model's printed spellings.
-Within the measure, signed offsets place a chord under the event
-sounding at its entry, using tuplet-adjusted durations. A chord on an
-event boundary aligns with the event beginning there. A hyphen marks an
-entry partway through an event. Multiple symbols at an event follow
-entry order. Offsets outside the measure use the original anchor.
+Signed offsets place a chord under the event sounding at its entry in
+written score order, using tuplet-adjusted durations and accounting for
+pickups, bar capacities, and compressed rests. A chord on an event
+boundary aligns with the event beginning there. A hyphen marks an entry
+partway through an event. Multiple symbols at an event follow entry
+order. Entries with no written event at that time use the original anchor.
 MusicXML import attaches harmony to the next visible note or rest on its
 assigned staff, with the top staff as the default. It measures the
 `<offset>` from the MusicXML cursor at the harmony, then stores the

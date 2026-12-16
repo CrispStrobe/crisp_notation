@@ -111,8 +111,8 @@ Add a `ChordSymbol` to `Score.chordSymbols` using the ID of a note or
 rest in voice 1. For example, `ChordSymbol('e0', Pitch(Step.g),
 ChordSymbolKind.dominantSeventh, bass: Pitch(Step.b))` writes G7/B beneath
 the event with ID `e0`. Set `ChordSymbol.offset` in whole notes relative
-to the anchor. Within its measure, braille follows the timed entry
-across notes and rests and marks a mid-event entry with a hyphen.
+to the anchor. Braille follows the timed entry across notes, rests,
+and barlines, and marks a mid-event entry with a hyphen.
 When using `multiPartToMusicXml`, keep each chord symbol on the
 `Score` that contains its anchor. The writer emits its staff number
 when the staves share one MusicXML part.

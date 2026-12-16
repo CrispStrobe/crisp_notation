@@ -165,8 +165,8 @@ and starts a new braille segment at a rehearsal label.
 
 crisp_notation aligns lead-sheet chord symbols below their notes or rests.
 The export preserves the written qualities, altered degrees, and slash
-basses. It uses tuplet-adjusted durations to place timed entries and
-marks chords that start partway through a note or rest. MusicXML
+basses. It uses tuplet-adjusted durations to place timed entries across
+barlines and marks chords that start partway through a note or rest. MusicXML
 round trips keep the staff assignment and the harmony onset even when a
 cursor movement intervenes before the written anchor. A trailing harmony
 with an offset back into the measure also keeps its onset.
