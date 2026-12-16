@@ -197,6 +197,11 @@ value sign before the first event. A subsequent change of value range
 gets the corresponding sign for eighths and longer or for 16ths through
 128ths. The 512th and 1024th durations still share the 32nd and 64th
 cells, respectively.
+For ordinary rhythms, braille marks a change between adjacent values
+that share a cell, such as a half and a 32nd. It also marks smaller values
+in unmetered passages and incomplete opening or closing bars. Eighth-note
+graces interrupt an active smaller-value range, which resumes on the
+main note when needed.
 Braille uses a full-measure repeat for a simile that refers to the previous
 bar. For a two- or four-bar lookback, a backward numeral repeat identifies
 the original bar and repeats it once at the simile's position.

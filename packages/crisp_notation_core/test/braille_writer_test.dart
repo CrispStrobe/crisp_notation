@@ -243,7 +243,7 @@ void main() {
 
     test('mixed tuplets use the lower-cell group numbers', () {
       final score = Score.simple(notes: '3[c4:e d4 e4] 5[f4:s g4 a4 b4 c5]');
-      expect(scoreToBraille(score), '⠸⠒⠄⠐⠙⠑⠋⠸⠢⠄⠿⠷⠮⠾⠽');
+      expect(scoreToBraille(score), '⠸⠒⠄⠐⠙⠑⠋⠸⠢⠄⠠⠣⠂⠿⠷⠮⠾⠽');
       final ten = Score.simple(notes: '10[c4:s d4 e4 f4 g4 a4 b4 c5 d5 e5]');
       expect(scoreToBraille(ten), startsWith('⠸⠂⠴⠄'));
     });
@@ -256,7 +256,7 @@ void main() {
           TupletSpan(0, 4, actual: 3, normal: 2),
         ]),
       ]);
-      expect(scoreToBraille(score), '⠆⠸⠒⠄⠐⠽⠵⠯⠛⠓');
+      expect(scoreToBraille(score), '⠆⠸⠒⠄⠠⠣⠂⠐⠽⠵⠯⠘⠣⠂⠛⠓');
     });
 
     test('hidden and other-voice tuplets add no signs', () {
@@ -1107,22 +1107,46 @@ void main() {
       expect(scoreToBraille(Score.simple(notes: 'a0+c8:q')), '⠠⠠⠹⠈⠈⠬');
     });
 
-    test('16th/32nd reuse the whole/half value cells', () {
-      // A 16th shares the whole-note pattern (dots 3+6); a 32nd shares the half.
+    test('unmetered 16ths and 32nds use the smaller-value sign', () {
       expect(
           only(const Pitch(Step.c, octave: 4),
               const NoteDuration(DurationBase.sixteenth)),
-          cells([
-            [5],
-            [1, 3, 4, 5, 6]
-          ])); // octave-4 + C "whole" cell
+          '⠠⠣⠂⠐⠽');
       expect(
           only(const Pitch(Step.c, octave: 4),
               const NoteDuration(DurationBase.thirtySecond)),
-          cells([
-            [5],
-            [1, 3, 4, 5]
-          ])); // octave-4 + C "half" cell
+          '⠠⠣⠂⠐⠝');
+    });
+
+    test('complete bars distinguish adjoining halves and 32nds', () {
+      final score = Score.simple(
+        timeSignature: const TimeSignature(17, 32),
+        notes: 'c4:h d4:t | d4:h e4:t',
+      );
+      expect(scoreToBraille(score), '⠼⠁⠛⠒⠆ ⠐⠝⠠⠣⠂⠕ ⠘⠣⠂⠕⠠⠣⠂⠏');
+    });
+
+    test('an eighth-note grace interrupts a smaller-value run', () {
+      final score = Score.simple(notes: 'c4:t {d4}e4:t');
+      expect(scoreToBraille(score), '⠠⠣⠂⠐⠝⠘⠣⠂⠢⠑⠠⠣⠂⠏');
+    });
+
+    test('an incomplete opening or closing bar marks short notes and rests',
+        () {
+      final pickup = Score.simple(
+        timeSignature: const TimeSignature(2, 4),
+        notes: 'r:t c4:t | d4:q e4:q',
+      );
+      expect(pickup.measures.first.pickup, isTrue);
+      const expected = '⠼⠃⠲ ⠠⠣⠂⠥⠐⠝ ⠘⠣⠂⠱⠫';
+      expect(scoreToBraille(pickup), expected);
+      expect(
+          scoreToBraille(scoreFromMusicXml(scoreToMusicXml(pickup))), expected);
+      final closing = Score.simple(
+        timeSignature: const TimeSignature(2, 4),
+        notes: 'c4:q d4:q | e4:t',
+      );
+      expect(scoreToBraille(closing), '⠼⠃⠲ ⠐⠹⠱ ⠠⠣⠂⠏');
     });
   });
 

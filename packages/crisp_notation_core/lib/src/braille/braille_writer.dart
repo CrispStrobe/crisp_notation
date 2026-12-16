@@ -31,8 +31,10 @@ String scoreToBraille(Score score) {
   if (header.isNotEmpty) out.write('$header ');
   var key = score.keySignature; // the running key, tracking mid-score changes
   var clef = score.clef;
+  var meter = score.timeSignature;
   var readsUp = false; // direction indicated to the reader
   _ValueRange? valueRange;
+  DurationBase? previousValue;
   Pitch? previous; // last note, for the octave-mark interval rule
   var incomingTies = const <Pitch>{};
   final dynamics = <String, List<DynamicLevel>>{};
@@ -85,12 +87,18 @@ String scoreToBraille(Score score) {
     }
     if (measure.timeChange case final time?) {
       signature.write(_timeSignatureCells(time));
+      meter = time;
     }
     if (signature.isNotEmpty) {
       buffer.write('$signature ');
       previous = null;
     }
     final elements = measure.elements;
+    final barCapacity = meter?.toFraction();
+    late final markShortValues = barCapacity == null ||
+        measure.pickup ||
+        ((m == 0 || m == score.measures.length - 1) &&
+            measure.totalDuration < barCapacity);
     if (slideBars.contains(m)) buffer.write('⠇ $_slideSign ⠇');
     final count = measure.multiRest;
     // A collapsed import can retain a rest as an anchor. Write the run once
@@ -98,6 +106,7 @@ String scoreToBraille(Score score) {
     final restRun = count != null && elements.every((e) => e is RestElement)
         ? _multiRestCells(count)
         : null;
+    if (restRun != null || elements.isEmpty) previousValue = null;
     if (restRun != null &&
         valueRange != null &&
         valueRange != _ValueRange.large) {
@@ -179,15 +188,31 @@ String scoreToBraille(Score score) {
       }
       final slurAfter = slursAfter[elementIndex] ?? '';
       final base = element.duration.base;
-      final nextRange =
-          restRun == null ? _valueRange(base, valueRange) : valueRange;
+      final graceValueSign = element is NoteElement &&
+          element.graceNotes.isNotEmpty &&
+          valueRange != null &&
+          valueRange != _ValueRange.large;
+      if (graceValueSign) valueRange = _ValueRange.large;
+      final nextRange = restRun == null
+          ? _valueRange(
+              base,
+              valueRange,
+              ambiguous: _sharesValueCell(previousValue, base) ||
+                  (base.flagCount >= 2 && markShortValues),
+            )
+          : valueRange;
       final valueSign = nextRange == valueRange ? '' : nextRange!.cells;
       valueRange = nextRange;
+      if (restRun == null) previousValue = base;
       switch (element) {
         case NoteElement():
           final slide = slideStarts[element.id] ?? '';
           if (slideEnds.contains(element.id)) {
             buffer.write(_slideSign);
+            afterWordSign = false;
+          }
+          if (graceValueSign) {
+            buffer.write(_ValueRange.large.cells);
             afterWordSign = false;
           }
           final graces = element.graceNotes;
@@ -413,14 +438,26 @@ enum _ValueRange {
   final String cells;
 }
 
-_ValueRange? _valueRange(DurationBase base, _ValueRange? current) {
+_ValueRange? _valueRange(DurationBase base, _ValueRange? current,
+    {required bool ambiguous}) {
   if (base == DurationBase.twoHundredFiftySixth) {
     return _ValueRange.twoHundredFiftySixth;
   }
-  // Leave ordinary passages to meter and context until an explicit 256th
-  // value sign has put the reader in a specific range.
-  if (current == null) return null;
+  // Leave ordinary passages to meter and context. Once a range is
+  // explicit, mark changes out of that range as well.
+  if (current == null && !ambiguous) return null;
   return base.flagCount >= 2 ? _ValueRange.small : _ValueRange.large;
+}
+
+bool _sharesValueCell(DurationBase? previous, DurationBase next) {
+  if (previous == null) return false;
+  final before = previous.log2Value;
+  final after = next.log2Value;
+  return before >= -7 &&
+      before <= 0 &&
+      after >= -7 &&
+      after <= 0 &&
+      (before - after).abs() == 4;
 }
 
 List<String> _fingeringCells(NoteElement note, List<(int, Pitch)> readingOrder,

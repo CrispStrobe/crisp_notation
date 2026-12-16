@@ -106,6 +106,8 @@ for the breve rest.
 Use `NoteDuration(DurationBase.twoHundredFiftySixth)` for a 256th note
 or rest. Braille marks the start of the passage and subsequent changes
 of value range.
+Braille uses `Score.timeSignature`, measure time changes, and
+`Measure.pickup` when deciding which shorter values need explicit signs.
 Set `Pitch.microtone` to a `MicrotonalAccidental` to give a note or chord
 tone a quarter-tone or three-quarter-tone alteration. Braille writes the
 corresponding accidental and carries it within the measure.

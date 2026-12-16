@@ -144,6 +144,10 @@ crisp_notation writes it once per passage and uses value signs at
 subsequent transitions. MuseScore prefixes each 256th event individually.
 [crisp_notation rhythm tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [MuseScore 256th-note writer](https://github.com/musescore/MuseScore/blob/cd76be8e8ae877d4e2c18da38a7bee68f7e81623/src/braille/internal/braille.cpp#L2547) · [Music Braille Code §2.4](https://brailleauthority.org/music/Music_Braille_Code_2015.pdf#page=74)
 
+crisp_notation uses larger and smaller value signs at ambiguous changes
+such as half to 32nd and for short values in pickups and unmetered music.
+[crisp_notation rhythm tests](../packages/crisp_notation_core/test/braille_writer_test.dart) · [Music Braille Code §2.4.2](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/4_2.html) · [Music Braille Code §2.4.3](https://tobyrush.com/braillemusic/notator/dev/guide/braillemusiccode/2/4_3.html)
+
 MusicXML simile bars carry a lookback of one, two, or four measures in the
 score model. Braille uses a full-measure repeat for a one-bar lookback and
 a backward numeral repeat to name an earlier source.
