@@ -1353,7 +1353,8 @@ class _MeiReader {
         continue;
       }
 
-      final parsed = parseChordName(control.text.trim());
+      final label = _chordLabel(control).replaceAll(_chordLabelLineBreak, '');
+      final parsed = parseChordName(label);
       if (parsed == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
@@ -1386,6 +1387,16 @@ class _MeiReader {
       }
     }
   }
+
+  static final _chordLabelLineBreak = RegExp(r'[ \t]*[\r\n][ \t]*');
+
+  static String _chordLabel(XmlNode node) => [
+        for (final part in node.content)
+          if (part is String)
+            part
+          else if (part case XmlNode(name: 'rend' || 'seg'))
+            _chordLabel(part),
+      ].join();
 
   static String _figureText(XmlNode figure) {
     // A standalone repetition slash and slash-separated digits stay literal.

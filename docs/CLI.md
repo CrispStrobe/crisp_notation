@@ -83,25 +83,18 @@ MEI keeps note- or rest-anchored rehearsal labels and the above- or
 below-staff placement of dynamics and hairpins.
 MEI import also resolves beat-timestamped rehearsal labels, text
 directions, dynamics, hairpins, slurs, slides, octave brackets, and trill lines.
-MEI chord symbols keep entries between notes. If a chord offset crosses
-a barline, MEI export writes it at the beat in its destination measure.
-For an entry exactly on a tuplet note or rest with an ID, MEI can use
-that event as the anchor to avoid rounding the beat.
-MEI also preserves explicit chord lengths and entries in the silence
-after a layer’s last note or rest. For an entry during a note or rest,
-braille places the chord under that event.
-MEI import also recognizes chord end beats in the same or a later
-measure and preserves the resulting length on MEI export.
-Chord labels supplied with gestural beat timestamps also survive
-conversion when the file supplies no written beat.
-MEI figured bass can use beat timestamps too. Conversion to MusicXML
-preserves the figure stack on the resolved bass note.
-Figured-bass extension lines travel between MEI and MusicXML and appear
-in staff rendering.
-Slashed figured-bass digits in MEI also keep their raised-number glyphs
-when converted to MusicXML.
-An accidental written before or after a styled MEI figure stays on
-that side of the number.
+
+MEI conversion preserves chord names split across styled text. It
+keeps timed chord entries between notes, in tuplet subdivisions, and
+in the silence after a layer's last event. A chord offset that crosses
+a barline exports at the beat in its destination measure. MEI import
+uses gestural beats when the file supplies no written beat, and
+preserves chord lengths given by end beats. Braille places a chord
+timed during a note or rest below that event.
+
+MEI-to-MusicXML conversion keeps timestamped figured-bass stacks on
+the resolved bass notes, including extension lines, raised digits, and
+accidentals before or after a styled digit.
 
 | Input format | Input extension or selector | Writable from the CLI |
 | --- | --- | --- |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI chord labels split across styled text, including slash bass and chord extensions.
 - Preserve accidental placement around styled MEI figured-bass digits.
 - Import slash-styled MEI figured-bass digits as raised figures.
 - Preserve and engrave figured-bass extension lines in MEI and MusicXML.

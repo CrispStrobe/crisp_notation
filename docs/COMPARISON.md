@@ -121,6 +121,10 @@ after the last event of a short layer within its measure.
 MEI also imports chord end beats across barlines and meter changes.
 Gestural start and end beats provide timing when the corresponding
 written timings are absent.
+MEI import preserves the chord spelling when a label splits its
+accidental, extension, or bass across styled text.
+[MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
+
 MEI import also resolves timestamped figured bass to its staff and layer,
 and MusicXML conversion keeps the resulting stack on the bass note.
 The MEI and MusicXML codecs preserve continuation rows and extension
@@ -129,7 +133,7 @@ MEI also reads slashed figures written with `rend` and passes the raised
 digits to MusicXML and staff engraving.
 Accidental placement around styled MEI figure digits survives
 conversion to MusicXML.
-[MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
+[Figured-bass conversion tests](../packages/crisp_notation_core/test/figured_bass_crossformat_test.dart) · [MEI figured-bass reference](https://music-encoding.org/guidelines/v5/elements/fb.html)
 
 MIDI export keeps a separate dynamic level for each voice. A momentary
 accent affects one note while a lasting mark continues in its voice.

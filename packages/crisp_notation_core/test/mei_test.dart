@@ -306,6 +306,49 @@ void main() {
             source.copyWith(chordSymbols: [source.chordSymbols.first]))));
   });
 
+  test('MEI reads styled chord labels in their written order', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="c" oct="4" dur="4"/><note pname="d" oct="4" dur="4"/>
+        <note pname="e" oct="4" dur="4"/><note pname="f" oct="4" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1.5">C<rend>♯</rend><rend>m<rend rend="sup">7</rend></rend>/<rend>G♯</rend></harm>
+      <harm tstamp="2">
+        <rend>F</rend>
+        <seg>maj<rend rend="sup">7</rend></seg>
+      </harm>
+      <harm tstamp="3">
+        G
+        <rend rend="sup">7(♭9)</rend>
+        /<rend>B</rend>
+      </harm>
+      <harm tstamp="4">F<rend>ine</rend></harm>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+
+    void check(Score score) {
+      final symbols = score.chordSymbols;
+      final notes = score.measures.single.elements;
+      expect(symbols.map(chordName), ['C#m7/G#', 'Fmaj7', 'G7(b9)/B']);
+      expect(symbols.map((symbol) => symbol.elementId),
+          [notes[0].id, notes[1].id, notes[2].id]);
+      expect(symbols.map((symbol) => symbol.offset),
+          [Fraction(1, 8), Fraction.zero, Fraction.zero]);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

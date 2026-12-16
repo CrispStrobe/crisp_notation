@@ -203,6 +203,9 @@ MEI `accidupper` preserves the written upper auxiliary accidental of
 a trill line. Standalone trill ornaments also retain sharp, flat, and
 natural markings.
 MEI chord labels in `harm` accept `startid` or a one-based beat `tstamp`.
+Text inside `rend` and `seg` contributes to the chord name in source
+order. The chord parser keeps the root, quality, degrees and slash
+bass. MEI export writes the canonical chord name as text.
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
 remaining time in whole notes. Export resolves positive and negative
