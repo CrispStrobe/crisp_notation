@@ -192,6 +192,47 @@ void main() {
     expect(lower.hairpins.single.above, isTrue);
   });
 
+  test('MEI resolves timestamped expressions on the specified staff and layer',
+      () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="3" meter.unit="8">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><mRest/></layer></staff>
+      <staff n="2">
+        <layer n="1"><space dur="8"/><rest dur="8"/><note pname="f" oct="3" dur="8"/></layer>
+        <layer n="2">
+          <tuplet num="3" numbase="2">
+            <note pname="c" oct="3" dur="8"/><note pname="d" oct="3" dur="8"/>
+            <note pname="e" oct="3" dur="8"/>
+          </tuplet>
+          <rest dur="8"/>
+        </layer>
+      </staff>
+      <reh staff="2" tstamp="1"><rend fontweight="bold">B2</rend></reh>
+      <dir staff="2" layer="1" tstamp="2" place="below">dolce</dir>
+      <dynam staff="2" layer="2" tstamp="2" place="above">pp</dynam>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final [upper, lower] = multiPartScoreFromMei(xml).parts;
+    expect(upper.annotations, isEmpty);
+    expect(upper.dynamics, isEmpty);
+    final measure = lower.measures.single;
+    final rest = measure.elements[1].id!;
+    expect(lower.annotations, [
+      Annotation(rest, 'B2', rehearsal: true, bold: true),
+      Annotation(rest, 'dolce', placement: AnnotationPlacement.below),
+    ]);
+    expect(lower.dynamics, [
+      DynamicMarking(measure.voice2[1].id!, DynamicLevel.pp, above: true),
+    ]);
+    expect(scoreToBraille(lower).split('\n'), contains('⠜⠠⠃⠼⠃⠜'));
+  });
+
   test('exact round-trip: ties across a barline', () {
     final source = Score.simple(
       timeSignature: TimeSignature.fourFour,

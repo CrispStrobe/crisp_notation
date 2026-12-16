@@ -191,6 +191,10 @@ pedals, and octave brackets can reference those rests in single-staff
 and multipart scores.
 MEI round trips keep `reh` rehearsal labels distinct from ordinary
 `dir` text. Dynamics and hairpins retain their staff-side placement.
+MEI import resolves a timestamped rehearsal label, text direction, or
+dynamic to the visible event at the given beat or the next
+visible event in that layer. It uses the prevailing meter and tuplet
+timing and keeps the resolved event as the anchor.
 MIDI export tracks the lasting dynamic separately for each voice. A mark
 on a rest takes effect at that voice's next note. Momentary accents
 change that note's velocity, and explicit performed velocities take

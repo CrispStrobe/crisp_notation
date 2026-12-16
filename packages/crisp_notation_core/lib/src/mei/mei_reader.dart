@@ -762,6 +762,11 @@ class _MeiReader {
     }
 
     collect(score, null);
+    for (final (control, resolvedId) in _expressionControls) {
+      final sourceId = control.attributes['startid']?.replaceFirst('#', '');
+      final id = resolvedId ?? _xmlIdToId[sourceId];
+      if (id != null) _bindExpression(control, id);
+    }
 
     final instrument = staffDef?.attributes['label'];
     return Score(
@@ -775,23 +780,8 @@ class _MeiReader {
               _xmlIdToId[s.endId] ?? s.endId,
               placement: s.placement),
       ],
-      dynamics: [
-        for (final d in _dynamics)
-          if (_xmlIdToId[d.elementId] case final id?)
-            DynamicMarking(id, d.level, above: d.above),
-      ],
-      // A mark on a note this score did not read (another staff's, in a
-      // one-staff read) is dropped: layout cannot place text on a note it
-      // does not have.
-      annotations: [
-        for (final a in _annotations)
-          if (_xmlIdToId[a.elementId] case final id?)
-            Annotation(id, a.text,
-                placement: a.placement,
-                italic: a.italic,
-                bold: a.bold,
-                rehearsal: a.rehearsal),
-      ],
+      dynamics: _dynamics,
+      annotations: _annotations,
       trillExtensions: [
         for (final t in _trillExtensions)
           if (_xmlIdToId[t.startId] case final start?)
@@ -994,7 +984,7 @@ class _MeiReader {
     return {...base, Articulation.breath};
   }
 
-  // Dynamic control events (`<dynam>`, by source xml:id) across the document.
+  final _expressionControls = <(XmlNode, String?)>[];
   final _dynamics = <DynamicMarking>[];
   // `<verse>/<syl>` lyrics, keyed by the note's regenerated id (collected while
   // the note is read, so no id remap is needed).
@@ -1088,13 +1078,6 @@ class _MeiReader {
                   }));
         }
       }
-      if (node.name == 'dynam' && startid != null) {
-        final level = _dynamicLevels[node.text.trim()];
-        if (level != null) {
-          _dynamics.add(DynamicMarking(startid.replaceFirst('#', ''), level,
-              above: node.attributes['place'] == 'above'));
-        }
-      }
       if (node.name == 'hairpin' && startid != null) {
         final endid = node.attributes['endid'];
         final form = node.attributes['form'];
@@ -1104,27 +1087,6 @@ class _MeiReader {
             endid.replaceFirst('#', ''),
             form == 'dim' ? HairpinType.diminuendo : HairpinType.crescendo,
             above: node.attributes['place'] == 'above',
-          ));
-        }
-      }
-      if ((node.name == 'dir' || node.name == 'reh') && startid != null) {
-        // Styled text sits in `<rend>`: its text is the mark's, its
-        // fontstyle/fontweight the mark's style.
-        final text = node.deepText;
-        final rends = [
-          node,
-          ...node.descendants.where((n) => n.name == 'rend'),
-        ];
-        if (text.isNotEmpty) {
-          _annotations.add(Annotation(
-            startid.replaceFirst('#', ''),
-            text,
-            placement: node.attributes['place'] == 'below'
-                ? AnnotationPlacement.below
-                : AnnotationPlacement.above,
-            italic: rends.any((n) => n.attributes['fontstyle'] == 'italic'),
-            bold: rends.any((n) => n.attributes['fontweight'] == 'bold'),
-            rehearsal: node.name == 'reh',
           ));
         }
       }
@@ -1448,7 +1410,74 @@ class _MeiReader {
       navigation: navigation,
     );
     _readPedalControls(measureNode, measure, bar);
+    _readExpressionControls(measureNode, measure);
     return _readMeasureTempos(measureNode, measure);
+  }
+
+  void _readExpressionControls(XmlNode node, Measure measure) {
+    for (final control in node.children) {
+      if (control.name != 'dynam' &&
+          control.name != 'dir' &&
+          control.name != 'reh') {
+        continue;
+      }
+      if (control.attributes.containsKey('startid')) {
+        _expressionControls.add((control, null));
+        continue;
+      }
+      if (_timedControlPosition(control, measure) case final position?) {
+        var end = Fraction.zero;
+        for (final (index, event) in measure.voiceAt(position.layer).indexed) {
+          end += measure.effectiveDurationAt(index, voice: position.layer);
+          if (end <= position.onset || event is RestElement && event.hidden) {
+            continue;
+          }
+          if (event.id case final id?) _expressionControls.add((control, id));
+          break;
+        }
+      }
+    }
+  }
+
+  void _bindExpression(XmlNode control, String id) {
+    if (control.name == 'dynam') {
+      if (_dynamicLevels[control.text.trim()] case final level?) {
+        _dynamics.add(DynamicMarking(id, level,
+            above: control.attributes['place'] == 'above'));
+      }
+      return;
+    }
+    final text = control.deepText;
+    if (text.isEmpty) return;
+    final rends = [
+      control,
+      ...control.descendants.where((n) => n.name == 'rend')
+    ];
+    _annotations.add(Annotation(
+      id,
+      text,
+      placement: control.attributes['place'] == 'below'
+          ? AnnotationPlacement.below
+          : AnnotationPlacement.above,
+      italic: rends.any((n) => n.attributes['fontstyle'] == 'italic'),
+      bold: rends.any((n) => n.attributes['fontweight'] == 'bold'),
+      rehearsal: control.name == 'reh',
+    ));
+  }
+
+  ({int layer, Fraction onset})? _timedControlPosition(
+      XmlNode control, Measure measure) {
+    final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
+    if (staves == null ? staffN != 1 : !staves.contains('$staffN')) return null;
+    final beat = _beatOf(control.attributes['tstamp']);
+    if (beat == null) return null;
+    final declared = int.tryParse(control.attributes['layer'] ?? '');
+    final layer = declared == null
+        ? [0, 1, 2, 3].firstWhere((voice) => measure.voiceAt(voice).isNotEmpty,
+            orElse: () => 0)
+        : declared - 1;
+    if (layer < 0 || layer >= 4) return null;
+    return (layer: layer, onset: _beatOffset(beat));
   }
 
   void _readPedalControls(XmlNode node, Measure measure, int bar) {
@@ -1460,19 +1489,13 @@ class _MeiReader {
         _pedalControls.add((dir!, source.replaceFirst('#', ''), null));
         continue;
       }
-      final staves = control.attributes['staff']?.trim().split(RegExp(r'\s+'));
-      if (staves == null ? staffN != 1 : !staves.contains('$staffN')) continue;
-      final beat = _beatOf(control.attributes['tstamp']);
-      if (beat == null) continue;
-      final declared = int.tryParse(control.attributes['layer'] ?? '');
-      final layer = declared == null
-          ? [0, 1, 2, 3].firstWhere(
-              (voice) => measure.voiceAt(voice).isNotEmpty,
-              orElse: () => 0)
-          : declared - 1;
-      if (layer < 0 || layer >= 4) continue;
-      final onset = _beatOffset(beat);
-      _pedalControls.add((dir!, null, (bar: bar, layer: layer, onset: onset)));
+      if (_timedControlPosition(control, measure) case final position?) {
+        _pedalControls.add((
+          dir!,
+          null,
+          (bar: bar, layer: position.layer, onset: position.onset),
+        ));
+      }
     }
   }
 
