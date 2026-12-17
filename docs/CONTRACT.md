@@ -262,9 +262,14 @@ duration. Muted or unresolved members contribute no pitch. An event
 with no playable pitches becomes a rest of the same duration. Export
 writes pitched notation, using the resulting pitches and rhythm.
 Imported course numbers also populate `Score.tabVoicings` in pitch
-order. Tab rendering uses those positions when they are playable under
-the selected tuning and finds positions for unassigned pitches. Each
-tab layout uses one tuning for the entire layout.
+order. MusicXML reads and writes these assignments as a
+`technical/string` element on the corresponding pitched note, so the
+assignments also survive MEI to MusicXML conversion. Tab rendering
+computes frets from the pitches and selected tuning, then finds positions
+for unassigned or unplayable strings. Each tab layout uses one tuning for
+the entire layout. MusicXML export writes pitched notes and string
+assignments. To make tablature from the export, supply the tuning to the
+renderer.
 
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the

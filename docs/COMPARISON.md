@@ -133,9 +133,13 @@ a legacy tuning list on the definition. MEI applies later tuning changes
 to subsequent chord references on the affected staff. The same tuning
 resolution converts MEI tablature notes and fret groups to pitches and
 written rhythms for standard notation. Tab rendering also uses the
-original courses when the rendering tuning matches. Referenced MEI
-fretboard grids can be drawn above the corresponding notes, including
-barrés across a defined range of courses. Chord identification uses the
+original courses when the rendering tuning matches. MusicXML conversion
+carries those courses as per-pitch string assignments, so the converted
+score can render the same frets when given the original tuning.
+[Tablature conversion test](../packages/crisp_notation_core/test/tab_layout_test.dart)
+
+Referenced MEI fretboard grids can be drawn above the corresponding notes,
+including barrés across a defined range of courses. Chord identification uses the
 same fret positions implied by the barré. MEI export retains the
 referenced grids, finger numbers, and barré endpoints. MusicXML import
 and export use chord frames, so MEI to MusicXML conversion also carries

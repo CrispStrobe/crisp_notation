@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve per-pitch string assignments through MusicXML and use them
+  when rendering tablature with the selected tuning.
 - Import and export MusicXML chord frames with fret positions, fingering,
   and barrés, including in conversions from MEI.
 - Export placed MEI fretboard diagrams with fingers and partial barrés.

@@ -838,6 +838,7 @@ class _PartReader {
   final _lyrics = <Lyric>[];
   final _annotations = <Annotation>[];
   final _chordDiagrams = <PlacedChordDiagram>[];
+  final _tabStrings = <String, List<int>>{};
   final _chordSymbols = <ChordSymbol>[];
   final _jazzMarks = <JazzMark>[];
   final _figuredBass = <FiguredBass>[];
@@ -1212,6 +1213,10 @@ class _PartReader {
       annotations: _annotations,
       chordSymbols: _chordSymbols,
       chordDiagrams: _chordDiagrams,
+      tabVoicings: [
+        for (final entry in _tabStrings.entries)
+          TabVoicing(entry.key, entry.value),
+      ],
       ottavas: _ottavas,
       glissandos: _glissandos,
       portamentos: _portamentos,
@@ -2042,11 +2047,8 @@ class _PartReader {
                   for (var k = 0; k < list.length && t <= noteStart; k++) {
                     final e = list[k];
                     if (t == noteStart && e is NoteElement) {
-                      list[k] = _addChordPitch(e, pitch,
-                          tied: _startsTie(node),
-                          fingerings: _fingeringsOf(node),
-                          notehead: _noteheadOf(node),
-                          deduplicate: true);
+                      list[k] = _addChordPitch(e, pitch, node,
+                          notehead: _noteheadOf(node), deduplicate: true);
                       chordSlot[voiceLabel] = v;
                       chordOf[v] = k;
                       joined = true;
@@ -2088,10 +2090,8 @@ class _PartReader {
               if (pitch != null &&
                   (node.child('unpitched') == null ||
                       _matchingChordTone(last, pitch, notehead) == -1)) {
-                target[at] = _addChordPitch(last, pitch,
-                    tied: _startsTie(node),
-                    fingerings: _fingeringsOf(node),
-                    notehead: notehead);
+                target[at] =
+                    _addChordPitch(last, pitch, node, notehead: notehead);
                 // A chord tone's marks belong to the chord: a slur stop on
                 // the second note of a double stop was dropped.
                 _readSpans(node, last.id!);
@@ -2162,6 +2162,7 @@ class _PartReader {
               overridden.add((target, at, written));
             }
             _noteVoice[id] = voiceIndex;
+            _readTabString(node, id, 1, 0);
             if (opensChord) {
               _lastOpened = id;
               // The chord began on another staff: this half continues it.
@@ -2937,11 +2938,8 @@ class _PartReader {
     return best ?? NoteDuration.quarter;
   }
 
-  static NoteElement _addChordPitch(NoteElement chord, Pitch pitch,
-      {required bool tied,
-      required List<int> fingerings,
-      required NoteheadShape notehead,
-      bool deduplicate = false}) {
+  NoteElement _addChordPitch(NoteElement chord, Pitch pitch, XmlNode node,
+      {required NoteheadShape notehead, bool deduplicate = false}) {
     final duplicate =
         deduplicate ? _matchingChordTone(chord, pitch, notehead) : -1;
     final pitchIndex = duplicate < 0 ? chord.pitches.length : duplicate;
@@ -2955,8 +2953,10 @@ class _PartReader {
           : null,
     ).withTiedPitches([
       ...chord.pitches.where(chord.tiesPitchToNext),
-      if (tied) pitch,
+      if (_startsTie(node)) pitch,
     ]);
+    _readTabString(node, chord.id!, updated.pitches.length, pitchIndex);
+    final fingerings = _fingeringsOf(node);
     // Older files put complete fingering stacks on the first notehead.
     // Preserve those stacks unless a later notehead has an explicit marking.
     if (fingerings.isNotEmpty ||
@@ -2996,6 +2996,24 @@ class _PartReader {
               tie.attributes['type'] == 'continue'));
 
   Iterable<XmlNode> _notations(XmlNode note) => note.childrenNamed('notations');
+
+  void _readTabString(XmlNode note, String id, int pitchCount, int pitchIndex) {
+    final strings = _notations(note)
+        .expand((n) => n.childrenNamed('technical'))
+        .expand((n) => n.childrenNamed('string'));
+    var positions = _tabStrings[id];
+    for (final mark in strings) {
+      final string = int.tryParse(mark.text.trim());
+      if (string == null || string < 1) continue;
+      positions ??= _tabStrings[id] = [];
+      while (positions.length < pitchCount) {
+        positions.add(-1);
+      }
+      if (positions[pitchIndex] == -1) positions[pitchIndex] = string - 1;
+      return;
+    }
+    if (positions != null && positions.length < pitchCount) positions.add(-1);
+  }
 
   JazzArticulation? _jazzOf(XmlNode note) {
     for (final notations in _notations(note)) {

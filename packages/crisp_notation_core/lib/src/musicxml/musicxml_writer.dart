@@ -792,6 +792,9 @@ class _PartWriter {
     }
     return map;
   }();
+  late final _tabStringsById = {
+    for (final voicing in score.tabVoicings) voicing.noteId: voicing.strings,
+  };
   late final Map<String, List<ChordDiagram>> _diagramsById = () {
     final map = <String, List<ChordDiagram>>{};
     for (final placed in score.chordDiagrams) {
@@ -1390,6 +1393,7 @@ class _PartWriter {
         }
         final tiedFromGrace = element.pitchesTiedFromGrace;
         final isCue = element.id != null && _cueIds.contains(element.id);
+        final strings = _tabStringsById[id] ?? const <int>[];
         for (var p = 0; p < element.pitches.length; p++) {
           out.write(markIds && id != null
               ? '      <note><!--id:$id-->'
@@ -1433,13 +1437,17 @@ class _PartWriter {
           if (_beamOf[id] case final beam? when p == 0) {
             out.write('<beam number="1">$beam</beam>');
           }
-          final fingerings = _fingeringTags(element.fingeringsForPitch(p));
+          final technicalMarks = [
+            ..._fingeringTags(element.fingeringsForPitch(p)),
+            if (p < strings.length && strings[p] >= 0)
+              '<string>${strings[p] + 1}</string>',
+          ];
           if (p == 0) {
             out.write(_notationsXml(element, _tupletMarks(spans, i, levels),
-                tieMarks: tieMarks, fingerings: fingerings));
-          } else if (tieMarks.isNotEmpty || fingerings.isNotEmpty) {
+                tieMarks: tieMarks, technicalMarks: technicalMarks));
+          } else if (tieMarks.isNotEmpty || technicalMarks.isNotEmpty) {
             out.write('<notations>${tieMarks.join()}'
-                '${_technicalXml(fingerings)}</notations>');
+                '${_technicalXml(technicalMarks)}</notations>');
           }
           if (p == 0 && id != null) out.write(_lyricXml(id));
           out.writeln('</note>');
@@ -1543,7 +1551,7 @@ class _PartWriter {
   }
 
   String _notationsXml(NoteElement element, List<String> tupletMarks,
-      {required List<String> tieMarks, required List<String> fingerings}) {
+      {required List<String> tieMarks, required List<String> technicalMarks}) {
     final parts = [...tieMarks];
     final id = element.id;
     if (id != null) {
@@ -1631,11 +1639,11 @@ class _PartWriter {
     if (marks.isNotEmpty) {
       parts.add('<articulations>${marks.join()}</articulations>');
     }
-    // <technical>: up-/down-bow string marks and fingering digits.
+    // <technical>: bow direction, fingering and string position.
     final technical = <String>[
       if (element.articulations.contains(Articulation.upBow)) '<up-bow/>',
       if (element.articulations.contains(Articulation.downBow)) '<down-bow/>',
-      ...fingerings,
+      ...technicalMarks,
     ];
     if (technical.isNotEmpty) parts.add(_technicalXml(technical));
     if (element.arpeggio != null) {

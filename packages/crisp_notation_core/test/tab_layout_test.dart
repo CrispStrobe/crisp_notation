@@ -628,7 +628,8 @@ void main() {
     expect(digit.position.y, greaterThan(1 * TabLayoutEngine.lineGap));
   });
 
-  test('MEI tablature keeps the written strings in tab rendering', () {
+  test('MEI tablature keeps the written strings through MusicXML conversion',
+      () {
     const xml = '''
 <mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
   <music><body><mdiv><score>
@@ -648,25 +649,34 @@ void main() {
     </layer></staff></measure></section>
   </score></mdiv></body></music>
 </mei>''';
-    final score = scoreFromMei(xml);
-    final [group, single] = score.measures.single.elements;
-    expect(score.tabVoicings, [
-      TabVoicing(group.id!, [1, -1, 2]),
-      TabVoicing(single.id!, [3]),
-    ]);
+    void check(Score score) {
+      final [group, single] = score.measures.single.elements;
+      expect(score.tabVoicings, [
+        TabVoicing(group.id!, [1, -1, 2]),
+        TabVoicing(single.id!, [3]),
+      ]);
 
-    final layout =
-        const TabLayoutEngine().layout(score, Tuning.standardGuitar, settings);
-    final digits = layout.primitives.whereType<TextPrimitive>();
-    for (final (text, string) in [('5', 1), ('4', 2), ('10', 3), ('9', 3)]) {
-      final digit = digits.singleWhere((primitive) => primitive.text == text);
-      expect(
-          digit.position.y,
-          closeTo(
-              string * TabLayoutEngine.lineGap +
-                  0.32 * TabLayoutEngine.fretSize,
-              1e-6));
+      final layout = const TabLayoutEngine()
+          .layout(score, Tuning.standardGuitar, settings);
+      final digits = layout.primitives.whereType<TextPrimitive>();
+      for (final (text, string) in [('5', 1), ('4', 2), ('10', 3), ('9', 3)]) {
+        final digit = digits.singleWhere((primitive) => primitive.text == text);
+        expect(
+            digit.position.y,
+            closeTo(
+                string * TabLayoutEngine.lineGap +
+                    0.32 * TabLayoutEngine.fretSize,
+                1e-6));
+      }
     }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    final exported = scoreToMusicXml(score);
+    expect(
+        RegExp(r'<string>(\d+)</string>').allMatches(exported).map((m) => m[1]),
+        ['2', '3', '4']);
+    check(scoreFromMusicXml(exported));
   });
 
   test('an unplayable voicing falls back to lowest-fret placement', () {

@@ -141,8 +141,9 @@ An MEI tuning update applies to later chord references on the same
 staff. MEI tablature notes and simultaneous fret groups import
 as pitched score events, so the resulting `Score` can go to standard
 notation layout or a pitched export. Imported string choices are
-available in `Score.tabVoicings`. Pass the same tuning to
-`TabLayoutEngine.layout` to reproduce the frets. An MEI
+available in `Score.tabVoicings`. The MusicXML reader and writer map
+those positions to per-pitch `technical/string` elements. Pass the
+original tuning to `TabLayoutEngine.layout` to reproduce the frets. An MEI
 chord timestamp becomes a `ChordSymbol.offset` relative to the event
 in its layer. MEI
 export writes a displaced chord as a beat timestamp and can move it to

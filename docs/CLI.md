@@ -278,8 +278,14 @@ the layout and surrounding text.
 
 Use `crisp_notation convert guitar.mei guitar.musicxml` to turn MEI
 tablature with a declared tuning into pitched notation. The MEI reader
-uses the written rhythm of each note or simultaneous fret group. MEI
-and MusicXML rendering both draw chord grids. Converting MEI to MusicXML
+uses the written rhythm of each note or simultaneous fret group, and
+MusicXML export carries the assigned strings. Render the converted file
+with `crisp_notation render guitar.musicxml guitar.svg --tab --tuning std`
+for standard guitar tuning. The CLI also offers `dropD` and `bass`.
+For custom tunings, pass the original tuning to
+`TabLayoutEngine.layout` through the [Dart API](DART.md).
+
+MEI and MusicXML rendering both draw chord grids. Converting MEI to MusicXML
 also carries the grids with their frets, fingering, and supported barrés.
 In MEI, a barré supplies missing fret positions when converting a tuned
 grid to a chord name. Use
