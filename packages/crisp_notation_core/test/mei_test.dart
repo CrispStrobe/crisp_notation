@@ -740,6 +740,64 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI applies retuning to later chord references on that staff', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp>
+        <staffDef n="1" lines="5"><tuning tuning.standard="guitar.standard"/></staffDef>
+        <staffDef n="2" lines="5"><tuning tuning.standard="guitar.standard"/></staffDef>
+      </staffGrp>
+      <chordTable><chordDef xml:id="shape">
+        <chordMember tab.course="1" tab.fret="0"/>
+        <chordMember tab.course="2" tab.fret="1"/>
+        <chordMember tab.course="3" tab.fret="0"/>
+        <chordMember tab.course="4" tab.fret="2"/>
+        <chordMember tab.course="5" tab.fret="3"/>
+        <chordMember tab.course="6" tab.fret="0"/>
+      </chordDef></chordTable>
+    </scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <staff n="2"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <harm staff="1" tstamp="1" chordref="#shape"/><harm staff="2" tstamp="1" chordref="#shape"/>
+      </measure>
+      <scoreDef><staffGrp><staffDef n="2"><tuning><course n="6" pname="c" oct="2"/></tuning></staffDef></staffGrp></scoreDef>
+      <measure n="2">
+        <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <staff n="2"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <harm staff="1" tstamp="1" chordref="#shape"/><harm staff="2" tstamp="1.5" chordref="#shape"/>
+      </measure>
+      <scoreDef><staffGrp><staffDef n="2" lines="5"/></staffGrp></scoreDef>
+      <measure n="3">
+        <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <staff n="2"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <harm staff="1" tstamp="1" chordref="#shape"/><harm staff="2" tstamp="1" chordref="#shape"/>
+      </measure>
+      <scoreDef><staffGrp><staffDef n="2"><tuning tuning.standard="guitar.standard"/></staffDef></staffGrp></scoreDef>
+      <measure n="4">
+        <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <staff n="2"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+        <harm staff="1" tstamp="1" chordref="#shape"/><harm staff="2" tstamp="1" chordref="#shape"/>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(MultiPartScore score) {
+      final [upper, lower] = score.parts;
+      expect(upper.chordSymbols.map(chordName), ['C/E', 'C/E', 'C/E', 'C/E']);
+      expect(lower.chordSymbols.map(chordName), ['C/E', 'C', 'C', 'C/E']);
+      expect(lower.chordSymbols[1].offset, Fraction(1, 8));
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    check(score);
+    check(multiPartScoreFromMei(multiPartToMei(score)));
+    check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

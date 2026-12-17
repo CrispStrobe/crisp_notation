@@ -90,7 +90,8 @@ entry without inline text can use a local chord definition's name,
 written pitches, or intervals above a named bass, including definitions
 that reuse another definition with `copyof`. A fretted chord shape can
 become a chord symbol when the staff or chord definition declares its
-tuning. Timed entries can
+tuning. Later tuning changes apply to chord shapes on the affected staff.
+Timed entries can
 fall between notes, on tuplet subdivisions, or in the silence after a
 layer's last event.
 A chord offset that crosses a barline exports at the beat in its

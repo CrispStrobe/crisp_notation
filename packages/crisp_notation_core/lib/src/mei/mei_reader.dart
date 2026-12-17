@@ -715,7 +715,7 @@ class _MeiReader {
                 ? staffDefs[staffN - 1]
                 : staffDefs.first);
     if (staffDef != null) {
-      _openCourses = _readOpenCourses(staffDef);
+      _updateCourseTuning(staffDef);
       _clef = _clefFrom(staffDef, 'clef.shape', 'clef.line', 'clef.dis',
               'clef.dis.place') ??
           _clef;
@@ -741,6 +741,19 @@ class _MeiReader {
     void collect(XmlNode node, Measure Function(Measure)? ending) {
       for (final child in node.children) {
         switch (child.name) {
+          case 'scoreDef':
+            if (identical(child, scoreDef)) continue;
+            final changes = _staffDefs(child);
+            final update = changes
+                    .where(
+                        (definition) => definition.attributes['n'] == '$staffN')
+                    .firstOrNull ??
+                (staffDefs.length <= 1 &&
+                        changes.length == 1 &&
+                        !changes.single.attributes.containsKey('n')
+                    ? changes.single
+                    : null);
+            if (update != null) _updateCourseTuning(update);
           case 'measure':
             final m = _readMeasure(child, measures.length);
             measures.add(ending == null ? m : ending(m));
@@ -1479,14 +1492,22 @@ class _MeiReader {
     return name == null ? null : parseChordName(name);
   }
 
-  static Map<int, Pitch> _readOpenCourses(XmlNode staffDef) {
+  void _updateCourseTuning(XmlNode staffDef) {
+    final courses = _readOpenCourses(staffDef);
+    if (identical(courses, _openCourses)) return;
+    _openCourses = courses;
+    _parsedChordDefinitions.clear();
+  }
+
+  Map<int, Pitch> _readOpenCourses(XmlNode staffDef) {
     final tuning = staffDef.child('tuning');
     if (tuning == null) {
       final legacy = _legacyTuningOf(staffDef);
-      return legacy == null ? const {} : _readLegacyCourses(legacy);
+      return legacy == null ? _openCourses : _readLegacyCourses(legacy);
     }
-    final courses = <int, Pitch>{};
-    if (tuning.attributes['tuning.standard'] == 'guitar.standard') {
+    final standard = tuning.attributes['tuning.standard'];
+    final courses = standard == null ? {..._openCourses} : <int, Pitch>{};
+    if (standard == 'guitar.standard') {
       for (final (index, pitch) in Tuning.standardGuitar.strings.indexed) {
         courses[index + 1] = pitch;
       }

@@ -221,7 +221,9 @@ chord members. A missing target, wrong element type, external reference,
 or cycle leaves the chord unresolved.
 
 A fretted member uses `tab.course` (or legacy `tab.string`) and
-`tab.fret` with the initial staff definition's `tuning`. Import accepts
+`tab.fret` with the tuning in effect on the addressed staff. A later
+`scoreDef` can retune individual numbered courses. A standard preset
+or legacy tuning list replaces the staff tuning. Import accepts
 numbered pitches on `course` and the `guitar.standard` preset. Open
 courses retain their written spelling. Fretted pitches use the default
 MIDI spelling. Legacy `tab.courses` and `tab.strings` lists assign
