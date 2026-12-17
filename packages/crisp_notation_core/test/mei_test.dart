@@ -847,6 +847,68 @@ void main() {
     expect(extended.chordSymbols.map(chordName), ['D']);
   });
 
+  test('MEI imports fretted notes and tab groups as pitched notation', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="6" notationtype="tab.guitar">
+        <tuning tuning.standard="guitar.standard"/>
+      </staffDef></staffGrp>
+    </scoreDef>
+    <section>
+      <measure n="1"><staff n="1"><layer n="1">
+        <tabGrp dur="4"><tabDurSym/>
+          <note xml:id="open" tab.course="6" tab.fret="0"/>
+          <note tab.course="5" tab.fret="2"/>
+          <note tab.course="4" tab.fret="x"/>
+        </tabGrp>
+        <beam>
+          <tabGrp dur="8" dots="1"><note tab.course="1" tab.fret="0"/></tabGrp>
+          <tabGrp dur="16"><note tab.course="1" tab.fret="x"/></tabGrp>
+        </beam>
+        <note dur="4" tab.string="3" tab.fret="4"/>
+        <tabGrp dur="4"><note tab.course="8" tab.fret="0"/></tabGrp>
+      </layer></staff><harm startid="#open">E</harm></measure>
+      <scoreDef><staffGrp><staffDef n="1"><tuning><course n="6" pname="d" oct="2"/></tuning></staffDef></staffGrp></scoreDef>
+      <measure n="2"><staff n="1"><layer n="1">
+        <tabGrp dur="1">
+          <note tab.course="6" tab.fret="0"/>
+          <note pname="f" accid.ges="s" oct="3"/>
+        </tabGrp>
+      </layer></staff></measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      final [first, second] = score.measures;
+      expect(first.totalDuration, Fraction(1, 1));
+      expect(first.elements.map((event) => event.duration.toFraction()), [
+        Fraction(1, 4),
+        Fraction(3, 16),
+        Fraction(1, 16),
+        Fraction(1, 4),
+        Fraction(1, 4)
+      ]);
+      expect(
+          first.elements.whereType<NoteElement>().map((note) => note.pitches), [
+        [Pitch.parse('e2'), Pitch.parse('b2')],
+        [Pitch.parse('e4')],
+        [Pitch.parse('b3')]
+      ]);
+      expect(first.elements[2], isA<RestElement>());
+      expect(first.elements[4], isA<RestElement>());
+      expect((second.elements.single as NoteElement).pitches,
+          [Pitch.parse('d2'), Pitch.parse('f#3')]);
+      expect(score.chordSymbols.single.elementId, first.elements.first.id);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

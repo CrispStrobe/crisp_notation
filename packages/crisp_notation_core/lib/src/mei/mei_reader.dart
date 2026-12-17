@@ -372,6 +372,9 @@ List<_TimedNote> _timedNotesOf(XmlNode layer) {
           }
           out.add(_TimedNote(node, cursor, insideTuplet));
           cursor += _nominalDuration(node) ?? Fraction.zero;
+        case 'tabGrp':
+          if (node.attributes.containsKey('grace')) continue;
+          cursor += _nominalDuration(node) ?? Fraction.zero;
         case 'rest':
         case 'mRest':
         case 'space':
@@ -1166,17 +1169,15 @@ class _MeiReader {
           _isTieStart(n.attributes['tie']) ||
           _tieStartIds.contains(n.attributes['xml:id']);
       void addGrace(XmlNode node) {
-        if (node.name == 'chord') {
-          final chordTied = tiesOn(node);
-          for (final n in node.childrenNamed('note')) {
-            if (chordTied || tiesOn(n)) {
-              pendingGraceTies.add(pendingGraces.length);
-            }
-            pendingGraces.add(_pitchFrom(n));
+        final grouped = node.name == 'chord' || node.name == 'tabGrp';
+        final notes = grouped ? node.childrenNamed('note') : [node];
+        for (final note in notes) {
+          final pitch = _eventPitch(note, tablature: node.name == 'tabGrp');
+          if (pitch == null) continue;
+          if (tiesOn(node) || tiesOn(note)) {
+            pendingGraceTies.add(pendingGraces.length);
           }
-        } else {
-          if (tiesOn(node)) pendingGraceTies.add(pendingGraces.length);
-          pendingGraces.add(_pitchFrom(node));
+          pendingGraces.add(pitch);
         }
         // MEI grace="acc" = accented (appoggiatura); "unacc" = acciaccatura.
         if (node.attributes['grace'] == 'acc') {
@@ -1185,7 +1186,7 @@ class _MeiReader {
       }
 
       void addPrincipal(XmlNode node) {
-        elements.add(node.name == 'chord'
+        elements.add(node.name == 'chord' || node.name == 'tabGrp'
             ? _chordFrom(node,
                 graceNotes: pendingGraces,
                 graceStyle: pendingGraceStyle,
@@ -1254,9 +1255,11 @@ class _MeiReader {
             case 'note' when node.attributes.containsKey('grace'):
               addGrace(node);
             case 'chord' when node.attributes.containsKey('grace'):
+            case 'tabGrp' when node.attributes.containsKey('grace'):
               addGrace(node);
             case 'note':
             case 'chord':
+            case 'tabGrp':
               addPrincipal(node);
             case 'rest':
             case 'mRest':
@@ -1474,7 +1477,7 @@ class _MeiReader {
       final pitch =
           member.attributes['pname'] != null || member.attributes['oct'] != null
               ? _namedChordPitch(member, 'accid.ges')
-              : _frettedChordPitch(member, openCourses);
+              : _frettedPitch(member, openCourses);
       if (pitch == null) return null;
       pitches.add(pitch);
     }
@@ -1621,7 +1624,7 @@ class _MeiReader {
     return Pitch(step, octave: octave, alter: alter);
   }
 
-  static Pitch? _frettedChordPitch(XmlNode member, Map<int, Pitch> tuning) {
+  static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning) {
     final course =
         member.attributes['tab.course'] ?? member.attributes['tab.string'];
     final open = tuning[int.tryParse(course ?? '')];
@@ -2108,15 +2111,18 @@ class _MeiReader {
     return null;
   }
 
-  NoteElement _noteFrom(XmlNode note,
+  MusicElement _noteFrom(XmlNode note,
       {List<Pitch> graceNotes = const [],
       GraceStyle graceStyle = GraceStyle.acciaccatura,
       Set<int> graceTies = const {}}) {
     final id = _idFor(note.attributes['xml:id']);
+    final duration = _durationFrom(note);
+    final pitch = _eventPitch(note);
+    if (pitch == null) return RestElement(duration, id: id);
     _collectVerses(note, id);
     return NoteElement(
-      pitches: [_pitchFrom(note)],
-      duration: _durationFrom(note),
+      pitches: [pitch],
+      duration: duration,
       showAccidental: note.attributes.containsKey('accid') ? true : null,
       tieToNext: _isTieStart(note.attributes['tie']),
       articulations: _articsWithBreath(note),
@@ -2170,7 +2176,7 @@ class _MeiReader {
     }
   }
 
-  NoteElement _chordFrom(XmlNode chord,
+  MusicElement _chordFrom(XmlNode chord,
       {List<Pitch> graceNotes = const [],
       GraceStyle graceStyle = GraceStyle.acciaccatura,
       Set<int> graceTies = const {}}) {
@@ -2183,10 +2189,19 @@ class _MeiReader {
       final nid = n.attributes['xml:id'];
       if (nid != null) _xmlIdToId[nid] = id;
     }
-    final pitches = notes.map(_pitchFrom).toList();
+    final sounding = [
+      for (final note in notes)
+        if (_eventPitch(note, tablature: chord.name == 'tabGrp')
+            case final pitch?)
+          (note, pitch),
+    ];
+    final duration = _durationFrom(chord);
+    if (sounding.isEmpty) {
+      return RestElement(duration, id: id);
+    }
     final element = NoteElement(
-      pitches: pitches,
-      duration: _durationFrom(chord),
+      pitches: [for (final (_, pitch) in sounding) pitch],
+      duration: duration,
       showAccidental:
           notes.any((n) => n.attributes.containsKey('accid')) ? true : null,
       tieToNext: _isTieStart(chord.attributes['tie']),
@@ -2204,8 +2219,8 @@ class _MeiReader {
     );
     if (element.tieToNext) return element;
     return element.withTiedPitches([
-      for (final (i, note) in notes.indexed)
-        if (_isTieStart(note.attributes['tie'])) pitches[i],
+      for (final (note, pitch) in sounding)
+        if (_isTieStart(note.attributes['tie'])) pitch,
     ]);
   }
 
@@ -2236,6 +2251,17 @@ class _MeiReader {
   }
 
   static bool _isTieStart(String? tie) => tie == 'i' || tie == 'm';
+
+  Pitch? _eventPitch(XmlNode note, {bool tablature = false}) {
+    if (note.attributes['pname'] != null) return _pitchFrom(note);
+    if (tablature ||
+        note.attributes.containsKey('tab.course') ||
+        note.attributes.containsKey('tab.string') ||
+        note.attributes.containsKey('tab.fret')) {
+      return _frettedPitch(note, _openCourses);
+    }
+    return _pitchFrom(note);
+  }
 
   static Pitch _pitchFrom(XmlNode note) {
     final step = Step.values.asNameMap()[note.attributes['pname']] ?? Step.c;

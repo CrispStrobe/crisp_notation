@@ -276,6 +276,10 @@ the layout and surrounding text.
 
 ## Render tablature and historical notation
 
+Use `crisp_notation convert guitar.mei guitar.musicxml` to turn MEI
+tablature with a declared tuning into pitched notation. The MEI reader
+uses the written rhythm of each note or simultaneous fret group.
+
 ```sh
 crisp_notation render guitar.gp guitar.svg --tab --track 1 --tuning dropD
 crisp_notation render guitar.gp5 guitar.pdf --tab --track 0

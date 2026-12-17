@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MEI tablature notes and fret groups as pitched notation.
 - Recognize MEI’s named guitar and lute course tunings for chord shapes.
 - Apply MEI staff retuning to subsequent chord references.
 - Read MEI legacy tuning lists on chord definitions and staves.

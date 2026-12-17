@@ -234,6 +234,12 @@ pitches to courses in list order. A definition’s list takes precedence
 over the staff tuning. A legacy staff list supplies the tuning when the
 staff has no `tuning` element.
 
+MEI tablature notes and `tabGrp` groups use the same staff tuning. A
+group imports as one simultaneous pitched event with its written
+duration. Muted or unresolved members contribute no pitch. An event
+with no playable pitches becomes a rest of the same duration. Export
+writes pitched notation, using the resulting pitches and rhythm.
+
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
 remaining time in whole notes. Export resolves positive and negative

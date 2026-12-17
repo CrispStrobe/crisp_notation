@@ -131,7 +131,9 @@ or spell its notes as pitches and intervals above a named bass. Local
 definition can supply the pitches through the staff’s tuning or its own
 legacy course list. Named MEI guitar and lute presets also supply the
 open pitches. A tuning update applies to later chord references on
-the same staff. An MEI
+the same staff. MEI tablature notes and simultaneous fret groups import
+as pitched score events, so the resulting `Score` can go to standard
+notation layout or a pitched export. An MEI
 chord timestamp becomes a `ChordSymbol.offset` relative to the event
 in its layer. MEI
 export writes a displaced chord as a beat timestamp and can move it to
