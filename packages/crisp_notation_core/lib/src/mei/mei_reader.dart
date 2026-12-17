@@ -862,9 +862,10 @@ class _MeiReader {
   final _spanControls = <(int, XmlNode)>[];
   final _annotations = <Annotation>[];
   final _chordSymbols = <(ChordSymbol, bool resolved, (int, Fraction)? end)>[];
-  late final _chordDefinitions = {
+  late final _chordDefinitionNodes = {
     for (final node in score.descendants)
-      if (node.name == 'chordDef' && node.attributes['xml:id'] != null)
+      if ((node.name == 'chordDef' || node.name == 'chordMember') &&
+          node.attributes['xml:id'] != null)
         node.attributes['xml:id']!: node,
   };
   final _parsedChordDefinitions = <String, ParsedChordName?>{};
@@ -1407,21 +1408,44 @@ class _MeiReader {
         .trim();
     if (spelling.isNotEmpty) return parseChordName(spelling);
 
-    final reference = control.attributes['chordref']?.trim();
-    if (reference == null || !reference.startsWith('#')) return null;
-    final id = reference.substring(1);
+    final id = _localChordId(control.attributes['chordref']);
+    if (id == null) return null;
     return _parsedChordDefinitions.putIfAbsent(id, () {
-      final definition = _chordDefinitions[id];
-      return definition == null ? null : _parseChordDefinition(definition);
+      final definition = _chordDefinitionNodes[id];
+      if (definition == null || definition.name != 'chordDef') return null;
+      final source = _resolveChordCopy(definition);
+      return source == null ? null : _parseChordDefinition(source);
     });
   }
 
-  static ParsedChordName? _parseChordDefinition(XmlNode definition) {
+  static String? _localChordId(String? reference) {
+    final trimmed = reference?.trim();
+    return trimmed != null && trimmed.startsWith('#')
+        ? trimmed.substring(1)
+        : null;
+  }
+
+  XmlNode? _resolveChordCopy(XmlNode node) {
+    final visited = <XmlNode>{};
+    var source = node;
+    while (true) {
+      final reference = source.attributes['copyof'];
+      if (reference == null) return source;
+      if (!visited.add(source)) return null;
+      final copy = _chordDefinitionNodes[_localChordId(reference)];
+      if (copy == null || copy.name != node.name) return null;
+      source = copy;
+    }
+  }
+
+  ParsedChordName? _parseChordDefinition(XmlNode definition) {
     final label = definition.attributes['label'];
     if (parseChordName(label ?? '') case final chord?) return chord;
     final pitches = <Pitch>[];
     final intervals = <String>[];
-    for (final member in definition.childrenNamed('chordMember')) {
+    for (final node in definition.childrenNamed('chordMember')) {
+      final member = _resolveChordCopy(node);
+      if (member == null) return null;
       if (member.attributes['tab.fret'] == 'x') continue;
       if (member.attributes['pname'] == null &&
           member.attributes['oct'] == null) {

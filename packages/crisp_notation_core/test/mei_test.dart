@@ -561,6 +561,68 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI resolves local copies of chord definitions and members', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+      <chordTable>
+        <chordDef xml:id="alias" copyof="#otherAlias"/>
+        <chordDef xml:id="otherAlias" copyof="#target"/>
+        <chordDef xml:id="target">
+          <chordMember pname="g" oct="2"/>
+          <chordMember copyof="#thirdAlias"/>
+          <chordMember copyof="#fifth"/>
+          <chordMember inth="m7"/>
+        </chordDef>
+        <chordDef xml:id="source">
+          <chordMember pname="c" oct="3"/>
+          <chordMember xml:id="thirdAlias" copyof="#third"/>
+          <chordMember xml:id="fifth" inth="P5"/>
+          <chordMember xml:id="third" inth="M3"/>
+        </chordDef>
+        <chordDef xml:id="cycle" copyof="#cycleTarget"/>
+        <chordDef xml:id="cycleTarget" copyof="#cycle"/>
+        <chordDef xml:id="wrongType" copyof="#third"/>
+        <chordDef xml:id="unknown" copyof="#missing"/>
+        <chordDef xml:id="external" copyof="other.mei#target"/>
+        <chordDef xml:id="memberCycle">
+          <chordMember pname="c" oct="3"/>
+          <chordMember xml:id="self" copyof="#self"/>
+          <chordMember inth="P5"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1">
+        <note pname="g" oct="3" dur="4"/><note pname="g" oct="3" dur="4"/>
+        <note pname="c" oct="3" dur="4"/><note pname="c" oct="3" dur="4"/>
+      </layer></staff>
+      <harm tstamp="1.5" chordref="#alias"/>
+      <harm tstamp="2" chordref="#otherAlias"/>
+      <harm tstamp="3" chordref="#source"/>
+      <harm tstamp="4" chordref="#cycle"/>
+      <harm tstamp="4" chordref="#wrongType"/>
+      <harm tstamp="4" chordref="#unknown"/>
+      <harm tstamp="4" chordref="#external"/>
+      <harm tstamp="4" chordref="#memberCycle"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      expect(score.chordSymbols.map(chordName), ['G7', 'G7', 'C']);
+      expect(score.chordSymbols.map((chord) => chord.elementId),
+          score.measures.single.elements.take(3).map((event) => event.id));
+      expect(score.chordSymbols.first.offset, Fraction(1, 8));
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

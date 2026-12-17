@@ -216,7 +216,10 @@ writes the canonical chord name as text. An entry without inline text can
 reference a local `chordDef` with `chordref`. Import uses a parseable
 definition label or identifies a chord from written pitches. A member
 with `inth` can supply a simple or compound interval above the lowest
-named pitch. This needs an explicit bass pitch in the definition.
+named pitch. This needs an explicit bass pitch in the definition. Import follows local
+`copyof` chains on definitions and chord members. A missing target,
+wrong element type, external reference, or cycle leaves the chord
+unresolved.
 Import resolves local references and stores the chord symbol with its
 harmonic bass.
 A timestamp selects an event in the indicated staff and layer using the
