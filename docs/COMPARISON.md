@@ -137,8 +137,12 @@ original courses when the rendering tuning matches. Referenced MEI
 fretboard grids can be drawn above the corresponding notes, including
 barrés across a defined range of courses. Chord identification uses the
 same fret positions implied by the barré. MEI export retains the
-referenced grids, finger numbers, and barré endpoints.
+referenced grids, finger numbers, and barré endpoints. MusicXML import
+and export use chord frames, so MEI to MusicXML conversion also carries
+the grid, fingering, and barrés whose endpoint notes are at the barré
+fret.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
+[Fretboard diagram tests](../packages/crisp_notation_core/test/chord_diagram_test.dart) · [MusicXML frame reference](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/frame/)
 
 MEI import also resolves timestamped figured bass to its staff and layer,
 and MusicXML conversion keeps the resulting stack on the bass note.

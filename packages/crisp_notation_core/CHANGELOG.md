@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import and export MusicXML chord frames with fret positions, fingering,
+  and barrés, including in conversions from MEI.
 - Export placed MEI fretboard diagrams with fingers and partial barrés.
 - Identify MEI chord shapes whose barrés supply missing frets.
 - Import and render partial barrés in MEI chord diagrams.

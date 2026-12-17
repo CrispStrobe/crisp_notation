@@ -169,9 +169,63 @@ void main() {
     expect(single, contains('label="F &amp; friends"'));
     expect(single, contains('tab.course="6" tab.fing="x"'));
     check(scoreFromMei(single));
+    check(scoreFromMusicXml(scoreToMusicXml(scoreFromMei(single))));
     final parts = multiPartScoreFromMei(multiPartToMei(MultiPartScore([
       Score.simple(timeSignature: TimeSignature.fourFour, notes: 'e5:w'),
       source,
+    ]))).parts;
+    expect(parts.first.chordDiagrams, isEmpty);
+    check(parts.last);
+  });
+
+  test('MusicXML imports and exports a frame attached to a chord symbol', () {
+    const xml = '''
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <harmony>
+      <root><root-step>F</root-step></root><kind>major</kind>
+      <frame unplayed="x">
+        <frame-strings>6</frame-strings><frame-frets>3</frame-frets><first-fret>5</first-fret>
+        <frame-note><string>5</string><fret>0</fret></frame-note>
+        <frame-note><string>4</string><fret>5</fret><barre type="start"/></frame-note>
+        <frame-note><string>3</string><fret>7</fret><fingering>3</fingering></frame-note>
+        <frame-note><string>2</string><fret>5</fret><fingering>1</fingering><barre type="stop"/></frame-note>
+        <frame-note><string>1</string><fret>5</fret></frame-note>
+      </frame>
+    </harmony>
+    <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+  </measure></part>
+</score-partwise>
+''';
+    const diagram = ChordDiagram([5, 5, 7, 5, 0, -1],
+        fingers: [null, 1, 3, null, null, null],
+        baseFret: 5,
+        fretSpan: 3,
+        barreFret: 5,
+        barreStrings: (1, 3));
+
+    void check(Score score) {
+      final id = score.measures.single.elements.single.id!;
+      expect(chordName(score.chordSymbols.single), 'F');
+      expect(score.chordSymbols.single.elementId, id);
+      expect(score.chordDiagrams.single, PlacedChordDiagram(id, diagram));
+    }
+
+    final imported = scoreFromMusicXml(xml);
+    check(imported);
+    final exported = scoreToMusicXml(imported);
+    expect(RegExp(r'<harmony>').allMatches(exported), hasLength(1));
+    expect(exported, contains('<frame-frets>3</frame-frets>'));
+    expect(exported,
+        contains('<string>4</string><fret>5</fret><barre type="start"/>'));
+    expect(exported, contains('<fingering>1</fingering><barre type="stop"/>'));
+    check(scoreFromMusicXml(exported));
+    final parts =
+        multiPartScoreFromMusicXml(multiPartToMusicXml(MultiPartScore([
+      Score.simple(timeSignature: TimeSignature.fourFour, notes: 'e5:w'),
+      imported,
     ]))).parts;
     expect(parts.first.chordDiagrams, isEmpty);
     check(parts.last);

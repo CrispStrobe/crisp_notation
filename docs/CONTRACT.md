@@ -245,8 +245,16 @@ When identifying a chord, the barré fret supplies any missing fret
 inside that range. Explicit frets and muted courses take precedence.
 MEI export writes grids as local `chordDef` entries and references them
 from their anchors. A grid preserves frets, fingers, its base fret, and
-barré endpoints. Import calculates the displayed row count from the
-frets. MusicXML export carries the chord name when available.
+barré endpoints. MEI import calculates the displayed row count from the
+frets.
+
+MusicXML reads and writes fretboard diagrams as a `frame` inside
+`harmony`. The frame carries string count, row count, base fret, open
+and muted strings, frets, and numeric fingering. A frame needs at least
+one played string. A diagram can carry one barré. MusicXML encodes its
+endpoints on frame notes at the barré fret. Diagrams attach to score
+events. A harmony's offset between events is retained on its chord
+symbol.
 
 MEI tablature notes and `tabGrp` groups use the same staff tuning. A
 group imports as one simultaneous pitched event with its written

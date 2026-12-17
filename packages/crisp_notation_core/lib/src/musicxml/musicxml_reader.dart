@@ -837,6 +837,7 @@ class _PartReader {
   final _hairpins = <Hairpin>[];
   final _lyrics = <Lyric>[];
   final _annotations = <Annotation>[];
+  final _chordDiagrams = <PlacedChordDiagram>[];
   final _chordSymbols = <ChordSymbol>[];
   final _jazzMarks = <JazzMark>[];
   final _figuredBass = <FiguredBass>[];
@@ -1092,6 +1093,7 @@ class _PartReader {
       for (final d in _dynamics) d.elementId,
       for (final h in _hairpins) ...[h.startId, h.endId],
       for (final c in _chordSymbols) c.elementId,
+      for (final d in _chordDiagrams) d.elementId,
     };
     for (var k = 0; k < _measures.length; k++) {
       final m = _measures[k];
@@ -1209,6 +1211,7 @@ class _PartReader {
       lyrics: _lyrics,
       annotations: _annotations,
       chordSymbols: _chordSymbols,
+      chordDiagrams: _chordDiagrams,
       ottavas: _ottavas,
       glissandos: _glissandos,
       portamentos: _portamentos,
@@ -1445,20 +1448,26 @@ class _PartReader {
         ChordSymbolKind quality,
         Pitch? bass,
         List<ChordDegree> degrees,
-      }),
-      Fraction
+      })?,
+      Fraction,
+      ChordDiagram?
     )>[];
     void bindPendingChords((String, Fraction) Function(Fraction) anchorAt) {
-      for (final (chord, onset) in pendingChords) {
+      for (final (chord, onset, diagram) in pendingChords) {
         final (id, anchorOnset) = anchorAt(onset);
-        _chordSymbols.add(ChordSymbol(
-          id,
-          chord.root,
-          chord.quality,
-          bass: chord.bass,
-          offset: onset - anchorOnset,
-          degrees: chord.degrees,
-        ));
+        if (chord != null) {
+          _chordSymbols.add(ChordSymbol(
+            id,
+            chord.root,
+            chord.quality,
+            bass: chord.bass,
+            offset: onset - anchorOnset,
+            degrees: chord.degrees,
+          ));
+        }
+        if (diagram != null) {
+          _chordDiagrams.add(PlacedChordDiagram(id, diagram));
+        }
       }
       pendingChords.clear();
     }
@@ -1893,9 +1902,17 @@ class _PartReader {
           }
         case 'harmony':
           if (!_isForStaff(node)) break;
-          if (_chordSymbolOf(node) case final chord?) {
+          final chord = _chordSymbolOf(node);
+          final frame = node.child('frame');
+          final diagram = frame == null
+              ? null
+              : _readChordFrame(frame,
+                  name: chord == null
+                      ? node.child('kind')?.attributes['text']
+                      : null);
+          if (chord != null || diagram != null) {
             final onset = positionWithOffset(node.child('offset'));
-            pendingChords.add((chord, onset * Fraction(1, 4)));
+            pendingChords.add((chord, onset * Fraction(1, 4), diagram));
           }
         case 'figured-bass':
           pendingFigures = [
@@ -3395,6 +3412,63 @@ class _PartReader {
         );
       }
     }
+  }
+
+  static ChordDiagram? _readChordFrame(XmlNode frame, {String? name}) {
+    final strings = int.tryParse(frame.childText('frame-strings') ?? '');
+    final rows = int.tryParse(frame.childText('frame-frets') ?? '');
+    final first = int.tryParse(frame.childText('first-fret') ?? '') ?? 1;
+    if (strings == null ||
+        strings < 1 ||
+        strings > 32 ||
+        rows == null ||
+        rows < 1 ||
+        rows > 36 ||
+        first < 1) {
+      return null;
+    }
+    final frets = List<int>.filled(strings, -1);
+    final fingers = List<int?>.filled(strings, null);
+    final starts = <int, int>{};
+    final stops = <int, int>{};
+    for (final note in frame.childrenNamed('frame-note')) {
+      final string = int.tryParse(note.childText('string') ?? '');
+      final fret = int.tryParse(note.childText('fret') ?? '');
+      if (string == null ||
+          string < 1 ||
+          string > strings ||
+          fret == null ||
+          (fret != 0 && (fret < first || fret - first >= rows))) {
+        return null;
+      }
+      final index = string - 1;
+      frets[index] = fret;
+      fingers[index] = int.tryParse(note.childText('fingering') ?? '');
+      switch (note.child('barre')?.attributes['type']) {
+        case 'start':
+          starts[fret] = index;
+        case 'stop':
+          stops[fret] = index;
+      }
+    }
+    if (frets.every((fret) => fret < 0)) return null;
+    int? barreFret;
+    (int, int)? barreStrings;
+    for (final entry in starts.entries) {
+      final end = stops[entry.key];
+      if (entry.key == 0 || end == null || entry.value == end) continue;
+      barreFret = entry.key;
+      final range = entry.value < end ? (entry.value, end) : (end, entry.value);
+      if (range != (0, strings - 1)) barreStrings = range;
+      break;
+    }
+    return ChordDiagram(frets,
+        name: name == '' ? null : name,
+        fingers: fingers.any((finger) => finger != null) ? fingers : null,
+        baseFret: first,
+        fretSpan: rows,
+        barreFret: barreFret,
+        barreStrings: barreStrings);
   }
 
   /// Parses a `<harmony>` into a structured chord (root/quality/bass); null if

@@ -792,6 +792,15 @@ class _PartWriter {
     }
     return map;
   }();
+  late final Map<String, List<ChordDiagram>> _diagramsById = () {
+    final map = <String, List<ChordDiagram>>{};
+    for (final placed in score.chordDiagrams) {
+      if (placed.diagram.frets.any((fret) => fret >= 0)) {
+        (map[placed.elementId] ??= []).add(placed.diagram);
+      }
+    }
+    return map;
+  }();
   late final Map<String, List<DynamicMarking>> _dynamicsById = () {
     final map = <String, List<DynamicMarking>>{};
     for (final marking in score.dynamics) {
@@ -1276,6 +1285,8 @@ class _PartWriter {
                 line: change || _pedalChanges.contains(pedal.endId));
           }
         }
+        final placedDiagrams = _diagramsById[id];
+        final diagrams = placedDiagrams?.toList() ?? const <ChordDiagram>[];
         for (final chord in _chordSymbolsById[id] ?? const <ChordSymbol>[]) {
           out.write('      <harmony><root>'
               '<root-step>${chord.root.step.name.toUpperCase()}</root-step>');
@@ -1297,6 +1308,11 @@ class _PartWriter {
                 '<degree-alter>${d.alter}</degree-alter>'
                 '<degree-type>${d.type.name}</degree-type></degree>');
           }
+          if (chord.offset == Fraction.zero) {
+            final index =
+                diagrams.indexWhere((diagram) => diagram.name == null);
+            if (index >= 0) _writeChordFrame(out, diagrams.removeAt(index));
+          }
           // A chord between two notes: `<offset>` counts divisions from the
           // note the harmony stands before, and `sound` says the chord is
           // heard there too, not only drawn there.
@@ -1304,6 +1320,13 @@ class _PartWriter {
             final divs = chord.offset * Fraction(4 * divisions, 1);
             out.write('<offset sound="yes">${divs.numerator}</offset>');
           }
+          out.writeln('</harmony>');
+        }
+        for (final diagram in diagrams) {
+          final label = _escape(diagram.name ?? '');
+          out.write(
+              '      <harmony><function/><kind text="$label">none</kind>');
+          _writeChordFrame(out, diagram);
           out.writeln('</harmony>');
         }
         for (final annotation in _annotationsById[id] ?? const <Annotation>[]) {
@@ -1694,6 +1717,36 @@ class _PartWriter {
     'n': 'natural',
     '♮': 'natural',
   };
+  static void _writeChordFrame(StringBuffer out, ChordDiagram diagram) {
+    final size = diagram.frets.length;
+    final (first, last) = diagram.barreStrings ?? (0, size - 1);
+    final barre = diagram.barreFret;
+    final hasBarre = barre != null &&
+        barre > 0 &&
+        first >= 0 &&
+        first < last &&
+        last < size &&
+        diagram.frets[first] == barre &&
+        diagram.frets[last] == barre;
+    out.write('<frame unplayed="x"><frame-strings>$size</frame-strings>'
+        '<frame-frets>${diagram.fretSpan}</frame-frets>'
+        '<first-fret>${diagram.baseFret}</first-fret>');
+    final fingers = diagram.fingers ?? const <int?>[];
+    for (var index = size - 1; index >= 0; index--) {
+      final fret = diagram.frets[index];
+      if (fret < 0) continue;
+      out.write('<frame-note><string>${index + 1}</string><fret>$fret</fret>');
+      final finger = index < fingers.length ? fingers[index] : null;
+      if (finger != null) out.write('<fingering>$finger</fingering>');
+      if (hasBarre && (index == first || index == last)) {
+        final type = index == last ? 'start' : 'stop';
+        out.write('<barre type="$type"/>');
+      }
+      out.write('</frame-note>');
+    }
+    out.write('</frame>');
+  }
+
   static String _figureXml(String figure) {
     if (figure.isEmpty) return '<figure/>';
     final hasExtension = figure.endsWith('_');
