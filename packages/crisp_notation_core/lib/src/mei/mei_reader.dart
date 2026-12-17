@@ -1471,12 +1471,17 @@ class _MeiReader {
     var count = tuning.keys.fold(0, (a, b) => a > b ? a : b);
     final frets = <int, int>{};
     final fingers = <int, int>{};
+    final memberCourses = <String, int>{};
     for (final node in definition.childrenNamed('chordMember')) {
       final member = _resolveChordCopy(node);
       if (member == null) return null;
+      final course = _tabCourse(member);
+      final memberId = node.attributes['xml:id'];
+      if (course != null && memberId != null) {
+        memberCourses[memberId] = course;
+      }
       final value = member.attributes['tab.fret'];
       if (value == null) continue;
-      final course = _tabCourse(member);
       final fret = value == 'x' ? -1 : _tabFret(value);
       if (course == null || fret == null || frets.containsKey(course)) {
         return null;
@@ -1488,10 +1493,23 @@ class _MeiReader {
         fingers[course] = finger;
       }
     }
+    final barre = _readDiagramBarre(definition, memberCourses);
+    if (barre != null) {
+      if (barre.lastCourse > count) count = barre.lastCourse;
+      if (count > 32) return null;
+      for (var course = barre.firstCourse;
+          course <= barre.lastCourse;
+          course++) {
+        frets.putIfAbsent(course, () => barre.fret);
+      }
+    }
     // A grid allocates one column per course, including courses omitted from
     // the shape. Limit the rendering size independently of MIDI inference.
     if (frets.isEmpty || count > 32) return null;
-    final stopped = frets.values.where((fret) => fret > 0).toList()..sort();
+    final stopped = [
+      ...frets.values.where((fret) => fret > 0),
+      if (barre != null) barre.fret,
+    ]..sort();
     final position = int.tryParse(definition.attributes['tab.pos'] ?? '');
     final first = stopped.firstOrNull ?? 1;
     final last = stopped.lastOrNull ?? 1;
@@ -1508,9 +1526,33 @@ class _MeiReader {
       List.generate(count, (i) => frets[i + 1] ?? -1),
       baseFret: baseFret,
       fretSpan: rows > 4 ? rows : 4,
+      barreFret: barre?.fret,
+      barreStrings:
+          barre == null ? null : (barre.firstCourse - 1, barre.lastCourse - 1),
       fingers:
           fingers.isEmpty ? null : List.generate(count, (i) => fingers[i + 1]),
     );
+  }
+
+  static ({int fret, int firstCourse, int lastCourse})? _readDiagramBarre(
+      XmlNode definition, Map<String, int> memberCourses) {
+    for (final barre in definition.childrenNamed('barre')) {
+      final first = memberCourses[_localChordId(barre.attributes['startid'])];
+      final last = memberCourses[_localChordId(barre.attributes['endid'])];
+      final fret =
+          _tabFret(barre.attributes['tab.fret'] ?? barre.attributes['fret']);
+      if (first == null ||
+          last == null ||
+          first == last ||
+          fret == null ||
+          fret == 0) {
+        continue;
+      }
+      return first < last
+          ? (fret: fret, firstCourse: first, lastCourse: last)
+          : (fret: fret, firstCourse: last, lastCourse: first);
+    }
+    return null;
   }
 
   static String? _localChordId(String? reference) {

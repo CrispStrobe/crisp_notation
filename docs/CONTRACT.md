@@ -238,7 +238,9 @@ MEI `harm` entries can import the referenced fretboard grid as a
 `PlacedChordDiagram`. Use `rendgrid="grid"` or `"gridtext"` to
 request a grid. An unlabeled reference also supplies a grid when
 its definition has numeric frets. The diagram uses its event anchor,
-course order, open or muted marks, finger numbers, and base fret.
+course order, open or muted marks, finger numbers, and base fret. A
+valid `barre` uses its referenced chord members as the inclusive
+course endpoints. Import keeps the first valid barré in each grid.
 MEI and MusicXML export carry the chord name when available.
 
 MEI tablature notes and `tabGrp` groups use the same staff tuning. A

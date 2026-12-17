@@ -77,6 +77,54 @@ void main() {
     expect(dots(layout), hasLength(3));
   });
 
+  test('MEI partial barre covers its courses and leaves outside dots', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/></staffGrp>
+      <chordTable><chordDef xml:id="shape" tab.pos="5">
+        <chordMember tab.course="1" tab.fret="5"/>
+        <chordMember xml:id="near" tab.course="2"/>
+        <chordMember tab.course="3" tab.fret="7"/>
+        <chordMember xml:id="far" tab.course="4"/>
+        <chordMember tab.course="5" tab.fret="o"/>
+        <chordMember tab.course="6" tab.fret="x"/>
+        <barre startid="#missing" endid="#near" fret="5"/>
+        <barre startid="#far" endid="#near" fret="5"/>
+      </chordDef></chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="e" oct="3" dur="1"/></layer></staff>
+      <harm tstamp="1" chordref="#shape" rendgrid="grid"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(xml);
+    final diagram = score.chordDiagrams.single.diagram;
+    expect(diagram.barreFret, 5);
+    expect(diagram.barreStrings, (1, 3));
+    expect(diagram.frets, [5, 5, 7, 5, 0, -1]);
+
+    final layout = layoutChordDiagram(diagram, settings);
+    final lines = layout.primitives.whereType<LinePrimitive>();
+    final barre = lines.singleWhere((line) =>
+        line.round && line.from.y == line.to.y && line.from.x != line.to.x);
+    final courses = lines
+        .where((line) => line.from.x == line.to.x && !line.round)
+        .map((line) => line.from.x)
+        .toList()
+      ..sort();
+    expect(barre.from.x, courses[2]);
+    expect(barre.to.x, courses[4]);
+    final markers = dots(layout);
+    expect(markers, hasLength(2));
+    expect(
+        markers.any(
+            (dot) => dot.from.x == courses[5] && dot.from.y == barre.from.y),
+        isTrue);
+  });
+
   test('finger numbers render below the grid', () {
     final layout = layoutChordDiagram(
       const ChordDiagram([0, 1, 0, 2, 3, -1],

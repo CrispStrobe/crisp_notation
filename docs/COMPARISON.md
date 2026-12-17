@@ -134,7 +134,8 @@ to subsequent chord references on the affected staff. The same tuning
 resolution converts MEI tablature notes and fret groups to pitches and
 written rhythms for standard notation. Tab rendering also uses the
 original courses when the rendering tuning matches. Referenced MEI
-fretboard grids can be drawn above the corresponding notes.
+fretboard grids can be drawn above the corresponding notes, including
+barrés across a defined range of courses.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)
 
 MEI import also resolves timestamped figured bass to its staff and layer,

@@ -853,7 +853,7 @@ class TabVoicing {
 /// fret of the top row (1 draws the nut); [fretSpan] the number of rows shown.
 /// Optional [name] labels it, [fingers] annotates finger numbers per string
 /// (parallel to [frets]; a null entry draws none), and [barreFret] draws a
-/// barre across all strings at that fret.
+/// barre at that fret over [barreStrings] or across the whole grid.
 class ChordDiagram {
   /// Fret per string in tuning order (0 = open, -1 = muted, n = fretted).
   final List<int> frets;
@@ -870,8 +870,11 @@ class ChordDiagram {
   /// Number of fret rows drawn.
   final int fretSpan;
 
-  /// Fret of a barre across all strings, or null.
+  /// Fret of a barre, or null.
   final int? barreFret;
+
+  /// Inclusive barre endpoints in tuning order (0 = top tab line).
+  final (int, int)? barreStrings;
 
   /// Creates a chord diagram.
   const ChordDiagram(
@@ -881,6 +884,7 @@ class ChordDiagram {
     this.baseFret = 1,
     this.fretSpan = 4,
     this.barreFret,
+    this.barreStrings,
   });
 
   @override
@@ -891,7 +895,8 @@ class ChordDiagram {
       _nIntListEq(other.fingers, fingers) &&
       other.baseFret == baseFret &&
       other.fretSpan == fretSpan &&
-      other.barreFret == barreFret;
+      other.barreFret == barreFret &&
+      other.barreStrings == barreStrings;
 
   @override
   int get hashCode => Object.hash(
@@ -901,6 +906,7 @@ class ChordDiagram {
         baseFret,
         fretSpan,
         barreFret,
+        barreStrings,
       );
 
   @override

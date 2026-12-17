@@ -100,9 +100,16 @@ ScoreLayout layoutChordDiagram(ChordDiagram diagram, LayoutSettings settings) {
   // A barre (drawn instead of the individual dots on that fret).
   final barreRow =
       diagram.barreFret == null ? -1 : diagram.barreFret! - diagram.baseFret;
-  if (barreRow >= 0 && barreRow < diagram.fretSpan) {
+  final (barreStart, barreEnd) = diagram.barreStrings ?? (0, n - 1);
+  final showBarre = barreRow >= 0 &&
+      barreRow < diagram.fretSpan &&
+      barreStart >= 0 &&
+      barreStart < barreEnd &&
+      barreEnd < n;
+  if (showBarre) {
     final y = (barreRow + 0.5) * _fretGap;
-    primitives.add(LinePrimitive(Point(ox, y), Point(ox + gridW, y),
+    primitives.add(LinePrimitive(
+        Point(xOf(barreEnd), y), Point(xOf(barreStart), y),
         thickness: 0.55, round: true));
   }
 
@@ -119,7 +126,9 @@ ScoreLayout layoutChordDiagram(ChordDiagram diagram, LayoutSettings settings) {
     }
     final row = fret - diagram.baseFret;
     if (row < 0 || row >= diagram.fretSpan) continue;
-    if (row == barreRow) continue; // covered by the barre
+    if (showBarre && row == barreRow && i >= barreStart && i <= barreEnd) {
+      continue; // covered by the barre
+    }
     final y = (row + 0.5) * _fretGap;
     // A round-capped zero-length line renders as a filled fingering dot.
     primitives.add(
