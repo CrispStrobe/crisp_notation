@@ -216,12 +216,16 @@ writes the canonical chord name as text. An entry without inline text can
 reference a local `chordDef` with `chordref`. Import uses a parseable
 definition label or identifies a chord from written pitches. A member
 with `inth` can supply a simple or compound interval above the lowest
-named pitch. This needs an explicit bass pitch in the definition. Import follows local
-`copyof` chains on definitions and chord members. A missing target,
-wrong element type, external reference, or cycle leaves the chord
-unresolved.
-Import resolves local references and stores the chord symbol with its
-harmonic bass.
+named pitch. Import follows local `copyof` chains on definitions and
+chord members. A missing target, wrong element type, external reference,
+or cycle leaves the chord unresolved.
+
+A fretted member uses `tab.course` (or legacy `tab.string`) and
+`tab.fret` with the initial staff definition's `tuning`. Import accepts
+numbered pitches on `course` and the `guitar.standard` preset. Open
+courses retain their written spelling. Fretted pitches use the default
+MIDI spelling.
+
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the
 remaining time in whole notes. Export resolves positive and negative

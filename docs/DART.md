@@ -127,7 +127,8 @@ MEI functions above to preserve staff assignments. Styled chord labels
 import as structured chord symbols, including SMuFL accidentals and
 chord-quality signs. A local MEI chord definition can name the chord
 or spell its notes as pitches and intervals above a named bass. Local
-`copyof` references can reuse definitions or chord members. An MEI
+`copyof` references can reuse definitions or chord members. A fretted
+definition can supply the pitches through the staff’s tuning. An MEI
 chord timestamp becomes a `ChordSymbol.offset` relative to the event
 in its layer. MEI
 export writes a displaced chord as a beat timestamp and can move it to

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Identify MEI chord shapes from fretted courses and the staff tuning.
 - Resolve local MEI copies of chord definitions and chord members.
 - Identify MEI chord definitions with intervals above a named bass.
 - Import MEI chord references from local definitions with names or written pitches.

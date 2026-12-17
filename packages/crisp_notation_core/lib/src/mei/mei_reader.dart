@@ -31,6 +31,7 @@ import '../theory/key_signature.dart';
 import '../theory/pitch.dart';
 import '../theory/tempo.dart';
 import '../theory/time_signature.dart';
+import '../theory/tuning.dart';
 import 'mei_timing.dart';
 
 const _durBases = {
@@ -698,6 +699,7 @@ class _MeiReader {
   Clef _clef = Clef.treble;
   KeySignature _key = const KeySignature(0);
   TimeSignature? _time;
+  Map<int, Pitch> _openCourses = const {};
 
   String _newId() => 'e${_nextId++}';
 
@@ -705,8 +707,7 @@ class _MeiReader {
     final scoreDef = score.child('scoreDef');
     // The staffDef for this staff: match `@n`, falling back to the Nth in
     // document order (and to the sole staffDef for a single-staff document).
-    final staffDefs =
-        scoreDef == null ? const <XmlNode>[] : _staffDefs(scoreDef);
+    final staffDefs = _staffDefs(scoreDef ?? score);
     final XmlNode? staffDef = staffDefs.isEmpty
         ? null
         : staffDefs.firstWhere((d) => d.attributes['n'] == '$staffN',
@@ -714,6 +715,7 @@ class _MeiReader {
                 ? staffDefs[staffN - 1]
                 : staffDefs.first);
     if (staffDef != null) {
+      _openCourses = _readOpenCourses(staffDef.child('tuning'));
       _clef = _clefFrom(staffDef, 'clef.shape', 'clef.line', 'clef.dis',
               'clef.dis.place') ??
           _clef;
@@ -1447,26 +1449,18 @@ class _MeiReader {
       final member = _resolveChordCopy(node);
       if (member == null) return null;
       if (member.attributes['tab.fret'] == 'x') continue;
-      if (member.attributes['pname'] == null &&
-          member.attributes['oct'] == null) {
-        final interval = member.attributes['inth'];
-        if (interval == null) return null;
+      if (member.attributes['inth'] case final interval?
+          when member.attributes['pname'] == null &&
+              member.attributes['oct'] == null) {
         intervals.add(interval);
         continue;
       }
-      final step = Step.values.asNameMap()[member.attributes['pname']];
-      final octave = int.tryParse(member.attributes['oct'] ?? '');
-      final accidental = member.attributes['accid.ges'];
-      final alter = accidental == null ? 0 : _accidAlters[accidental];
-      if (step == null ||
-          octave == null ||
-          octave < 0 ||
-          octave > 9 ||
-          alter == null ||
-          accidental == 'fff') {
-        return null;
-      }
-      pitches.add(Pitch(step, octave: octave, alter: alter));
+      final pitch =
+          member.attributes['pname'] != null || member.attributes['oct'] != null
+              ? _namedChordPitch(member, 'accid.ges')
+              : _frettedChordPitch(member);
+      if (pitch == null) return null;
+      pitches.add(pitch);
     }
     if (pitches.isEmpty) return null;
     if (intervals.isNotEmpty) {
@@ -1480,6 +1474,57 @@ class _MeiReader {
     }
     final name = chordSymbolFor(pitches);
     return name == null ? null : parseChordName(name);
+  }
+
+  static Map<int, Pitch> _readOpenCourses(XmlNode? tuning) {
+    if (tuning == null) return const {};
+    final courses = <int, Pitch>{};
+    if (tuning.attributes['tuning.standard'] == 'guitar.standard') {
+      for (final (index, pitch) in Tuning.standardGuitar.strings.indexed) {
+        courses[index + 1] = pitch;
+      }
+    }
+    for (final course in tuning.childrenNamed('course')) {
+      final number = int.tryParse(course.attributes['n'] ?? '');
+      if (number == null || number < 1) continue;
+      final pitch = _namedChordPitch(course, 'accid');
+      if (pitch == null) {
+        courses.remove(number);
+      } else {
+        courses[number] = pitch;
+      }
+    }
+    return courses;
+  }
+
+  static Pitch? _namedChordPitch(XmlNode node, String accidentalAttribute) {
+    final step = Step.values.asNameMap()[node.attributes['pname']];
+    final octave = int.tryParse(node.attributes['oct'] ?? '');
+    final accidental = node.attributes[accidentalAttribute];
+    final alter = accidental == null ? 0 : _accidAlters[accidental];
+    if (step == null ||
+        octave == null ||
+        octave < 0 ||
+        octave > 9 ||
+        alter == null ||
+        accidental == 'fff') {
+      return null;
+    }
+    return Pitch(step, octave: octave, alter: alter);
+  }
+
+  Pitch? _frettedChordPitch(XmlNode member) {
+    final course =
+        member.attributes['tab.course'] ?? member.attributes['tab.string'];
+    final open = _openCourses[int.tryParse(course ?? '')];
+    if (open == null) return null;
+    final value = member.attributes['tab.fret'];
+    final fret = value == 'o' ? 0 : int.tryParse(value ?? '');
+    if (fret == null || fret < 0) return null;
+    if (fret == 0) return open;
+    final highestMidi = const Pitch(Step.b, octave: 9).midiNumber;
+    if (fret > highestMidi - open.midiNumber) return null;
+    return Pitch.fromMidi(open.midiNumber + fret);
   }
 
   static final _chordMemberInterval = RegExp(r'^([AdMmP])([1-9][0-9]*)$');

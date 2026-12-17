@@ -623,6 +623,67 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI identifies fretted chord definitions using each staff tuning', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp>
+        <staffDef n="1" lines="5"><tuning tuning.standard="guitar.standard"/></staffDef>
+        <staffDef n="2" lines="5">
+          <tuning>
+            <course n="5" pname="a" oct="2" accid="f"/>
+            <course n="3" pname="g" oct="3" accid="f"/>
+            <course n="1" pname="e" oct="4" accid="f"/>
+            <course n="4" pname="d" oct="3" accid="f"/>
+            <course n="2" pname="b" oct="3" accid="f"/>
+          </tuning>
+        </staffDef>
+        <staffDef n="3" lines="5"/>
+      </staffGrp>
+      <chordTable>
+        <chordDef xml:id="shape">
+          <chordMember tab.course="1" tab.fret="0"/>
+          <chordMember tab.course="2" tab.fret="1"/>
+          <chordMember tab.course="3" tab.fret="o"/>
+          <chordMember tab.course="4" tab.fret="2"/>
+          <chordMember tab.string="5" tab.fret="3"/>
+          <chordMember tab.course="6" tab.fret="x"/>
+        </chordDef>
+        <chordDef xml:id="missingCourse">
+          <chordMember tab.course="2" tab.fret="1"/>
+          <chordMember tab.course="3" tab.fret="0"/>
+          <chordMember tab.course="4" tab.fret="2"/>
+          <chordMember tab.course="8" tab.fret="1"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <staff n="2"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <staff n="3"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <harm staff="1" tstamp="1" chordref="#shape"/>
+      <harm staff="2" tstamp="1.5" chordref="#shape"/>
+      <harm staff="3" tstamp="1" chordref="#shape"/>
+      <harm staff="1" tstamp="2" chordref="#missingCourse"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(MultiPartScore score) {
+      final [standard, custom, untuned] = score.parts;
+      expect(standard.chordSymbols.map(chordName), ['C']);
+      expect(custom.chordSymbols.map(chordName), ['B']);
+      expect(custom.chordSymbols.single.offset, Fraction(1, 8));
+      expect(untuned.chordSymbols, isEmpty);
+    }
+
+    final score = multiPartScoreFromMei(xml);
+    check(score);
+    expect(scoreFromMei(xml).chordSymbols.map(chordName), ['C']);
+    check(multiPartScoreFromMei(multiPartToMei(score)));
+    check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(
