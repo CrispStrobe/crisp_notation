@@ -234,6 +234,13 @@ pitches to courses in list order. A definition’s list takes precedence
 over the staff tuning. A legacy staff list supplies the tuning when the
 staff has no `tuning` element.
 
+MEI `harm` entries can import the referenced fretboard grid as a
+`PlacedChordDiagram`. Use `rendgrid="grid"` or `"gridtext"` to
+request a grid. An unlabeled reference also supplies a grid when
+its definition has numeric frets. The diagram uses its event anchor,
+course order, open or muted marks, finger numbers, and base fret.
+MEI and MusicXML export carry the chord name when available.
+
 MEI tablature notes and `tabGrp` groups use the same staff tuning. A
 group imports as one simultaneous pitched event with its written
 duration. Muted or unresolved members contribute no pitch. An event

@@ -909,6 +909,51 @@ void main() {
     check(scoreFromMusicXml(scoreToMusicXml(score)));
   });
 
+  test('MEI keeps referenced fretboard grids on their event anchors', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"/><staffDef n="2" lines="5"/></staffGrp>
+      <chordTable>
+        <chordDef xml:id="shape" tab.pos="5">
+          <chordMember tab.course="1" tab.fret="o"/>
+          <chordMember tab.course="2" tab.fret="6" tab.fing="2"/>
+          <chordMember tab.course="3" tab.fret="7" tab.fing="3"/>
+          <chordMember tab.string="5" tab.fret="5" tab.fing="1"/>
+          <chordMember tab.course="6" tab.fret="x"/>
+        </chordDef>
+        <chordDef xml:id="alias" copyof="#shape"/>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <staff n="2"><layer n="1">
+        <note pname="e" oct="3" dur="4"/>
+        <note xml:id="second" pname="f" oct="3" dur="4"/>
+        <note pname="g" oct="3" dur="4"/><note pname="a" oct="3" dur="4"/>
+      </layer></staff>
+      <harm staff="2" tstamp="1.5" chordref="#alias"/>
+      <harm startid="#second" chordref="#shape" rendgrid="gridtext">Dm</harm>
+      <harm staff="2" tstamp="3" chordref="#shape" rendgrid="text">G7</harm>
+      <harm staff="2" tstamp="4" chordref="#shape" rendgrid="grid"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final [upper, lower] = multiPartScoreFromMei(xml).parts;
+    final notes = lower.measures.single.elements;
+    expect(upper.chordDiagrams, isEmpty);
+    expect(lower.chordSymbols.map(chordName), ['Dm', 'G7']);
+    expect(lower.chordDiagrams.map((diagram) => diagram.elementId),
+        [notes[0].id, notes[1].id, notes[3].id]);
+    for (final diagram in lower.chordDiagrams) {
+      expect(
+          diagram.diagram,
+          const ChordDiagram([0, 6, 7, -1, 5, -1],
+              fingers: [null, 2, 3, null, 1, null], baseFret: 5));
+    }
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

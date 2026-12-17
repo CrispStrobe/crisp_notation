@@ -130,7 +130,8 @@ or spell its notes as pitches and intervals above a named bass. Local
 `copyof` references can reuse definitions or chord members. A fretted
 definition can supply the pitches through the staff’s tuning or its own
 legacy course list. Named MEI guitar and lute presets also supply the
-open pitches. A tuning update applies to later chord references on
+open pitches. A referenced MEI fretboard shape is available in
+`Score.chordDiagrams` for staff and tablature layout. A tuning update applies to later chord references on
 the same staff. MEI tablature notes and simultaneous fret groups import
 as pitched score events, so the resulting `Score` can go to standard
 notation layout or a pitched export. Imported string choices are

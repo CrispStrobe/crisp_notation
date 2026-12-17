@@ -855,6 +855,12 @@ class _MeiReader {
       cueNoteIds: [
         for (final c in _cueNoteIds) _xmlIdToId[c] ?? c,
       ],
+      chordDiagrams: [
+        for (final (diagram, resolved) in _chordDiagrams)
+          if ((resolved ? diagram.elementId : _xmlIdToId[diagram.elementId])
+              case final id?)
+            PlacedChordDiagram(id, diagram.diagram),
+      ],
       tabVoicings: _tabVoicings,
       glissandos: glissandos,
       chordSymbols: _resolvedHarmony(measures, leadingTime),
@@ -893,6 +899,7 @@ class _MeiReader {
   final _arpeggios = <String, Arpeggio>{};
   final _cueNoteIds = <String>[];
   final _tabVoicings = <TabVoicing>[];
+  final _chordDiagrams = <(PlacedChordDiagram, bool resolved)>[];
   final _figuredBass = <(FiguredBass, bool resolved)>[];
 
   /// MEI's `@head.shape` back to the model's shape.
@@ -1384,8 +1391,17 @@ class _MeiReader {
         continue;
       }
 
-      final parsed = _parseHarmonyLabel(control);
-      if (parsed == null) continue;
+      final mode = control.attributes['rendgrid'];
+      final id = _localChordId(control.attributes['chordref']);
+      final label = _chordLabel(control);
+      final parsed = _parseHarmonyLabel(label, id);
+      final diagram = id != null &&
+              (mode == 'grid' ||
+                  mode == 'gridtext' ||
+                  (mode == null && (label?.trim().isEmpty ?? false)))
+          ? _readChordDiagram(id)
+          : null;
+      if (parsed == null && diagram == null) continue;
       var anchorId = sourceId;
       var offset = Fraction.zero;
       if (_timedControlPosition(control, measure, allowGestural: true)
@@ -1399,7 +1415,13 @@ class _MeiReader {
           offset = position.onset - anchor.onset;
         }
       }
-      if (anchorId != null) {
+      if (anchorId != null && diagram != null) {
+        _chordDiagrams.add((
+          PlacedChordDiagram(anchorId, diagram),
+          sourceId == null,
+        ));
+      }
+      if (anchorId != null && parsed != null) {
         final duration = _harmonyDuration(control);
         final end = duration == null
             ? _endBeat(control.attributes['tstamp2']) ??
@@ -1418,8 +1440,7 @@ class _MeiReader {
     }
   }
 
-  ParsedChordName? _parseHarmonyLabel(XmlNode control) {
-    final label = _chordLabel(control);
+  ParsedChordName? _parseHarmonyLabel(String? label, String? id) {
     if (label == null) return null;
     final spelling = label
         .replaceAll(_chordLabelLineBreak, '')
@@ -1428,14 +1449,68 @@ class _MeiReader {
         .trim();
     if (spelling.isNotEmpty) return parseChordName(spelling);
 
-    final id = _localChordId(control.attributes['chordref']);
     if (id == null) return null;
     return _parsedChordDefinitions.putIfAbsent(id, () {
-      final definition = _chordDefinitionNodes[id];
-      if (definition == null || definition.name != 'chordDef') return null;
-      final source = _resolveChordCopy(definition);
-      return source == null ? null : _parseChordDefinition(source);
+      final definition = _referencedChordDefinition(id);
+      return definition == null ? null : _parseChordDefinition(definition);
     });
+  }
+
+  XmlNode? _referencedChordDefinition(String id) {
+    final node = _chordDefinitionNodes[id];
+    return node != null && node.name == 'chordDef'
+        ? _resolveChordCopy(node)
+        : null;
+  }
+
+  ChordDiagram? _readChordDiagram(String id) {
+    final definition = _referencedChordDefinition(id);
+    if (definition == null) return null;
+    final legacy = _legacyTuningOf(definition);
+    final tuning = legacy == null ? _openCourses : _readLegacyCourses(legacy);
+    var count = tuning.keys.fold(0, (a, b) => a > b ? a : b);
+    final frets = <int, int>{};
+    final fingers = <int, int>{};
+    for (final node in definition.childrenNamed('chordMember')) {
+      final member = _resolveChordCopy(node);
+      if (member == null) return null;
+      final value = member.attributes['tab.fret'];
+      if (value == null) continue;
+      final course = _tabCourse(member);
+      final fret = value == 'x' ? -1 : _tabFret(value);
+      if (course == null || fret == null || frets.containsKey(course)) {
+        return null;
+      }
+      frets[course] = fret;
+      if (course > count) count = course;
+      final finger = int.tryParse(member.attributes['tab.fing'] ?? '');
+      if (fret > 0 && finger != null && finger >= 1 && finger <= 4) {
+        fingers[course] = finger;
+      }
+    }
+    // A grid allocates one column per course, including courses omitted from
+    // the shape. Limit the rendering size independently of MIDI inference.
+    if (frets.isEmpty || count > 32) return null;
+    final stopped = frets.values.where((fret) => fret > 0).toList()..sort();
+    final position = int.tryParse(definition.attributes['tab.pos'] ?? '');
+    final first = stopped.firstOrNull ?? 1;
+    final last = stopped.lastOrNull ?? 1;
+    final baseFret = position != null &&
+            position > 0 &&
+            (stopped.isEmpty || position <= first)
+        ? position
+        : last <= 4
+            ? 1
+            : first;
+    final rows = last - baseFret + 1;
+    if (rows > 36) return null;
+    return ChordDiagram(
+      List.generate(count, (i) => frets[i + 1] ?? -1),
+      baseFret: baseFret,
+      fretSpan: rows > 4 ? rows : 4,
+      fingers:
+          fingers.isEmpty ? null : List.generate(count, (i) => fingers[i + 1]),
+    );
   }
 
   static String? _localChordId(String? reference) {
@@ -1639,13 +1714,17 @@ class _MeiReader {
   static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning) {
     final open = tuning[_tabCourse(member)];
     if (open == null) return null;
-    final value = member.attributes['tab.fret'];
-    final fret = value == 'o' ? 0 : int.tryParse(value ?? '');
-    if (fret == null || fret < 0) return null;
+    final fret = _tabFret(member.attributes['tab.fret']);
+    if (fret == null) return null;
     if (fret == 0) return open;
     final highestMidi = const Pitch(Step.b, octave: 9).midiNumber;
     if (fret > highestMidi - open.midiNumber) return null;
     return Pitch.fromMidi(open.midiNumber + fret);
+  }
+
+  static int? _tabFret(String? value) {
+    final fret = value == 'o' ? 0 : int.tryParse(value ?? '');
+    return fret != null && fret >= 0 ? fret : null;
   }
 
   static final _chordMemberInterval = RegExp(r'^([AdMmP])([1-9][0-9]*)$');
