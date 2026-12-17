@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export placed MEI fretboard diagrams with fingers and partial barrés.
 - Identify MEI chord shapes whose barrés supply missing frets.
 - Import and render partial barrés in MEI chord diagrams.
 - Import MEI chord grids with authored frets, fingering and position.

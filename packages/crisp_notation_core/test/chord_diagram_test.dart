@@ -125,6 +125,58 @@ void main() {
         isTrue);
   });
 
+  test('MEI exports diagrams with fingering and a partial barre', () {
+    const diagram = ChordDiagram([5, 5, 7, 5, 0, -1],
+        name: 'F & friends',
+        fingers: [1, null, 3, null, null, null],
+        baseFret: 5,
+        barreFret: 5,
+        barreStrings: (1, 3));
+    const fullBarre = ChordDiagram([1, 1, 2, 3, 3, 1], barreFret: 1);
+    final seed = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'f4:q a4:q c5:h');
+    final source = seed.copyWith(
+      measures: [
+        Measure([
+          (seed.measures.single.elements.first as NoteElement)
+              .copyWith(id: 'grid0'),
+          ...seed.measures.single.elements.skip(1),
+        ]),
+      ],
+      chordSymbols: const [
+        ChordSymbol('grid0', Pitch(Step.f), ChordSymbolKind.major),
+      ],
+      chordDiagrams: const [
+        PlacedChordDiagram('grid0', diagram),
+        PlacedChordDiagram('e1', diagram),
+        PlacedChordDiagram('e2', fullBarre),
+      ],
+    );
+
+    void check(Score score) {
+      final notes = score.measures.single.elements;
+      expect(score.chordSymbols.map(chordName), ['F']);
+      expect(score.chordDiagrams, [
+        PlacedChordDiagram(notes[0].id!, diagram),
+        PlacedChordDiagram(notes[1].id!, diagram),
+        PlacedChordDiagram(notes[2].id!, fullBarre),
+      ]);
+    }
+
+    final single = scoreToMei(source);
+    expect(RegExp(r'<chordDef ').allMatches(single), hasLength(2));
+    expect(RegExp('xml:id="grid0"').allMatches(single), hasLength(1));
+    expect(single, contains('label="F &amp; friends"'));
+    expect(single, contains('tab.course="6" tab.fing="x"'));
+    check(scoreFromMei(single));
+    final parts = multiPartScoreFromMei(multiPartToMei(MultiPartScore([
+      Score.simple(timeSignature: TimeSignature.fourFour, notes: 'e5:w'),
+      source,
+    ]))).parts;
+    expect(parts.first.chordDiagrams, isEmpty);
+    check(parts.last);
+  });
+
   test('finger numbers render below the grid', () {
     final layout = layoutChordDiagram(
       const ChordDiagram([0, 1, 0, 2, 3, -1],

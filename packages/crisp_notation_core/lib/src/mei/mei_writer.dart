@@ -105,6 +105,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
         '$pubStmt</fileDesc></meiHead>')
     ..writeln('  <music><body><mdiv><score>');
 
+  final diagrams = _chordDiagramControls([score]);
   // Leading scoreDef: key + meter on the scoreDef, clef on the staffDef.
   final (shape, line, dis, disPlace) = _clefParts(score.clef);
   final meterAttrs = score.timeSignature == null
@@ -120,6 +121,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
       'clef.shape="$shape" clef.line="$line"'
       '${dis == null ? '' : ' clef.dis="$dis" clef.dis.place="$disPlace"'}'
       '/></staffGrp>');
+  out.write(diagrams.table);
   out.writeln('    </scoreDef>');
   out.writeln('    <section>');
 
@@ -143,8 +145,15 @@ String scoreToMei(Score score, {String title = 'Music'}) {
       out.writeln(_endingTag(score.measures, m));
     }
     meter = score.measures[m].timeChange ?? meter;
-    _writeMeasure(out, score, m, lyricsById, meter?.beatUnit ?? 4,
-        pedalControls[m] ?? '', harmony[m] ?? '', spans);
+    _writeMeasure(
+        out,
+        score,
+        m,
+        lyricsById,
+        meter?.beatUnit ?? 4,
+        pedalControls[m] ?? '',
+        '${harmony[m] ?? ''}${diagrams.controls[m] ?? ''}',
+        spans);
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
   }
 
@@ -235,6 +244,8 @@ String multiPartToMei(MultiPartScore multiPart,
         '$pubStmt</fileDesc></meiHead>')
     ..writeln('  <music><body><mdiv><score>');
 
+  final diagrams =
+      _chordDiagramControls(parts, prefixIds: true, suppressed: crossSuppress);
   final meterAttrs = lead.timeSignature == null
       ? ''
       : ' ${_meterAttrs(lead.timeSignature!, dotted: true)}';
@@ -254,6 +265,7 @@ String multiPartToMei(MultiPartScore multiPart,
   }
   out
     ..writeln('      </staffGrp>')
+    ..write(diagrams.table)
     ..writeln('    </scoreDef>')
     ..writeln('    <section>');
 
@@ -339,6 +351,7 @@ String multiPartToMei(MultiPartScore multiPart,
       }
     }
     controls.write(harmony[m] ?? '');
+    controls.write(diagrams.controls[m] ?? '');
     if (master?.navigation != null) {
       controls.write('<repeatMark func="${master!.navigation!.name}"/>');
     }
@@ -697,6 +710,105 @@ void _writeFiguredBass(StringBuffer out, Score score, Set<String> measureIds,
     }
     out.write('</fb></harm>');
   }
+}
+
+({String table, Map<int, String> controls}) _chordDiagramControls(
+    List<Score> parts,
+    {bool prefixIds = false,
+    Set<String> suppressed = const {}}) {
+  if (parts.every((part) => part.chordDiagrams.isEmpty)) {
+    return (table: '', controls: const {});
+  }
+  final reserved = <String>{};
+  final anchors = <(int, String), int>{};
+  for (final (staff, part) in parts.indexed) {
+    final prefix = prefixIds ? 'p${staff}_' : '';
+    final diagramIds = {
+      for (final diagram in part.chordDiagrams) diagram.elementId
+    };
+    for (final (bar, measure) in part.measures.indexed) {
+      for (var voice = 0; voice < 4; voice++) {
+        for (final event in measure.voiceAt(voice)) {
+          final id = event.id;
+          if (id == null) continue;
+          reserved.add('$prefix$id');
+          if (diagramIds.contains(id) && !suppressed.contains(id)) {
+            anchors[(staff, id)] = bar;
+          }
+        }
+      }
+    }
+  }
+
+  var nextId = 0;
+  String newId() {
+    var id = 'grid${nextId++}';
+    while (reserved.contains(id)) {
+      id = 'grid${nextId++}';
+    }
+    return id;
+  }
+
+  final table = StringBuffer();
+  final definitions = <ChordDiagram, String>{};
+  final controls = <int, StringBuffer>{};
+  for (final (staff, part) in parts.indexed) {
+    final prefix = prefixIds ? 'p${staff}_' : '';
+    for (final placed in part.chordDiagrams) {
+      final bar = anchors[(staff, placed.elementId)];
+      if (bar == null || placed.diagram.frets.isEmpty) continue;
+      final diagram = placed.diagram;
+      final id = definitions.putIfAbsent(diagram, () {
+        final id = newId();
+        _writeChordDefinition(table, id, diagram, newId);
+        return id;
+      });
+      final anchor = _escape('$prefix${placed.elementId}');
+      final name = diagram.name;
+      final label = name == null ? '' : ' label="${_escape(name)}"';
+      (controls[bar] ??= StringBuffer()).write(
+          '<harm startid="#$anchor" chordref="#$id" rendgrid="grid"$label/>');
+    }
+  }
+  return (
+    table:
+        table.isEmpty ? '' : '      <chordTable>\n$table      </chordTable>\n',
+    controls: controls.map((bar, value) => MapEntry(bar, value.toString())),
+  );
+}
+
+void _writeChordDefinition(StringBuffer out, String id, ChordDiagram diagram,
+    String Function() newId) {
+  final (start, end) = diagram.barreStrings ?? (0, diagram.frets.length - 1);
+  final fret = diagram.barreFret;
+  final hasBarre = fret != null &&
+      fret > 0 &&
+      start >= 0 &&
+      start < end &&
+      end < diagram.frets.length;
+  final startId = hasBarre ? newId() : null;
+  final endId = hasBarre ? newId() : null;
+  out.writeln('        <chordDef xml:id="$id" tab.pos="${diagram.baseFret}">');
+  final fingers = diagram.fingers ?? const <int?>[];
+  for (final (index, position) in diagram.frets.indexed) {
+    final memberId = index == start
+        ? startId
+        : index == end
+            ? endId
+            : null;
+    final idAttr = memberId == null ? '' : ' xml:id="$memberId"';
+    final finger = index < fingers.length ? fingers[index] : null;
+    final fingering = finger == null ? '' : ' tab.fing="$finger"';
+    final stop =
+        position < 0 ? 'tab.fing="x"' : 'tab.fret="$position"$fingering';
+    out.writeln(
+        '          <chordMember$idAttr tab.course="${index + 1}" $stop/>');
+  }
+  if (hasBarre) {
+    out.writeln(
+        '          <barre startid="#$startId" endid="#$endId" fret="$fret"/>');
+  }
+  out.writeln('        </chordDef>');
 }
 
 Map<int, String> _harmonyControls(List<Score> parts, int measureCount,

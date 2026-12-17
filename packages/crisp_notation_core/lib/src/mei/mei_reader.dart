@@ -1399,7 +1399,8 @@ class _MeiReader {
               (mode == 'grid' ||
                   mode == 'gridtext' ||
                   (mode == null && (label?.trim().isEmpty ?? false)))
-          ? _readChordDiagram(id)
+          ? _readChordDiagram(id,
+              name: mode == 'grid' ? control.attributes['label'] : null)
           : null;
       if (parsed == null && diagram == null) continue;
       var anchorId = sourceId;
@@ -1465,7 +1466,7 @@ class _MeiReader {
 
   static const _maxDiagramCourses = 32;
 
-  ChordDiagram? _readChordDiagram(String id) {
+  ChordDiagram? _readChordDiagram(String id, {String? name}) {
     final definition = _referencedChordDefinition(id);
     if (definition == null) return null;
     final legacy = _legacyTuningOf(definition);
@@ -1477,7 +1478,7 @@ class _MeiReader {
     if (members == null) return null;
     for (final (_, member) in members) {
       final course = _tabCourse(member);
-      final value = member.attributes['tab.fret'];
+      final value = _memberFret(member);
       if (value == null) continue;
       final fret = value == 'x' ? -1 : _tabFret(value);
       if (course == null || fret == null || frets.containsKey(course)) {
@@ -1520,11 +1521,14 @@ class _MeiReader {
     if (rows > 36) return null;
     return ChordDiagram(
       List.generate(count, (i) => frets[i + 1] ?? -1),
+      name: name,
       baseFret: baseFret,
       fretSpan: rows > 4 ? rows : 4,
       barreFret: barre?.fret,
       barreStrings:
-          barre == null ? null : (barre.firstCourse - 1, barre.lastCourse - 1),
+          barre == null || (barre.firstCourse == 1 && barre.lastCourse == count)
+              ? null
+              : (barre.firstCourse - 1, barre.lastCourse - 1),
       fingers:
           fingers.isEmpty ? null : List.generate(count, (i) => fingers[i + 1]),
     );
@@ -1612,7 +1616,7 @@ class _MeiReader {
     for (final (_, member) in members) {
       final course = _tabCourse(member);
       final covered = remainingBarreCourses.remove(course);
-      if (member.attributes['tab.fret'] == 'x') continue;
+      if (_memberFret(member) == 'x') continue;
       if (member.attributes['inth'] case final interval?
           when member.attributes['pname'] == null &&
               member.attributes['oct'] == null) {
@@ -1783,11 +1787,11 @@ class _MeiReader {
   }
 
   static int _tabStringIndex(XmlNode note) =>
-      note.attributes['tab.fret'] == 'x' ? -1 : (_tabCourse(note) ?? 0) - 1;
+      _memberFret(note) == 'x' ? -1 : (_tabCourse(note) ?? 0) - 1;
 
   static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning,
       {int? fallbackFret}) {
-    final value = member.attributes['tab.fret'];
+    final value = _memberFret(member);
     return _pitchAtFret(tuning[_tabCourse(member)],
         value == null ? fallbackFret : _tabFret(value));
   }
@@ -1799,6 +1803,13 @@ class _MeiReader {
     if (fret > highestMidi - open.midiNumber) return null;
     return Pitch.fromMidi(open.midiNumber + fret);
   }
+
+  static String? _memberFret(XmlNode member) =>
+      member.attributes['tab.fret'] ??
+      switch (member.attributes['tab.fing']) {
+        final String mark when mark == 'x' || mark == 'o' => mark,
+        _ => null,
+      };
 
   static int? _tabFret(String? value) {
     final fret = value == 'o' ? 0 : int.tryParse(value ?? '');

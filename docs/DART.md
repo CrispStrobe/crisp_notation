@@ -133,7 +133,9 @@ legacy course list. Named MEI guitar and lute presets also supply the
 open pitches. A referenced MEI fretboard shape is available in
 `Score.chordDiagrams` for staff and tablature layout. A diagram’s
 `barreStrings` gives the inclusive zero-based string range for a barré.
-With a known tuning, those frets also contribute to the imported chord name. A tuning update applies to later chord references on
+With a known tuning, those frets also contribute to the imported chord name.
+`scoreToMei` and `multiPartToMei` write placed diagrams as local chord
+definitions with their event references. A tuning update applies to later chord references on
 the same staff. MEI tablature notes and simultaneous fret groups import
 as pitched score events, so the resulting `Score` can go to standard
 notation layout or a pitched export. Imported string choices are

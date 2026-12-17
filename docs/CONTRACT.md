@@ -243,7 +243,10 @@ valid `barre` uses its referenced chord members as the inclusive
 course endpoints. Import keeps the first valid barré in each grid.
 When identifying a chord, the barré fret supplies any missing fret
 inside that range. Explicit frets and muted courses take precedence.
-MEI and MusicXML export carry the chord name when available.
+MEI export writes grids as local `chordDef` entries and references them
+from their anchors. A grid preserves frets, fingers, its base fret, and
+barré endpoints. Import calculates the displayed row count from the
+frets. MusicXML export carries the chord name when available.
 
 MEI tablature notes and `tabGrp` groups use the same staff tuning. A
 group imports as one simultaneous pitched event with its written
