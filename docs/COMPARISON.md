@@ -127,7 +127,8 @@ SMuFL quality signs, accidentals and the altered-bass slash by glyph name
 or codepoint. MEI can also turn a local `chordref` into a chord symbol
 from a definition’s label, written pitches, or intervals above a named
 bass. Local `copyof` references also work for definitions and members.
-Fretted chord definitions use the staff’s declared course tuning or
+Fretted chord definitions use the staff’s declared course tuning, a named
+MEI guitar or lute preset, or
 a legacy tuning list on the definition. MEI applies later tuning changes
 to subsequent chord references on the affected staff.
 [MEI chord timing tests](../packages/crisp_notation_core/test/mei_test.dart) · [MEI harmony reference](https://music-encoding.org/guidelines/v5/elements/harm.html)

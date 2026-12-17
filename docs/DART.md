@@ -129,7 +129,8 @@ chord-quality signs. A local MEI chord definition can name the chord
 or spell its notes as pitches and intervals above a named bass. Local
 `copyof` references can reuse definitions or chord members. A fretted
 definition can supply the pitches through the staff’s tuning or its own
-legacy course list. A tuning update applies to later chord references on
+legacy course list. Named MEI guitar and lute presets also supply the
+open pitches. A tuning update applies to later chord references on
 the same staff. An MEI
 chord timestamp becomes a `ChordSymbol.offset` relative to the event
 in its layer. MEI

@@ -798,6 +798,55 @@ void main() {
     check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
   });
 
+  test('MEI resolves the named guitar and lute course tunings', () {
+    Score scoreWith(String preset, List<(int, int)> positions,
+        {String extraCourse = ''}) {
+      final members = [
+        for (final (course, fret) in positions)
+          '<chordMember tab.course="$course" tab.fret="$fret"/>',
+      ].join();
+      return scoreFromMei('''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5">
+        <tuning tuning.standard="$preset">$extraCourse</tuning>
+      </staffDef></staffGrp>
+      <chordTable><chordDef xml:id="shape">$members</chordDef></chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <harm tstamp="1" chordref="#shape"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''');
+    }
+
+    const shapes = [
+      ('guitar.standard', [(6, 0), (3, 1), (2, 0)], 'E'),
+      ('guitar.drop.D', [(6, 0), (5, 0), (4, 4)], 'D'),
+      ('guitar.open.D', [(6, 0), (5, 0), (3, 0)], 'D'),
+      ('guitar.open.G', [(6, 0), (5, 0), (2, 0)], 'G/D'),
+      ('guitar.open.A', [(6, 0), (5, 0), (2, 0)], 'A/E'),
+      ('lute.renaissance.6', [(5, 0), (4, 2), (3, 7)], 'C'),
+      ('lute.baroque.d.major', [(6, 0), (5, 0), (4, 0)], 'D/A'),
+      ('lute.baroque.d.minor', [(6, 0), (5, 0), (4, 0)], 'Dm/A'),
+    ];
+    for (final (preset, positions, name) in shapes) {
+      final score = scoreWith(preset, positions);
+      expect(score.chordSymbols.map(chordName), [name], reason: preset);
+      expect(
+          scoreFromMei(scoreToMei(score)).chordSymbols.map(chordName), [name],
+          reason: preset);
+    }
+
+    const extraBass = [(7, 0), (6, 0), (4, 0)];
+    expect(scoreWith('lute.baroque.d.major', extraBass).chordSymbols, isEmpty);
+    final extended = scoreWith('lute.baroque.d.major', extraBass,
+        extraCourse: '<course n="7" pname="d" oct="2"/>');
+    expect(extended.chordSymbols.map(chordName), ['D']);
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

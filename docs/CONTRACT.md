@@ -224,7 +224,10 @@ A fretted member uses `tab.course` (or legacy `tab.string`) and
 `tab.fret` with the tuning in effect on the addressed staff. A later
 `scoreDef` can retune individual numbered courses. A standard preset
 or legacy tuning list replaces the staff tuning. Import accepts
-numbered pitches on `course` and the `guitar.standard` preset. Open
+numbered pitches on `course` and MEI's standard, Drop D, open D, open G,
+and open A guitar presets. Lute presets cover six-course Renaissance
+tuning and the six main courses of Baroque D major and D minor tuning.
+Declare any additional Baroque bass courses explicitly. Open
 courses retain their written spelling. Fretted pitches use the default
 MIDI spelling. Legacy `tab.courses` and `tab.strings` lists assign
 pitches to courses in list order. A definition’s list takes precedence

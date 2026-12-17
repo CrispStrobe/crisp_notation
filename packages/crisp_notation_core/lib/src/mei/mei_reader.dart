@@ -1499,6 +1499,55 @@ class _MeiReader {
     _parsedChordDefinitions.clear();
   }
 
+  // MEI course numbers start at 1. The lists follow that course order.
+  static final _coursePresets = <String, List<Pitch>>{
+    'guitar.standard': Tuning.standardGuitar.strings,
+    'guitar.drop.D': Tuning.dropDGuitar.strings,
+    'guitar.open.G': Tuning.openGGuitar.strings,
+    'guitar.open.D': const [
+      Pitch(Step.d, octave: 4),
+      Pitch(Step.a, octave: 3),
+      Pitch(Step.f, octave: 3, alter: 1),
+      Pitch(Step.d, octave: 3),
+      Pitch(Step.a, octave: 2),
+      Pitch(Step.d, octave: 2),
+    ],
+    'guitar.open.A': const [
+      Pitch(Step.e, octave: 4),
+      Pitch(Step.c, octave: 4, alter: 1),
+      Pitch(Step.a, octave: 3),
+      Pitch(Step.e, octave: 3),
+      Pitch(Step.a, octave: 2),
+      Pitch(Step.e, octave: 2),
+    ],
+    'lute.renaissance.6': const [
+      Pitch(Step.g, octave: 4),
+      Pitch(Step.d, octave: 4),
+      Pitch(Step.a, octave: 3),
+      Pitch(Step.f, octave: 3),
+      Pitch(Step.c, octave: 3),
+      Pitch(Step.g, octave: 2),
+    ],
+    // Additional bass courses depend on the instrument and can be declared
+    // individually in the tuning.
+    'lute.baroque.d.major': const [
+      Pitch(Step.f, octave: 4, alter: 1),
+      Pitch(Step.d, octave: 4),
+      Pitch(Step.a, octave: 3),
+      Pitch(Step.f, octave: 3, alter: 1),
+      Pitch(Step.d, octave: 3),
+      Pitch(Step.a, octave: 2),
+    ],
+    'lute.baroque.d.minor': const [
+      Pitch(Step.f, octave: 4),
+      Pitch(Step.d, octave: 4),
+      Pitch(Step.a, octave: 3),
+      Pitch(Step.f, octave: 3),
+      Pitch(Step.d, octave: 3),
+      Pitch(Step.a, octave: 2),
+    ],
+  };
+
   Map<int, Pitch> _readOpenCourses(XmlNode staffDef) {
     final tuning = staffDef.child('tuning');
     if (tuning == null) {
@@ -1507,8 +1556,8 @@ class _MeiReader {
     }
     final standard = tuning.attributes['tuning.standard'];
     final courses = standard == null ? {..._openCourses} : <int, Pitch>{};
-    if (standard == 'guitar.standard') {
-      for (final (index, pitch) in Tuning.standardGuitar.strings.indexed) {
+    if (_coursePresets[standard] case final preset?) {
+      for (final (index, pitch) in preset.indexed) {
         courses[index + 1] = pitch;
       }
     }

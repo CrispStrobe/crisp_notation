@@ -90,7 +90,8 @@ entry without inline text can use a local chord definition's name,
 written pitches, or intervals above a named bass, including definitions
 that reuse another definition with `copyof`. A fretted chord shape can
 become a chord symbol when the staff or chord definition declares its
-tuning. Later tuning changes apply to chord shapes on the affected staff.
+tuning. The named MEI guitar and lute presets also supply course pitches.
+Later tuning changes apply to chord shapes on the affected staff.
 Timed entries can
 fall between notes, on tuplet subdivisions, or in the silence after a
 layer's last event.
