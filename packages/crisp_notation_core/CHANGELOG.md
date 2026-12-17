@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Identify MEI chord shapes whose barrés supply missing frets.
 - Import and render partial barrés in MEI chord diagrams.
 - Import MEI chord grids with authored frets, fingering and position.
 - Preserve MEI tablature string choices for tab rendering.

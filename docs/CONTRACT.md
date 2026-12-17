@@ -241,6 +241,8 @@ its definition has numeric frets. The diagram uses its event anchor,
 course order, open or muted marks, finger numbers, and base fret. A
 valid `barre` uses its referenced chord members as the inclusive
 course endpoints. Import keeps the first valid barré in each grid.
+When identifying a chord, the barré fret supplies any missing fret
+inside that range. Explicit frets and muted courses take precedence.
 MEI and MusicXML export carry the chord name when available.
 
 MEI tablature notes and `tabGrp` groups use the same staff tuning. A

@@ -954,6 +954,47 @@ void main() {
     }
   });
 
+  test('MEI identifies fretted chord pitches from the declared barre', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5"><tuning tuning.standard="guitar.standard"/></staffDef></staffGrp>
+      <chordTable>
+        <chordDef xml:id="shape">
+          <chordMember xml:id="first" tab.course="1"/>
+          <chordMember xml:id="third" tab.course="3" tab.fret="2"/>
+          <chordMember tab.course="4" tab.fret="3"/>
+          <chordMember tab.course="5" tab.fret="x"/>
+          <chordMember tab.course="6" tab.fret="1"/>
+          <barre startid="#first" endid="#third" fret="1"/>
+        </chordDef>
+        <chordDef xml:id="muted">
+          <chordMember xml:id="mutedFirst" tab.course="1"/>
+          <chordMember tab.course="2" tab.fret="x"/>
+          <chordMember xml:id="mutedThird" tab.course="3" tab.fret="2"/>
+          <barre startid="#mutedFirst" endid="#mutedThird" fret="1"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="f" oct="3" dur="1"/></layer></staff>
+      <harm tstamp="1.5" chordref="#shape"/>
+      <harm tstamp="3" chordref="#muted"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(xml);
+    expect(score.chordSymbols.map(chordName), ['F']);
+    expect(score.chordSymbols.single.offset, Fraction(1, 8));
+    expect(score.chordDiagrams.first.diagram.frets, [1, 1, 2, 3, -1, 1]);
+    expect(score.chordDiagrams.last.diagram.frets, [1, -1, 2, -1, -1, -1]);
+    final roundTrip = scoreFromMei(scoreToMei(score));
+    expect(roundTrip.chordSymbols, score.chordSymbols);
+    expect(scoreFromMusicXml(scoreToMusicXml(score)).chordSymbols,
+        score.chordSymbols);
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

@@ -280,7 +280,8 @@ Use `crisp_notation convert guitar.mei guitar.musicxml` to turn MEI
 tablature with a declared tuning into pitched notation. The MEI reader
 uses the written rhythm of each note or simultaneous fret group. MEI
 rendering also draws referenced chord grids with their frets, finger
-numbers, and partial barrés. Use
+numbers, and partial barrés. A barré also supplies missing fret positions
+when converting a tuned grid to a chord name. Use
 `crisp_notation render guitar.mei guitar.svg --tab --tuning std` to
 render a standard-tuned MEI tab staff with its imported string choices.
 

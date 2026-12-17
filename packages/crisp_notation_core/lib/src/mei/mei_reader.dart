@@ -1463,6 +1463,8 @@ class _MeiReader {
         : null;
   }
 
+  static const _maxDiagramCourses = 32;
+
   ChordDiagram? _readChordDiagram(String id) {
     final definition = _referencedChordDefinition(id);
     if (definition == null) return null;
@@ -1471,15 +1473,10 @@ class _MeiReader {
     var count = tuning.keys.fold(0, (a, b) => a > b ? a : b);
     final frets = <int, int>{};
     final fingers = <int, int>{};
-    final memberCourses = <String, int>{};
-    for (final node in definition.childrenNamed('chordMember')) {
-      final member = _resolveChordCopy(node);
-      if (member == null) return null;
+    final members = _chordMembers(definition);
+    if (members == null) return null;
+    for (final (_, member) in members) {
       final course = _tabCourse(member);
-      final memberId = node.attributes['xml:id'];
-      if (course != null && memberId != null) {
-        memberCourses[memberId] = course;
-      }
       final value = member.attributes['tab.fret'];
       if (value == null) continue;
       final fret = value == 'x' ? -1 : _tabFret(value);
@@ -1493,19 +1490,18 @@ class _MeiReader {
         fingers[course] = finger;
       }
     }
-    final barre = _readDiagramBarre(definition, memberCourses);
+    final barre = _readDiagramBarre(definition, members);
     if (barre != null) {
       if (barre.lastCourse > count) count = barre.lastCourse;
-      if (count > 32) return null;
+      if (count > _maxDiagramCourses) return null;
       for (var course = barre.firstCourse;
           course <= barre.lastCourse;
           course++) {
         frets.putIfAbsent(course, () => barre.fret);
       }
     }
-    // A grid allocates one column per course, including courses omitted from
-    // the shape. Limit the rendering size independently of MIDI inference.
-    if (frets.isEmpty || count > 32) return null;
+    // A grid allocates one column per course, including omitted courses.
+    if (frets.isEmpty || count > _maxDiagramCourses) return null;
     final stopped = [
       ...frets.values.where((fret) => fret > 0),
       if (barre != null) barre.fret,
@@ -1534,9 +1530,27 @@ class _MeiReader {
     );
   }
 
+  List<(XmlNode, XmlNode)>? _chordMembers(XmlNode definition) {
+    final members = <(XmlNode, XmlNode)>[];
+    for (final node in definition.childrenNamed('chordMember')) {
+      final member = _resolveChordCopy(node);
+      if (member == null) return null;
+      members.add((node, member));
+    }
+    return members;
+  }
+
   static ({int fret, int firstCourse, int lastCourse})? _readDiagramBarre(
-      XmlNode definition, Map<String, int> memberCourses) {
-    for (final barre in definition.childrenNamed('barre')) {
+      XmlNode definition, List<(XmlNode, XmlNode)> members) {
+    final barres = definition.childrenNamed('barre');
+    if (barres.isEmpty) return null;
+    final memberCourses = {
+      for (final (node, member) in members)
+        if ((node.attributes['xml:id'], _tabCourse(member))
+            case (final id?, final course?))
+          id: course,
+    };
+    for (final barre in barres) {
       final first = memberCourses[_localChordId(barre.attributes['startid'])];
       final last = memberCourses[_localChordId(barre.attributes['endid'])];
       final fret =
@@ -1544,6 +1558,8 @@ class _MeiReader {
       if (first == null ||
           last == null ||
           first == last ||
+          first > _maxDiagramCourses ||
+          last > _maxDiagramCourses ||
           fret == null ||
           fret == 0) {
         continue;
@@ -1581,11 +1597,21 @@ class _MeiReader {
     final localTuning = _legacyTuningOf(definition);
     final openCourses =
         localTuning == null ? _openCourses : _readLegacyCourses(localTuning);
+    final members = _chordMembers(definition);
+    if (members == null) return null;
+    final barre = _readDiagramBarre(definition, members);
+    final remainingBarreCourses = <int>{
+      if (barre != null)
+        for (var course = barre.firstCourse;
+            course <= barre.lastCourse;
+            course++)
+          course,
+    };
     final pitches = <Pitch>[];
     final intervals = <String>[];
-    for (final node in definition.childrenNamed('chordMember')) {
-      final member = _resolveChordCopy(node);
-      if (member == null) return null;
+    for (final (_, member) in members) {
+      final course = _tabCourse(member);
+      final covered = remainingBarreCourses.remove(course);
       if (member.attributes['tab.fret'] == 'x') continue;
       if (member.attributes['inth'] case final interval?
           when member.attributes['pname'] == null &&
@@ -1596,7 +1622,13 @@ class _MeiReader {
       final pitch =
           member.attributes['pname'] != null || member.attributes['oct'] != null
               ? _namedChordPitch(member, 'accid.ges')
-              : _frettedPitch(member, openCourses);
+              : _frettedPitch(member, openCourses,
+                  fallbackFret: covered ? barre!.fret : null);
+      if (pitch == null) return null;
+      pitches.add(pitch);
+    }
+    for (final course in remainingBarreCourses) {
+      final pitch = _pitchAtFret(openCourses[course], barre!.fret);
       if (pitch == null) return null;
       pitches.add(pitch);
     }
@@ -1753,11 +1785,15 @@ class _MeiReader {
   static int _tabStringIndex(XmlNode note) =>
       note.attributes['tab.fret'] == 'x' ? -1 : (_tabCourse(note) ?? 0) - 1;
 
-  static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning) {
-    final open = tuning[_tabCourse(member)];
-    if (open == null) return null;
-    final fret = _tabFret(member.attributes['tab.fret']);
-    if (fret == null) return null;
+  static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning,
+      {int? fallbackFret}) {
+    final value = member.attributes['tab.fret'];
+    return _pitchAtFret(tuning[_tabCourse(member)],
+        value == null ? fallbackFret : _tabFret(value));
+  }
+
+  static Pitch? _pitchAtFret(Pitch? open, int? fret) {
+    if (open == null || fret == null) return null;
     if (fret == 0) return open;
     final highestMidi = const Pitch(Step.b, octave: 9).midiNumber;
     if (fret > highestMidi - open.midiNumber) return null;
