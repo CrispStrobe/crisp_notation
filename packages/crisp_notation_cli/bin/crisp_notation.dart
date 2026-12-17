@@ -4,7 +4,7 @@
 /// info      <in>                     parse and summarize a score
 /// timeline  <in> [--bpm N | --score-tempo] [--no-expand]
 /// convert   <in> <out> [--single]    convert a score or its parts
-/// render    <in> <out.svg|png|pdf> [--tab] [--tuning std|dropD|bass]
+/// render    <in> <out.svg|png|pdf> [--tab] [--tuning <preset|pitches>]
 ///                                    [--staff-space N] [--metadata P]
 ///                                    [--no-embed-font]
 /// ```
@@ -74,7 +74,8 @@ Common:
 
 render options:
   --tab                                Render as guitar/bass tablature
-  --tuning <std|dropD|bass>            Tab tuning (default std)
+  --tuning <preset|pitches>           std (default), dropD, bass, or open pitches
+                                      (comma-separated, top tab line first)
   --track <n>                          Select a zero-based Guitar Pro or MIDI track
   --infer-rhythm                       Guess note durations from tab spacing
                                        (plain-text tab input)

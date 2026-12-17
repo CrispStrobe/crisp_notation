@@ -135,7 +135,9 @@ resolution converts MEI tablature notes and fret groups to pitches and
 written rhythms for standard notation. Tab rendering also uses the
 original courses when the rendering tuning matches. MusicXML conversion
 carries those courses as per-pitch string assignments, so the converted
-score can render the same frets when given the original tuning.
+score can render the same frets when given the original tuning. The CLI
+accepts a list of open pitches in tab line order for custom instruments
+and reentrant tunings.
 [Tablature conversion test](../packages/crisp_notation_core/test/tab_layout_test.dart)
 
 Referenced MEI fretboard grids can be drawn above the corresponding notes,

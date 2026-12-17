@@ -139,11 +139,23 @@ String readScoreText(File file) {
   return utf8.decode(bytes, allowMalformed: true);
 }
 
-Tuning scoreFileTuning(String? name) => switch (name) {
-      'dropD' => Tuning.dropDGuitar,
+/// Selects a preset or parses comma-separated open pitches in tab line order.
+Tuning scoreFileTuning(String? value) => switch (value?.trim().toLowerCase()) {
+      null || 'std' => Tuning.standardGuitar,
+      'dropd' => Tuning.dropDGuitar,
       'bass' => Tuning.standardBass,
-      _ => Tuning.standardGuitar,
+      final pitches => _customTuning(pitches),
     };
+
+Tuning _customTuning(String pitches) {
+  try {
+    return Tuning(List.unmodifiable(pitches.split(',').map(Pitch.parse)));
+  } on FormatException catch (error) {
+    throw FormatException(
+        'invalid --tuning. Use std, dropD, bass, or comma-separated open '
+        'pitches from the top tab line to the bottom. ${error.message}');
+  }
+}
 
 String scoreFileFormat(String path) {
   final lower = path.toLowerCase();

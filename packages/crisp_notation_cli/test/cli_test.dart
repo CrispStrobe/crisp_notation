@@ -544,6 +544,48 @@ void main() {
     expect(svg, contains(smuflCodepoints['6stringTabClef']!));
   });
 
+  test('custom tuning survives ASCII tab conversion and SVG rendering',
+      () async {
+    final tab = '${tmp.path}/custom.tab';
+    final xml = '${tmp.path}/custom.musicxml';
+    final svg = '${tmp.path}/custom.svg';
+    const tuning = 'A4, E4, C#4, G4';
+    File(tab).writeAsStringSync('''
+A|-----|
+E|-----|
+C|--0--|
+G|4----|
+''');
+    final converted = await run(['convert', tab, xml, '--tuning', tuning]);
+    expect(converted.exitCode, 0, reason: '${converted.stderr}');
+    final score = scoreFromMusicXml(File(xml).readAsStringSync());
+    final notes =
+        score.measures.expand((bar) => bar.elements).whereType<NoteElement>();
+    expect(notes.map((note) => note.pitches.single),
+        [Pitch.parse('b4'), Pitch.parse('c#4')]);
+    expect(score.tabVoicings.map((voicing) => voicing.strings), [
+      [3],
+      [2],
+    ]);
+
+    final rendered = await run([
+      'render',
+      xml,
+      svg,
+      '--tab',
+      '--tuning',
+      tuning,
+      '--metadata',
+      metadataPath,
+    ]);
+    expect(rendered.exitCode, 0, reason: '${rendered.stderr}');
+    expect(File(svg).readAsStringSync(), contains('>4</text>'));
+
+    final invalid = await run(['render', xml, svg, '--tab', '--tuning', 'A4,']);
+    expect(invalid.exitCode, 1);
+    expect(invalid.stderr, contains('invalid --tuning'));
+  });
+
   test('render to PNG via the Flutter SDK', () async {
     if (!_hasFlutter()) {
       markTestSkipped('flutter not on PATH');

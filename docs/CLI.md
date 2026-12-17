@@ -282,8 +282,15 @@ uses the written rhythm of each note or simultaneous fret group, and
 MusicXML export carries the assigned strings. Render the converted file
 with `crisp_notation render guitar.musicxml guitar.svg --tab --tuning std`
 for standard guitar tuning. The CLI also offers `dropD` and `bass`.
-For custom tunings, pass the original tuning to
-`TabLayoutEngine.layout` through the [Dart API](DART.md).
+For a custom tuning, list the open pitches from the top tab line to the
+bottom, with an octave for each string. This order also applies to
+reentrant tunings, where the bottom string may sound higher than others.
+Quote the list if it contains spaces.
+
+```sh
+crisp_notation render guitar.musicxml guitar.svg --tab --tuning D4,A3,G3,D3,A2,D2
+crisp_notation convert riff.tab riff.musicxml --tuning 'A4, E4, C4, G4'
+```
 
 MEI and MusicXML rendering both draw chord grids. Converting MEI to MusicXML
 also carries the grids with their frets, fingering, and supported barrés.
@@ -300,8 +307,7 @@ crisp_notation render chant.gabc chant.svg --square
 crisp_notation render manuscript.mei manuscript.pdf --mensural --font /path/to/Bravura.otf
 ```
 
-Tab rendering uses standard guitar, Drop D, or bass tuning through
-`--tuning std|dropD|bass`. Tablature shows the voices in the selected staff
+Tablature shows the voices in the selected staff
 with separate rhythm stems and beams. Fret numbers at the same onset
 share a column. Automatic fretting keeps valid imported string assignments
 and prefers strings that are free at each onset. If voices must share a

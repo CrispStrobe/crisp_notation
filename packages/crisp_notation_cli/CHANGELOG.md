@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Set a custom tablature tuning with comma-separated open pitches.
 - Preserve tempo changes inside bars when converting between MIDI and MusicXML and when running `timeline --score-tempo`.
 - Preserve meter changes when converting between MIDI and score formats.
 - Keep overlapping durations when converting a MIDI track to notation.
