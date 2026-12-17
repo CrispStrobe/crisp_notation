@@ -684,6 +684,62 @@ void main() {
     check(multiPartScoreFromMusicXml(multiPartToMusicXml(score)));
   });
 
+  test('MEI reads legacy staff tuning and tuning local to a chord shape', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="5" tab.strings="ef4 bf3 gf3 df3 af2 ef2"/></staffGrp>
+      <chordTable>
+        <chordDef xml:id="staffTuning">
+          <chordMember tab.course="1" tab.fret="0"/>
+          <chordMember tab.course="2" tab.fret="1"/>
+          <chordMember tab.course="3" tab.fret="0"/>
+          <chordMember tab.course="4" tab.fret="2"/>
+          <chordMember tab.course="5" tab.fret="3"/>
+        </chordDef>
+        <chordDef xml:id="chordTuning" tab.courses="c3f3g3">
+          <chordMember tab.course="1" tab.fret="0"/>
+          <chordMember tab.course="2" tab.fret="2"/>
+          <chordMember tab.course="3" tab.fret="9"/>
+        </chordDef>
+        <chordDef xml:id="suffixTuning" tab.strings="e4fb3fg3fd3fa2f">
+          <chordMember tab.course="1" tab.fret="0"/>
+          <chordMember tab.course="2" tab.fret="1"/>
+          <chordMember tab.course="3" tab.fret="0"/>
+          <chordMember tab.course="4" tab.fret="2"/>
+          <chordMember tab.course="5" tab.fret="3"/>
+        </chordDef>
+        <chordDef xml:id="invalidTuning" tab.courses="invalid">
+          <chordMember tab.course="1" tab.fret="0"/>
+          <chordMember tab.course="2" tab.fret="1"/>
+          <chordMember tab.course="3" tab.fret="0"/>
+          <chordMember tab.course="4" tab.fret="2"/>
+          <chordMember tab.course="5" tab.fret="3"/>
+        </chordDef>
+      </chordTable>
+    </scoreDef>
+    <section><measure n="1">
+      <staff n="1"><layer n="1"><note pname="e" oct="4" dur="1"/></layer></staff>
+      <harm tstamp="1" chordref="#staffTuning"/>
+      <harm tstamp="2" chordref="#chordTuning"/>
+      <harm tstamp="3" chordref="#suffixTuning"/>
+      <harm tstamp="4" chordref="#invalidTuning"/>
+    </measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    void check(Score score) {
+      expect(score.chordSymbols.map(chordName), ['B', 'C', 'B']);
+      expect(score.chordSymbols.map((chord) => chord.offset),
+          [Fraction.zero, Fraction(1, 4), Fraction(1, 2)]);
+    }
+
+    final score = scoreFromMei(xml);
+    check(score);
+    check(scoreFromMei(scoreToMei(score)));
+    check(scoreFromMusicXml(scoreToMusicXml(score)));
+  });
+
   test('MEI anchors chord entries exactly on recurring tuplet subdivisions',
       () {
     final seed = Score.simple(

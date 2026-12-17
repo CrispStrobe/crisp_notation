@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read MEI legacy tuning lists on chord definitions and staves.
 - Identify MEI chord shapes from fretted courses and the staff tuning.
 - Resolve local MEI copies of chord definitions and chord members.
 - Identify MEI chord definitions with intervals above a named bass.

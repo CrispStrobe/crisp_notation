@@ -224,7 +224,10 @@ A fretted member uses `tab.course` (or legacy `tab.string`) and
 `tab.fret` with the initial staff definition's `tuning`. Import accepts
 numbered pitches on `course` and the `guitar.standard` preset. Open
 courses retain their written spelling. Fretted pitches use the default
-MIDI spelling.
+MIDI spelling. Legacy `tab.courses` and `tab.strings` lists assign
+pitches to courses in list order. A definition’s list takes precedence
+over the staff tuning. A legacy staff list supplies the tuning when the
+staff has no `tuning` element.
 
 A timestamp selects an event in the indicated staff and layer using the
 prevailing meter and tuplet timing. `ChordSymbol.offset` stores the

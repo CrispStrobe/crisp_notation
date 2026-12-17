@@ -715,7 +715,7 @@ class _MeiReader {
                 ? staffDefs[staffN - 1]
                 : staffDefs.first);
     if (staffDef != null) {
-      _openCourses = _readOpenCourses(staffDef.child('tuning'));
+      _openCourses = _readOpenCourses(staffDef);
       _clef = _clefFrom(staffDef, 'clef.shape', 'clef.line', 'clef.dis',
               'clef.dis.place') ??
           _clef;
@@ -1443,6 +1443,9 @@ class _MeiReader {
   ParsedChordName? _parseChordDefinition(XmlNode definition) {
     final label = definition.attributes['label'];
     if (parseChordName(label ?? '') case final chord?) return chord;
+    final localTuning = _legacyTuningOf(definition);
+    final openCourses =
+        localTuning == null ? _openCourses : _readLegacyCourses(localTuning);
     final pitches = <Pitch>[];
     final intervals = <String>[];
     for (final node in definition.childrenNamed('chordMember')) {
@@ -1458,7 +1461,7 @@ class _MeiReader {
       final pitch =
           member.attributes['pname'] != null || member.attributes['oct'] != null
               ? _namedChordPitch(member, 'accid.ges')
-              : _frettedChordPitch(member);
+              : _frettedChordPitch(member, openCourses);
       if (pitch == null) return null;
       pitches.add(pitch);
     }
@@ -1476,8 +1479,12 @@ class _MeiReader {
     return name == null ? null : parseChordName(name);
   }
 
-  static Map<int, Pitch> _readOpenCourses(XmlNode? tuning) {
-    if (tuning == null) return const {};
+  static Map<int, Pitch> _readOpenCourses(XmlNode staffDef) {
+    final tuning = staffDef.child('tuning');
+    if (tuning == null) {
+      final legacy = _legacyTuningOf(staffDef);
+      return legacy == null ? const {} : _readLegacyCourses(legacy);
+    }
     final courses = <int, Pitch>{};
     if (tuning.attributes['tuning.standard'] == 'guitar.standard') {
       for (final (index, pitch) in Tuning.standardGuitar.strings.indexed) {
@@ -1493,6 +1500,37 @@ class _MeiReader {
       } else {
         courses[number] = pitch;
       }
+    }
+    return courses;
+  }
+
+  static String? _legacyTuningOf(XmlNode node) =>
+      node.attributes['tab.courses'] ?? node.attributes['tab.strings'];
+
+  // In a compact list, an "f" before an octave digit is the next pitch,
+  // while an "f" after an octave can be the preceding pitch's accidental.
+  static final _legacyCourse =
+      RegExp(r'([a-g])([sf#-]?)([0-9])(ss|ff|[sfnx])?(?=$|[a-g][sf#-]?[0-9])');
+
+  static Map<int, Pitch> _readLegacyCourses(String text) {
+    final pitches = text.replaceAll(RegExp(r'\s+'), '');
+    final courses = <int, Pitch>{};
+    var offset = 0;
+    while (offset < pitches.length) {
+      final match = _legacyCourse.matchAsPrefix(pitches, offset);
+      if (match == null) return const {};
+      final prefix = match[2]!;
+      final suffix = match[4];
+      if (prefix.isNotEmpty && suffix != null) return const {};
+      final alter = switch (prefix) {
+        '#' => 1,
+        '-' => -1,
+        '' => _accidAlters[suffix] ?? 0,
+        _ => _accidAlters[prefix]!,
+      };
+      courses[courses.length + 1] = Pitch(Step.values.byName(match[1]!),
+          octave: int.parse(match[3]!), alter: alter);
+      offset = match.end;
     }
     return courses;
   }
@@ -1513,10 +1551,10 @@ class _MeiReader {
     return Pitch(step, octave: octave, alter: alter);
   }
 
-  Pitch? _frettedChordPitch(XmlNode member) {
+  static Pitch? _frettedChordPitch(XmlNode member, Map<int, Pitch> tuning) {
     final course =
         member.attributes['tab.course'] ?? member.attributes['tab.string'];
-    final open = _openCourses[int.tryParse(course ?? '')];
+    final open = tuning[int.tryParse(course ?? '')];
     if (open == null) return null;
     final value = member.attributes['tab.fret'];
     final fret = value == 'o' ? 0 : int.tryParse(value ?? '');
