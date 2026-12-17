@@ -628,6 +628,47 @@ void main() {
     expect(digit.position.y, greaterThan(1 * TabLayoutEngine.lineGap));
   });
 
+  test('MEI tablature keeps the written strings in tab rendering', () {
+    const xml = '''
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">
+  <music><body><mdiv><score>
+    <scoreDef meter.count="4" meter.unit="4">
+      <staffGrp><staffDef n="1" lines="6" notationtype="tab.guitar">
+        <tuning tuning.standard="guitar.standard"/>
+      </staffDef></staffGrp>
+    </scoreDef>
+    <section><measure n="1"><staff n="1"><layer n="1">
+      <tabGrp dur="4">
+        <note tab.course="2" tab.fret="5"/>
+        <note pname="c" oct="4"/>
+        <note tab.course="3" tab.fret="4"/>
+        <note tab.course="1" tab.fret="x"/>
+      </tabGrp>
+      <note dur="4" tab.string="4" tab.fret="9"/>
+    </layer></staff></measure></section>
+  </score></mdiv></body></music>
+</mei>''';
+    final score = scoreFromMei(xml);
+    final [group, single] = score.measures.single.elements;
+    expect(score.tabVoicings, [
+      TabVoicing(group.id!, [1, -1, 2]),
+      TabVoicing(single.id!, [3]),
+    ]);
+
+    final layout =
+        const TabLayoutEngine().layout(score, Tuning.standardGuitar, settings);
+    final digits = layout.primitives.whereType<TextPrimitive>();
+    for (final (text, string) in [('5', 1), ('4', 2), ('10', 3), ('9', 3)]) {
+      final digit = digits.singleWhere((primitive) => primitive.text == text);
+      expect(
+          digit.position.y,
+          closeTo(
+              string * TabLayoutEngine.lineGap +
+                  0.32 * TabLayoutEngine.fretSize,
+              1e-6));
+    }
+  });
+
   test('an unplayable voicing falls back to lowest-fret placement', () {
     final base = Score.simple(notes: 'b3:q');
     final score = Score(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve MEI tablature string choices for tab rendering.
 - Import MEI tablature notes and fret groups as pitched notation.
 - Recognize MEI’s named guitar and lute course tunings for chord shapes.
 - Apply MEI staff retuning to subsequent chord references.

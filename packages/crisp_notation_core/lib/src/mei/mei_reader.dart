@@ -855,6 +855,7 @@ class _MeiReader {
       cueNoteIds: [
         for (final c in _cueNoteIds) _xmlIdToId[c] ?? c,
       ],
+      tabVoicings: _tabVoicings,
       glissandos: glissandos,
       chordSymbols: _resolvedHarmony(measures, leadingTime),
       hairpins: hairpins,
@@ -891,6 +892,7 @@ class _MeiReader {
   final _fingerings = <String, List<int>>{};
   final _arpeggios = <String, Arpeggio>{};
   final _cueNoteIds = <String>[];
+  final _tabVoicings = <TabVoicing>[];
   final _figuredBass = <(FiguredBass, bool resolved)>[];
 
   /// MEI's `@head.shape` back to the model's shape.
@@ -1624,10 +1626,18 @@ class _MeiReader {
     return Pitch(step, octave: octave, alter: alter);
   }
 
-  static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning) {
+  static int? _tabCourse(XmlNode note) {
     final course =
-        member.attributes['tab.course'] ?? member.attributes['tab.string'];
-    final open = tuning[int.tryParse(course ?? '')];
+        note.attributes['tab.course'] ?? note.attributes['tab.string'];
+    final number = int.tryParse(course ?? '');
+    return number != null && number > 0 ? number : null;
+  }
+
+  static int _tabStringIndex(XmlNode note) =>
+      note.attributes['tab.fret'] == 'x' ? -1 : (_tabCourse(note) ?? 0) - 1;
+
+  static Pitch? _frettedPitch(XmlNode member, Map<int, Pitch> tuning) {
+    final open = tuning[_tabCourse(member)];
     if (open == null) return null;
     final value = member.attributes['tab.fret'];
     final fret = value == 'o' ? 0 : int.tryParse(value ?? '');
@@ -2119,6 +2129,8 @@ class _MeiReader {
     final duration = _durationFrom(note);
     final pitch = _eventPitch(note);
     if (pitch == null) return RestElement(duration, id: id);
+    final string = _tabStringIndex(note);
+    if (string >= 0) _tabVoicings.add(TabVoicing(id, [string]));
     _collectVerses(note, id);
     return NoteElement(
       pitches: [pitch],
@@ -2198,6 +2210,10 @@ class _MeiReader {
     final duration = _durationFrom(chord);
     if (sounding.isEmpty) {
       return RestElement(duration, id: id);
+    }
+    final strings = [for (final (note, _) in sounding) _tabStringIndex(note)];
+    if (strings.any((string) => string >= 0)) {
+      _tabVoicings.add(TabVoicing(id, strings));
     }
     final element = NoteElement(
       pitches: [for (final (_, pitch) in sounding) pitch],
