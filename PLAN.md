@@ -88,9 +88,9 @@ maintainer decision · `[blocked]` on something outside this repo.
 ### C. Model & theory
 
 - **C2 Scale-quality metrics** (e.g. brightness ordering of modes). `[cheap]`
-- **C3 Extended ornaments & techniques** — `schleifer`, snap pizzicato,
-  flutter-tongue, … in `Ornament`/`Articulation`; glyphs already in
-  `smufl_codepoints.dart`; draw + MusicXML/MEI round trip. `[cheap]`
+- **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`), harmonics
+  on the notation staff, thumb position in MEI; goldens for the new marks
+  (on the Mac). `[cheap]`
 - **C4 tail** — MIDI import of pitch bends into `Pitch.cents`; MEI
   `@accid.ges` cents / `@glyph.name` and LilyPond `\markup` accidentals.
   `[cheap]`
