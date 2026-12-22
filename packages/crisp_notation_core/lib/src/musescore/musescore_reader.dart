@@ -1712,7 +1712,8 @@ class _StaffReader {
       // MuseScore's percussion lines increase downward, while staffPosition
       // increases upward.
       final pitch = drum == null
-          ? _pitchOf(int.tryParse(note.childText('tpc') ?? ''), midi)
+          ? _microtonal(
+              _pitchOf(int.tryParse(note.childText('tpc') ?? ''), midi), note)
           : Clef.percussion.pitchAt(8 - drum.line);
       if (drum != null && notehead == NoteheadShape.normal) {
         notehead = drum.head;
@@ -1938,6 +1939,38 @@ class _StaffReader {
     }
     return result;
   }
+
+  /// [pitch] tuned and signed as [note] states: a Stein quarter-tone
+  /// `<Accidental>` makes it a microtone, any other glyph that is not a plain
+  /// sharp/flat/natural its own sign, and `<tuning>` (cents) beyond the
+  /// quarter tone its fine offset.
+  static Pitch _microtonal(Pitch pitch, XmlNode note) {
+    final glyph = note.child('Accidental')?.childText('subtype')?.trim();
+    final tuning =
+        (double.tryParse(note.childText('tuning') ?? '') ?? 0).round();
+    final microtone = MicrotonalAccidental.values
+        .where((m) => m.defaultGlyph == glyph)
+        .firstOrNull;
+    if (microtone == null && tuning == 0 && !_ownSign(glyph)) return pitch;
+    final cents = (tuning - (microtone?.cents ?? 0)).clamp(-100, 100);
+    return Pitch(pitch.step,
+        alter: microtone == null ? pitch.alter : 0,
+        octave: pitch.octave,
+        microtone: microtone,
+        cents: cents,
+        accidentalGlyph: microtone == null && _ownSign(glyph) ? glyph : null);
+  }
+
+  static bool _ownSign(String? glyph) =>
+      glyph != null &&
+      glyph.isNotEmpty &&
+      !const {
+        'accidentalSharp',
+        'accidentalFlat',
+        'accidentalNatural',
+        'accidentalDoubleSharp',
+        'accidentalDoubleFlat',
+      }.contains(glyph);
 
   /// The pitch for a MuseScore MIDI [midi] with tonal-pitch-class [tpc]. The
   /// tpc fixes the spelling (step + alter); the octave is recovered so the

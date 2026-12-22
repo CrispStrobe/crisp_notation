@@ -90,9 +90,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`), harmonics
   on the notation staff, thumb position in MEI; goldens for the new marks
   (on the Mac). `[cheap]`
-- **C4 tail** — quarter tones in MuseScore (dropped); `Pitch.cents` and
-  own signs (`accidentalGlyph`) in MEI (`<accid glyph.name>`), MuseScore
-  and LilyPond (`\markup`). `[cheap]`
+- **C4 tail** — `Pitch.cents` and own signs (`accidentalGlyph`) in MEI
+  (`<accid glyph.name>`) and LilyPond (`\markup`). `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
   engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
   transcribing chant to modern notation.

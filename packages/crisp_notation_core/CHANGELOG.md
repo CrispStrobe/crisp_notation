@@ -28,6 +28,8 @@
 
 ### Changes
 
+- Read and write MuseScore microtones: a quarter tone's Stein
+  `<Accidental>` glyph, a sign of its own, and `<tuning>` in cents.
 - Read and write MEI quarter tones: `@accid.ges` `nu`/`nd`/`su`/`fd` (and
   `sd`/`fu`) with the Stein-Zimmermann `@accid` signs `1qs`/`1qf`/`3qs`/`3qf`;
   they read as naturals before.

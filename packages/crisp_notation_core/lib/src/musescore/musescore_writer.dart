@@ -1095,6 +1095,7 @@ class _MscxWriter {
           }
           out.write('<pitch>${pitch.midiNumber}</pitch>'
               '<tpc>${tpcOf(pitch)}</tpc>'
+              '${_microtoneXml(pitch)}'
               '${_noteheadXml(element.notehead)}');
           // Fingering is a `<Fingering>` CHILD of the note, not a sibling of
           // the chord the way the spanners are. Written on the first pitch
@@ -1314,3 +1315,14 @@ const Map<BarlineStyle, String?> _mscxBarline = {
   BarlineStyle.reverseFinal: 'reverse-end',
   BarlineStyle.none: 'none',
 };
+
+/// A microtonal [pitch]'s sign and tuning: the `<Accidental>` glyph it is
+/// drawn with and `<tuning>` in cents from its tempered key. Empty for a
+/// tempered pitch with no sign of its own.
+String _microtoneXml(Pitch pitch) {
+  final glyph = pitch.accidentalGlyph ?? pitch.microtone?.defaultGlyph;
+  final cents = pitch.centsOffset;
+  final sign =
+      glyph == null ? '' : '<Accidental><subtype>$glyph</subtype></Accidental>';
+  return '$sign${cents == 0 ? '' : '<tuning>$cents</tuning>'}';
+}
