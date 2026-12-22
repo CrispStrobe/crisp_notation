@@ -251,6 +251,11 @@ class _Tune {
       chordSymbols: [...parser.chordSymbols, ...extraChords],
       slurs: parser.slurs,
       dynamics: finalDynamics,
+      hairpins: parser.hairpins,
+      trillExtensions: parser.trillExtensions,
+      ottavas: parser.ottavas,
+      pedals: parser.pedals,
+      glissandos: parser.glissandos,
       lyrics: voiceLyrics,
       sectionOrder: sectionOrder,
       // `T:`/`C:` carried through, so an imported tune is not nameless in a
@@ -865,6 +870,19 @@ class _AbcBody {
   DynamicLevel? _pendingDynamic;
   final List<DynamicMarking> dynamics = [];
 
+  /// Spans read from start/end decorations (`!<(!` … `!<)!`, `!trill(!`,
+  /// `!8va(!`, `!ped!` … `!ped-up!`, `!-(!` … `!-)!`).
+  final hairpins = <Hairpin>[];
+  final trillExtensions = <TrillExtension>[];
+  final ottavas = <Ottava>[];
+  final pedals = <Pedal>[];
+  final glissandos = <Glissando>[];
+
+  /// Span marks waiting for the next note, and the note each open span
+  /// started on, by kind.
+  final _pendingSpanMarks = <String>[];
+  final _openSpans = <String, String>{};
+
   /// Running accidentals in the bar, keyed by letter + octave, in cents.
   final Map<String, int> _measureAccidentals = {};
 
@@ -1096,6 +1114,10 @@ class _AbcBody {
   /// Maps an ABC decoration name (from `!…!`) to a pending articulation,
   /// ornament or dynamic on the next note. Unknown names are ignored.
   void _applyDecoration(String name) {
+    if (_spanMarks.contains(name)) {
+      _pendingSpanMarks.add(name);
+      return;
+    }
     final artic = switch (name) {
       'fermata' || 'invertedfermata' => Articulation.fermata,
       'accent' || '>' || 'emphasis' => Articulation.accent,
@@ -1147,6 +1169,48 @@ class _AbcBody {
       return;
     }
     _pendingDynamic ??= DynamicLevel.values.asNameMap()[name];
+  }
+
+  static const _spanMarks = {
+    'crescendo(', '<(', 'crescendo)', '<)', //
+    'diminuendo(', '>(', 'diminuendo)', '>)',
+    'trill(', 'trill)', '8va(', '8va)', '8vb(', '8vb)',
+    'ped', 'ped-up', '-(', '-)',
+  };
+
+  /// Opens or closes a span at the note [id]. A close with nothing open is
+  /// ignored, as is a span that would start and end on one note.
+  void _spanMark(String mark, String id) {
+    final kind = switch (mark) {
+      'crescendo(' || '<(' || 'crescendo)' || '<)' => 'cresc',
+      'diminuendo(' || '>(' || 'diminuendo)' || '>)' => 'dim',
+      'trill(' || 'trill)' => 'trill',
+      '8va(' || '8va)' => '8va',
+      '8vb(' || '8vb)' => '8vb',
+      'ped' || 'ped-up' => 'ped',
+      _ => 'gliss',
+    };
+    final opens = mark.endsWith('(') || mark == 'ped';
+    if (opens) {
+      _openSpans[kind] = id;
+      return;
+    }
+    final start = _openSpans.remove(kind);
+    if (start == null || start == id) return;
+    switch (kind) {
+      case 'cresc':
+        hairpins.add(Hairpin(start, id, HairpinType.crescendo));
+      case 'dim':
+        hairpins.add(Hairpin(start, id, HairpinType.diminuendo));
+      case 'trill':
+        trillExtensions.add(TrillExtension(start, id));
+      case '8va' || '8vb':
+        ottavas.add(Ottava(start, id, down: kind == '8vb'));
+      case 'ped':
+        pedals.add(Pedal(start, id));
+      default:
+        glissandos.add(Glissando(start, id));
+    }
   }
 
   /// The legacy single-character decorations: `~` roll, `H` fermata, `L`
@@ -1543,6 +1607,10 @@ class _AbcBody {
       dynamics.add(DynamicMarking(rec.id, _pendingDynamic!));
       _pendingDynamic = null;
     }
+    for (final mark in _pendingSpanMarks) {
+      _spanMark(mark, rec.id);
+    }
+    _pendingSpanMarks.clear();
     for (final text in _pendingTexts) {
       annotations.add(Annotation(rec.id, text));
     }

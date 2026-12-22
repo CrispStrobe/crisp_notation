@@ -175,6 +175,34 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
     (texts[a.elementId] ??= []).add(a.text);
   }
   final dynamicsById = {for (final d in score.dynamics) d.elementId: d.level};
+  // Spans as decorations before their first and last notes: ABC 2.1's
+  // hairpins and trill lines, and abcm2ps/abcjs ottavas, pedals and slides.
+  // On a note that ends one span and starts another, the end comes first.
+  final spanEnds = <String, List<String>>{};
+  final spanStarts = <String, List<String>>{};
+  void spanMarks(String start, String end, String open, String close) {
+    if (start == end) return;
+    (spanStarts[start] ??= []).add(open);
+    (spanEnds[end] ??= []).add(close);
+  }
+
+  for (final h in score.hairpins) {
+    final c = h.type == HairpinType.crescendo ? '<' : '>';
+    spanMarks(h.startId, h.endId, '!$c(!', '!$c)!');
+  }
+  for (final t in score.trillExtensions) {
+    spanMarks(t.startId, t.endId, '!trill(!', '!trill)!');
+  }
+  for (final o in score.ottavas) {
+    final v = o.down ? '8vb' : '8va';
+    spanMarks(o.startId, o.endId, '!$v(!', '!$v)!');
+  }
+  for (final p in score.pedals) {
+    spanMarks(p.startId, p.endId, '!ped!', '!ped-up!');
+  }
+  for (final g in score.glissandos) {
+    spanMarks(g.startId, g.endId, '!-(!', '!-)!');
+  }
   final slurStarts = <String, int>{};
   final slurEnds = <String, int>{};
   for (final s in score.slurs) {
@@ -315,6 +343,10 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
         }
         if (id != null && dynamicsById.containsKey(id)) {
           body.write('!${dynamicsById[id]!.name}!');
+        }
+        if (id != null) {
+          body.writeAll(spanEnds[id] ?? const []);
+          body.writeAll(spanStarts[id] ?? const []);
         }
         // Decorations: `.` for staccato, `!…!` for the rest and ornaments.
         for (final a in element.articulations) {

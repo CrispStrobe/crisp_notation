@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Read and write ABC spans as start/end decorations: hairpins
+  (`!crescendo(!`/`!<(!` … `)`), trill lines (`!trill(!`), and the abcm2ps
+  and abcjs ottavas (`!8va(!`, `!8vb(!`), pedals (`!ped!` … `!ped-up!`) and
+  slides (`!-(!` … `!-)!`). All were skipped.
 - Read and write MuseScore microtones: a quarter tone's Stein
   `<Accidental>` glyph, a sign of its own, and `<tuning>` in cents.
 - Read and write MEI quarter tones: `@accid.ges` `nu`/`nd`/`su`/`fd` (and
