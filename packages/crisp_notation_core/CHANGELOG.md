@@ -15,6 +15,9 @@
 
 ### Changes
 
+- Take repeats again after a D.C./D.S. ("con ripetizione") with
+  `Score.repeatsOnReturn` or `playbackTimeline(repeatsOnReturn:)`; MusicXML
+  reads and writes the "con rip." wording.
 - Number each system from `Score.barNumberAt` (`firstBarNumber` on the
   wrapped systems), so a score with a pickup or a stated bar number no
   longer prints every system's number one too high in SVG, PDF and the views.

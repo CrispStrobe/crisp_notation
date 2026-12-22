@@ -25,7 +25,8 @@ tones, `y` spacers, the invisible bar `[|]` (was read as a final bar),
 header `W:` words, `U:` symbols, `m:` macros and the `L` emphasis; only the
 last ending plays after a D.C./D.S. return; ABC `P:` part order in playback;
 worded dynamics ("poco f") in the model, layout, MusicXML and MEI; bars
-that state their own number (`Measure.number`, MusicXML and MEI). See
+that state their own number (`Measure.number`, MusicXML and MEI); repeats
+on a D.C./D.S. return when asked ("con rip."). See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

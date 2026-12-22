@@ -1121,8 +1121,13 @@ class _PartWriter {
         NavigationMark.fine => '<sound fine="yes"/>',
         _ => '',
       };
+      // Only a return (D.C./D.S.) takes its repeats again.
+      final withRepeats = score.repeatsOnReturn &&
+              (sound.contains('dacapo') || sound.contains('dalsegno'))
+          ? ' con rip.'
+          : '';
       out.writeln('      <direction><direction-type><words>'
-          '${_escape(SmuflGlyph.navigationLabel(nav)!)}'
+          '${_escape(SmuflGlyph.navigationLabel(nav)!)}$withRepeats'
           '</words></direction-type>$sound</direction>');
     }
 

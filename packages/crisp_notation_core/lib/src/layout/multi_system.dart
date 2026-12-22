@@ -1128,6 +1128,7 @@ Score _slice(
     // beaming them by the meter.
     beamsExplicit: score.beamsExplicit,
     sectionOrder: score.sectionOrder,
+    repeatsOnReturn: score.repeatsOnReturn,
     bends: [
       for (final bend in score.bends)
         if (ids.contains(bend.noteId)) bend,

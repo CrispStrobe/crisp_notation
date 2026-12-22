@@ -151,23 +151,32 @@ Set<int> pitchesForElements(Score score, Iterable<String> ids) {
 /// way LilyPond's MIDI plays a ChordNames track — from the note it stands
 /// over until the next symbol (the last until the end). Those entries carry
 /// [PlaybackNote.chordPitches] and [PlaybackNote.voice] 4.
+///
+/// [repeatsOnReturn] takes repeats (and their endings) again after a D.C. or
+/// D.S. return — "D.C. con ripetizione"; null uses [Score.repeatsOnReturn].
 List<PlaybackNote> playbackTimeline(Score score,
-        {bool expandRepeats = true, bool voiceChordSymbols = false}) =>
-    _playbackTimeline(score, expandRepeats, voiceChordSymbols);
+        {bool expandRepeats = true,
+        bool voiceChordSymbols = false,
+        bool? repeatsOnReturn}) =>
+    _playbackTimeline(score, expandRepeats, voiceChordSymbols,
+        repeatsOnReturn: repeatsOnReturn ?? score.repeatsOnReturn);
 
 /// Builds notes and a tempo map together using the same measure order and
 /// onsets. Explicit measure tempos take effect on every visit, including
 /// empty measures. [quarterBpm] overrides the score's starting tempo.
 /// [onMeasure] receives each visit's written index, performed onset and meter.
+/// [repeatsOnReturn] is as for [playbackTimeline].
 ({List<PlaybackNote> timeline, TempoMap tempoMap}) playbackSchedule(
   Score score, {
   bool expandRepeats = true,
   bool voiceChordSymbols = false,
   double? quarterBpm,
   void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
+  bool? repeatsOnReturn,
 }) =>
     _playbackSchedule(score, expandRepeats, voiceChordSymbols, quarterBpm,
-        onMeasure: onMeasure);
+        onMeasure: onMeasure,
+        repeatsOnReturn: repeatsOnReturn ?? score.repeatsOnReturn);
 
 /// Schedules aligned staves on the first staff's repeat order, bar onsets and
 /// tempo map. Parts must have the same number of measures.
@@ -183,6 +192,7 @@ List<PlaybackNote> playbackTimeline(Score score,
   }
   final visits = <_MeasureVisit>[];
   final schedule = _playbackSchedule(leader, true, false, quarterBpm,
+      repeatsOnReturn: leader.repeatsOnReturn,
       onMeasure: (index, onset, meter) {
     visits.add((index, onset));
     onMeasure?.call(index, onset, meter);
@@ -205,12 +215,13 @@ typedef _MeasureVisit = (int index, Fraction onset);
   bool voiceChordSymbols,
   double? quarterBpm, {
   void Function(int index, Fraction onset, TimeSignature? meter)? onMeasure,
+  bool repeatsOnReturn = false,
 }) {
   final changes = {
     Fraction.zero: quarterBpm ?? score.tempo?.quarterBpm ?? 120.0,
   };
   final timeline = _playbackTimeline(score, expandRepeats, voiceChordSymbols,
-      onMeasure: (index, start, end, meter) {
+      repeatsOnReturn: repeatsOnReturn, onMeasure: (index, start, end, meter) {
     onMeasure?.call(index, start, meter);
     final measure = score.measures[index];
     final tempo = measure.tempoChange?.quarterBpm ??
@@ -241,11 +252,12 @@ List<PlaybackNote> _playbackTimeline(
   void Function(int index, Fraction onset, Fraction end, TimeSignature? meter)?
       onMeasure,
   List<_MeasureVisit>? visits,
+  bool repeatsOnReturn = false,
 }) {
   final measures = score.measures;
   final order = visits?.map((visit) => visit.$1) ??
       (expandRepeats
-          ? _performanceOrder(score)
+          ? _performanceOrder(score, repeatsOnReturn)
           : [for (var i = 0; i < measures.length; i++) i]);
 
   final result = <PlaybackNote>[];
@@ -611,17 +623,18 @@ int _measureRepeatSource(List<Measure> measures, int index) {
 /// section in turn. A section runs from the bar carrying its
 /// [Measure.sectionLabel] to the next labelled bar; bars before the first
 /// label play once, first; a name no bar carries is skipped.
-List<int> _performanceOrder(Score score) {
+List<int> _performanceOrder(Score score, bool repeatsOnReturn) {
   final measures = score.measures;
   final labelled = [
     for (var i = 0; i < measures.length; i++)
       if (measures[i].sectionLabel != null) i,
   ];
   if (score.sectionOrder.isEmpty || labelled.isEmpty) {
-    return _navExpandedOrder(measures);
+    return _navExpandedOrder(measures, repeatsOnReturn: repeatsOnReturn);
   }
   List<int> section(int start, int end) => [
-        for (final k in _navExpandedOrder(measures.sublist(start, end)))
+        for (final k in _navExpandedOrder(measures.sublist(start, end),
+            repeatsOnReturn: repeatsOnReturn))
           k + start,
       ];
   final order = [if (labelled.first > 0) ...section(0, labelled.first)];
@@ -657,12 +670,15 @@ List<int> _performanceOrder(Score score) {
 ///   jumps to the [NavigationMark.coda] measure and continues to the end.
 /// - After a D.C./D.S. return the score plays **straight through** — repeat
 ///   barlines are not re-expanded, the standard "no repeats on the D.C./D.S."
-///   default — and of each run of endings only the **last** is played.
+///   default — and of each run of endings only the **last** is played. With
+///   [repeatsOnReturn] ("D.C. con ripetizione") the return takes its repeats
+///   and endings again, as on the first time through.
 ///
 /// Throws [ArgumentError] for a D.S. with no segno or an *al Coda* with no
 /// coda target (a malformed score — nothing degrades silently), and
 /// [StateError] if the jumps fail to terminate (a cyclic structure).
-List<int> _navExpandedOrder(List<Measure> measures) {
+List<int> _navExpandedOrder(List<Measure> measures,
+    {bool repeatsOnReturn = false}) {
   int? indexOf(NavigationMark target) {
     for (var i = 0; i < measures.length; i++) {
       if (measures[i].navigation == target) return i;
@@ -696,9 +712,10 @@ List<int> _navExpandedOrder(List<Measure> measures) {
     final measure = measures[i];
     final nav = measure.navigation;
 
-    // Repeat/volta expansion runs only on the primary pass; after a
-    // D.C./D.S. return the score plays straight through.
-    if (!navReturned) {
+    // Repeat/volta expansion runs only on the primary pass, unless the
+    // return takes its repeats; otherwise the score plays straight through.
+    final expanding = !navReturned || repeatsOnReturn;
+    if (expanding) {
       // Open a repeat frame on its start barline (but not when we have just
       // jumped back to it — the frame is already open).
       if (measure.startRepeat && (repeats.isEmpty || repeats.last.start != i)) {
@@ -745,7 +762,7 @@ List<int> _navExpandedOrder(List<Measure> measures) {
 
     // Repeat barline (primary pass only): jump back to the innermost open
     // repeat's start until it has paid its jumps, then close the frame.
-    if (!navReturned && measure.endRepeat) {
+    if (expanding && measure.endRepeat) {
       // An exhausted frame that ended at a different `:|` was closed by a volta
       // ending, not by this barline — drop it.
       while (repeats.isNotEmpty &&
@@ -787,6 +804,11 @@ List<int> _navExpandedOrder(List<Measure> measures) {
         i = segnoIndex;
       } else {
         i = 0; // da capo
+      }
+      if (repeatsOnReturn) {
+        // The return starts its repeats afresh from where it lands.
+        repeats.clear();
+        sectionStart = i;
       }
       continue;
     }

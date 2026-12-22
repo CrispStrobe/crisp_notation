@@ -471,7 +471,9 @@ default. A section closed by an end repeat plays twice, or
 the count further. MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
 LilyPond `\repeat volta N` carry the count; LilyPond and MEI export do not.
 After a D.C. or D.S. return, repeats are not taken again and only the last
-ending of each set of endings plays.
+ending of each set of endings plays, unless `Score.repeatsOnReturn` (or the
+`repeatsOnReturn:` argument) asks for the repeats again ("D.C. con rip.",
+read and written as MusicXML words).
 With `Score.sectionOrder` (ABC `P:AABB`) the timeline plays the sections
 that `Measure.sectionLabel` opens in that order, each with its own repeats.
 Set `expandRepeats: false` for document order. Use

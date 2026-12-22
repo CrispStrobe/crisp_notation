@@ -900,6 +900,9 @@ class _PartReader {
   final _openBeam = <int, (String, int, String, int)>{};
   var _statesBeams = false;
 
+  /// Whether a D.C./D.S. said to take its repeats again ("con rip.").
+  var _repeatsOnReturn = false;
+
   /// Feathered beams (`<beam fan="accel">` / `"rit"` on a group's first
   /// note), and per voice the fan of the stretch still open.
   final _featheredBeams = <FeatheredBeam>[];
@@ -1296,6 +1299,7 @@ class _PartReader {
       beamSpans: _beamSpans,
       crossMeasureBeams: _crossBeams,
       beamsExplicit: _statesBeams,
+      repeatsOnReturn: _repeatsOnReturn,
       featheredBeams: _featheredBeams,
       trillExtensions: _trillExtensions,
       pedals: _pedals,
@@ -1963,6 +1967,10 @@ class _PartReader {
             }
           }
           navigation ??= _navigationOf(node);
+          if (_navigationOf(node) case final mark? when _isReturn(mark)) {
+            final text = _directionChild(node, 'words')?.text.trim() ?? '';
+            if (_withRepeats.hasMatch(text)) _repeatsOnReturn = true;
+          }
           final placement = node.attributes['placement'] == 'below'
               ? AnnotationPlacement.below
               : AnnotationPlacement.above;
@@ -2681,11 +2689,22 @@ class _PartReader {
     if (_directionChild(node, 'coda') != null) return NavigationMark.coda;
     final words = _directionChild(node, 'words')?.text.trim();
     if (words == null) return null;
+    final bare = words.replaceFirst(_withRepeats, '');
     for (final mark in NavigationMark.values) {
-      if (SmuflGlyph.navigationLabel(mark) == words) return mark;
+      if (SmuflGlyph.navigationLabel(mark) != bare) continue;
+      // Only a return (D.C./D.S.) can take its repeats again.
+      if (bare == words || _isReturn(mark)) return mark;
     }
     return null;
   }
+
+  /// "con rip." / "con ripetizione" / "with repeats" after a D.C. or D.S.
+  static final _withRepeats = RegExp(
+      r'\s+(con\s+rip(etizione|\.)?|with\s+repeats)\s*$',
+      caseSensitive: false);
+
+  static bool _isReturn(NavigationMark mark) =>
+      mark.name.startsWith('daCapo') || mark.name.startsWith('dalSegno');
 
   bool _isForStaff(XmlNode node) =>
       (int.tryParse(node.childText('staff') ?? '1') ?? 1) == staff;

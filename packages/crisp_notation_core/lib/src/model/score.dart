@@ -93,6 +93,11 @@ class Score {
   /// bars as written. A label may repeat; one no bar carries is skipped.
   final List<String> sectionOrder;
 
+  /// Whether a D.C. or D.S. return takes its repeats and endings again ("D.C.
+  /// con ripetizione") rather than playing straight through to the last
+  /// ending. `playbackTimeline` uses it unless told otherwise.
+  final bool repeatsOnReturn;
+
   /// Beams that continue across barlines (model-only).
   final List<CrossMeasureBeam> crossMeasureBeams;
 
@@ -208,6 +213,7 @@ class Score {
     this.beamSpans = const [],
     this.beamsExplicit = false,
     this.sectionOrder = const [],
+    this.repeatsOnReturn = false,
     this.crossMeasureBeams = const [],
     this.bends = const [],
     this.vibratos = const [],
@@ -826,6 +832,7 @@ class Score {
       beamSpans: beamSpans,
       beamsExplicit: beamsExplicit,
       sectionOrder: sectionOrder,
+      repeatsOnReturn: repeatsOnReturn,
       crossMeasureBeams: crossMeasureBeams,
       bends: bends,
       vibratos: vibratos,
@@ -929,6 +936,7 @@ class Score {
     List<BeamSpan>? beamSpans,
     bool? beamsExplicit,
     List<String>? sectionOrder,
+    bool? repeatsOnReturn,
     List<CrossMeasureBeam>? crossMeasureBeams,
     List<Bend>? bends,
     List<Vibrato>? vibratos,
@@ -979,6 +987,7 @@ class Score {
         beamSpans: beamSpans ?? this.beamSpans,
         beamsExplicit: beamsExplicit ?? this.beamsExplicit,
         sectionOrder: sectionOrder ?? this.sectionOrder,
+        repeatsOnReturn: repeatsOnReturn ?? this.repeatsOnReturn,
         crossMeasureBeams: crossMeasureBeams ?? this.crossMeasureBeams,
         bends: bends ?? this.bends,
         vibratos: vibratos ?? this.vibratos,
@@ -1032,6 +1041,7 @@ class Score {
       listEquals(other.beamSpans, beamSpans) &&
       other.beamsExplicit == beamsExplicit &&
       listEquals(other.sectionOrder, sectionOrder) &&
+      other.repeatsOnReturn == repeatsOnReturn &&
       listEquals(other.crossMeasureBeams, crossMeasureBeams) &&
       listEquals(other.bends, bends) &&
       listEquals(other.vibratos, vibratos) &&
@@ -1076,7 +1086,7 @@ class Score {
         Object.hashAll(pedals),
         Object.hashAll(featheredBeams),
         Object.hash(Object.hashAll(beamSlants), Object.hashAll(beamSpans),
-            beamsExplicit, Object.hashAll(sectionOrder)),
+            beamsExplicit, Object.hashAll(sectionOrder), repeatsOnReturn),
         Object.hashAll(crossMeasureBeams),
         Object.hashAll(bends),
         Object.hashAll(vibratos),
