@@ -15,6 +15,9 @@
 
 ### Changes
 
+- Read and write the page a MusicXML file sets up (`<defaults>`: scaling,
+  page size and margins, system and staff distances) as
+  `ScoreMetadata.pageSetup`, with `PageSetup.metrics` for the layout.
 - Hold fine microtones: `Pitch.cents` adds a cents offset and
   `Pitch.accidentalGlyph` a SMuFL sign of its own (Sagittal, HEJI), both
   always shown, kept through transposition, and read and written as

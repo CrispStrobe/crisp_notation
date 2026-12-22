@@ -17,6 +17,7 @@ import '../layout/multi_part.dart';
 import '../layout/staff_system.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
+import '../model/page_setup.dart';
 import '../model/score.dart';
 import '../smufl/glyph_names.dart';
 import '../theory/clef.dart';
@@ -220,6 +221,54 @@ ScoreMetadata _metadataOf(XmlNode root, XmlNode part) {
     midiProgram: midiProgram,
     isPercussion: isPercussion,
     extras: _extrasOf(identification, partId),
+    pageSetup: _pageSetupOf(root.child('defaults')),
+  );
+}
+
+/// The page `<defaults>` sets up: `<scaling>` turns its tenths (a tenth of a
+/// staff space) into millimetres, `<page-layout>` gives the paper and margins
+/// (the `both` or `odd` margins), `<system-layout>` and `<staff-layout>` the
+/// distances. Null without a scaling or a page size.
+PageSetup? _pageSetupOf(XmlNode? defaults) {
+  final scaling = defaults?.child('scaling');
+  final millimetres = double.tryParse(scaling?.childText('millimeters') ?? '');
+  final tenths = double.tryParse(scaling?.childText('tenths') ?? '');
+  if (millimetres == null ||
+      tenths == null ||
+      millimetres <= 0 ||
+      tenths <= 0) {
+    return null;
+  }
+  final mmPerTenth = millimetres / tenths;
+  double? tenthsOf(XmlNode? node, String name) =>
+      double.tryParse(node?.childText(name) ?? '');
+  final page = defaults!.child('page-layout');
+  final width = tenthsOf(page, 'page-width');
+  final height = tenthsOf(page, 'page-height');
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return null;
+  }
+  final margins = page!.childrenNamed('page-margins').toList();
+  final margin =
+      margins.where((m) => m.attributes['type'] == 'both').firstOrNull ??
+          margins.where((m) => m.attributes['type'] == 'odd').firstOrNull ??
+          margins.firstOrNull;
+  double mm(String name, double fallback) =>
+      (tenthsOf(margin, name) ?? fallback / mmPerTenth) * mmPerTenth;
+  double? spaces(XmlNode? node, String name) =>
+      switch (tenthsOf(node, name)) { final t? => t / 10, null => null };
+  final system = defaults.child('system-layout');
+  return PageSetup(
+    width: width * mmPerTenth,
+    height: height * mmPerTenth,
+    staffSpace: mmPerTenth * 10,
+    marginTop: mm('top-margin', 15),
+    marginBottom: mm('bottom-margin', 15),
+    marginLeft: mm('left-margin', 15),
+    marginRight: mm('right-margin', 15),
+    systemDistance: spaces(system, 'system-distance'),
+    topSystemDistance: spaces(system, 'top-system-distance'),
+    staffDistance: spaces(defaults.child('staff-layout'), 'staff-distance'),
   );
 }
 

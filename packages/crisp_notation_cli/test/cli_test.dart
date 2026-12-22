@@ -430,6 +430,33 @@ void main() {
         contains('/MediaBox [0 0 612.00 792.00]'));
   });
 
+  test('render sets a PDF on the page the MusicXML file states', () async {
+    // US Letter at a 1.75 mm staff space: a tenth is 0.175 mm.
+    final paged = '${tmp.path}/letter_defaults.musicxml';
+    File(paged)
+        .writeAsStringSync(File(samplePath).readAsStringSync().replaceFirst(
+            '<part-list>',
+            '<defaults><scaling><millimeters>7</millimeters>'
+                '<tenths>40</tenths></scaling><page-layout>'
+                '<page-height>1596.5714</page-height>'
+                '<page-width>1233.7143</page-width></page-layout>'
+                '</defaults><part-list>'));
+    final out = '${tmp.path}/from_file.pdf';
+    final r = await run(['render', paged, out, '--metadata', metadataPath]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(latin1.decode(File(out).readAsBytesSync()),
+        contains('/MediaBox [0 0 612.00 792.00]'));
+
+    // --paper still wins.
+    final a4 = '${tmp.path}/forced_a4.pdf';
+    final f = await run([
+      'render', paged, a4, '--metadata', metadataPath, '--paper', 'a4', //
+    ]);
+    expect(f.exitCode, 0, reason: '${f.stderr}');
+    expect(latin1.decode(File(a4).readAsBytesSync()),
+        contains('/MediaBox [0 0 595.28 841.89]'));
+  });
+
   test('render --square engraves GABC chant in square notation', () async {
     final gabc = '${tmp.path}/kyrie.gabc';
     File(gabc).writeAsStringSync(

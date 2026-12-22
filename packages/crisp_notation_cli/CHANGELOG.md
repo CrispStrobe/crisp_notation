@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Set a PDF on the paper, staff size and margins a MusicXML file states
+  when `--paper` and `--staff-pt` are not given.
 - Set a custom tablature tuning with comma-separated open pitches.
 - Preserve tempo changes inside bars when converting between MIDI and MusicXML and when running `timeline --score-tempo`.
 - Preserve meter changes when converting between MIDI and score formats.

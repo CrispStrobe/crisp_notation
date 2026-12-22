@@ -64,9 +64,9 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B1 MusicXML layout data** — read `<defaults>` `<page-layout>` /
-  `<system-layout>` / `<staff-layout>` / `<scaling>` into `PageMetrics` and
-  layout settings; write them back. `[mid]`
+- **B1 tail** — use `PageSetup`'s system/staff distances in
+  `layoutPages`/`layoutMultiPartPages`; MEI `<scoreDef>` page attributes
+  (`@page.height`, `@vu.height`, …) into `PageSetup`. `[cheap]`
 - **B3 Beam shape in MEI** — feathered beams (`<beam form="acc|rit">`) and
   forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
   all and the reader to keep them; MusicXML has fans only, no slant.

@@ -9,6 +9,7 @@ import '../layout/multi_part.dart';
 import '../layout/staff_system.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
+import '../model/page_setup.dart';
 import '../model/score.dart';
 import '../smufl/glyph_names.dart';
 import '../theory/clef.dart';
@@ -232,6 +233,48 @@ void _writeMiscellaneous(StringBuffer buffer, Map<String, String> extras) {
   buffer.writeln('    </miscellaneous>');
 }
 
+/// [page] as `<defaults>`: a staff space is 10 tenths, so the 40 tenths of
+/// `<scaling>` are one staff height.
+void _writeDefaults(StringBuffer buffer, PageSetup page) {
+  String tenths(double mm) => _decimal(mm * 10 / page.staffSpace);
+  String spaces(double s) => _decimal(s * 10);
+  buffer
+    ..writeln('  <defaults>')
+    ..writeln('    <scaling><millimeters>${_decimal(page.staffSpace * 4)}'
+        '</millimeters><tenths>40</tenths></scaling>')
+    ..writeln('    <page-layout>'
+        '<page-height>${tenths(page.height)}</page-height>'
+        '<page-width>${tenths(page.width)}</page-width>'
+        '<page-margins type="both">'
+        '<left-margin>${tenths(page.marginLeft)}</left-margin>'
+        '<right-margin>${tenths(page.marginRight)}</right-margin>'
+        '<top-margin>${tenths(page.marginTop)}</top-margin>'
+        '<bottom-margin>${tenths(page.marginBottom)}</bottom-margin>'
+        '</page-margins></page-layout>');
+  final system = [
+    if (page.systemDistance case final d?)
+      '<system-distance>${spaces(d)}</system-distance>',
+    if (page.topSystemDistance case final d?)
+      '<top-system-distance>${spaces(d)}</top-system-distance>',
+  ];
+  if (system.isNotEmpty) {
+    buffer.writeln('    <system-layout>${system.join()}</system-layout>');
+  }
+  if (page.staffDistance case final d?) {
+    buffer.writeln('    <staff-layout><staff-distance>${spaces(d)}'
+        '</staff-distance></staff-layout>');
+  }
+  buffer.writeln('  </defaults>');
+}
+
+/// [value] with at most four decimals and no trailing zeros.
+String _decimal(double value) {
+  final fixed = value.toStringAsFixed(4);
+  return fixed.contains('.')
+      ? fixed.replaceFirst(RegExp(r'\.?0+$'), '')
+      : fixed;
+}
+
 String _document(
     List<String> parts, List<(String, String)> names, ScoreMetadata meta,
     {List<_PartGroup> groups = const [],
@@ -274,6 +317,7 @@ String _document(
     ..writeln('    </encoding>');
   if (meta.extras.isNotEmpty) _writeMiscellaneous(buffer, meta.extras);
   buffer.writeln('  </identification>');
+  if (meta.pageSetup case final page?) _writeDefaults(buffer, page);
   buffer.writeln('  <part-list>');
   for (var i = 0; i < names.length; i++) {
     // Open groups starting here, widest first, so they nest correctly.

@@ -13,6 +13,7 @@ import '../theory/time_signature.dart';
 import '../theory/transposition.dart';
 import 'element.dart';
 import 'measure.dart';
+import 'page_setup.dart';
 
 /// A single-staff score: clef, signatures and measures.
 class Score {
@@ -1206,6 +1207,11 @@ class ScoreMetadata {
   /// across the corpus, not assumed).
   final List<String> words;
 
+  /// The page the source sets the music on — paper, staff size, margins and
+  /// system/staff distances (MusicXML `<defaults>`), or null. Not part of
+  /// [isEmpty]: it is layout, not a header.
+  final PageSetup? pageSetup;
+
   /// Creates score metadata; every field defaults to null/false/empty (absent).
   const ScoreMetadata({
     this.title,
@@ -1219,6 +1225,7 @@ class ScoreMetadata {
     this.isPercussion = false,
     this.extras = const {},
     this.words = const [],
+    this.pageSetup,
   });
 
   /// This metadata with the given fields replaced.
@@ -1238,6 +1245,7 @@ class ScoreMetadata {
     bool? isPercussion,
     Map<String, String>? extras,
     List<String>? words,
+    PageSetup? pageSetup,
   }) =>
       ScoreMetadata(
         title: title ?? this.title,
@@ -1251,6 +1259,7 @@ class ScoreMetadata {
         isPercussion: isPercussion ?? this.isPercussion,
         extras: extras ?? this.extras,
         words: words ?? this.words,
+        pageSetup: pageSetup ?? this.pageSetup,
       );
 
   /// Whether every field is absent (the default) — no header to emit.
@@ -1279,6 +1288,7 @@ class ScoreMetadata {
       other.instrument == instrument &&
       other.midiProgram == midiProgram &&
       other.isPercussion == isPercussion &&
+      other.pageSetup == pageSetup &&
       _sameExtras(other.extras, extras);
 
   static bool _sameExtras(Map<String, String> a, Map<String, String> b) {
@@ -1301,6 +1311,7 @@ class ScoreMetadata {
         instrument,
         midiProgram,
         isPercussion,
+        pageSetup,
         // Unordered: two maps with the same pairs are equal above, so they must
         // hash alike or a Set/Map of metadata would hold both.
         Object.hashAllUnordered([

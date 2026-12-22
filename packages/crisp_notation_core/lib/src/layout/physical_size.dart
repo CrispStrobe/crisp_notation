@@ -3,6 +3,7 @@
 /// size.
 library;
 
+import '../model/page_setup.dart';
 import 'page_layout.dart';
 
 /// The physical size of one staff space: the distance between two adjacent
@@ -123,3 +124,19 @@ PageMetrics pageMetricsFor(
       marginLeft: spatium.toSpaces(marginLeft),
       marginRight: spatium.toSpaces(marginRight),
     );
+
+/// [PageSetup] in the layout's units.
+extension PageSetupMetrics on PageSetup {
+  /// The setup's paper.
+  PaperSize get paper => PaperSize(width, height);
+
+  /// The setup's staff size.
+  Spatium get spatium => Spatium(staffSpace);
+
+  /// The page in staff spaces, its margins included.
+  PageMetrics get metrics => pageMetricsFor(paper, spatium,
+      marginTop: marginTop,
+      marginBottom: marginBottom,
+      marginLeft: marginLeft,
+      marginRight: marginRight);
+}

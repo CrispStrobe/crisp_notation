@@ -93,10 +93,12 @@ render options:
                                        (Gregorian) notation
   --mensural                           Engrave a .mei voice in white
                                        mensural notation
-  --paper <a4|letter>                  PDF paper size (default a4)
+  --paper <a4|letter>                  PDF paper size (default: the file's
+                                       own page, else a4)
   --landscape                          PDF in Querformat (swaps paper width
                                        and height)
-  --staff-pt <n>                       PDF points per staff space (default 5)
+  --staff-pt <n>                       PDF points per staff space (default:
+                                       the file's own staff size, else 5)
   --font <path>                        Music font to use for rendering
                                        (default: Bravura from the CLI bundle)
   --width <spaces>                     Max system width in staff spaces for
@@ -686,15 +688,34 @@ List<int> _musicFontFor(Map<String, String> options, File? metadataFile) {
   return fontFile.readAsBytesSync();
 }
 
-/// A4 (or `--paper letter`) in staff spaces of [k] points, 15 mm margins.
+/// Points per staff space: `--staff-pt`, else the staff size the file's
+/// [setup] states (MusicXML `<scaling>`), else 5.
+double _pointsPerSpace(Map<String, String> options, PageSetup? setup) =>
+    double.tryParse(options['staff-pt'] ?? '') ??
+    (setup == null ? 5.0 : setup.staffSpace * 72 / 25.4);
+
+/// The page in staff spaces of [k] points: `--paper` A4 or letter with 15 mm
+/// margins, else the file's own [setup] (paper and margins), else A4.
 PageMetrics _pageMetrics(Map<String, String> options, double k,
-    {double extraLeft = 0}) {
+    {double extraLeft = 0, PageSetup? setup}) {
+  final landscape = options.containsKey('landscape');
+  if (setup != null && options['paper'] == null) {
+    double spaces(double mm) => mm * 72 / 25.4 / k;
+    final (w, h) =
+        landscape ? (setup.height, setup.width) : (setup.width, setup.height);
+    return PageMetrics(
+        width: spaces(w),
+        height: spaces(h),
+        marginTop: spaces(setup.marginTop),
+        marginBottom: spaces(setup.marginBottom),
+        marginLeft: spaces(setup.marginLeft) + extraLeft,
+        marginRight: spaces(setup.marginRight));
+  }
   final (paperW, paperH) = switch (options['paper'] ?? 'a4') {
     'a4' => (595.28, 841.89),
     'letter' => (612.0, 792.0),
     final other => throw _CliError('unknown paper "$other" (a4 or letter)'),
   };
-  final landscape = options.containsKey('landscape');
   final (w, h) = landscape ? (paperH, paperW) : (paperW, paperH);
   final margin = 42.5 / k;
   return PageMetrics(
@@ -718,7 +739,6 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
       _settings(options, metadata, forPdf: true, textFont: textFont?.metrics);
   final pdfTextFont = textFont?.forPdf;
   final font = _musicFontFor(options, metadataFile);
-  final k = double.tryParse(options['staff-pt'] ?? '') ?? 5.0;
   final showTitle = !options.containsKey('no-title');
   final Uint8List pdf;
   var pages = 1;
@@ -726,6 +746,8 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
   final document = loadRenderDocument(inPath, options);
   if (document != null) {
     final system = document.toStaffSystem();
+    final setup = system.staves.first.metadata.pageSetup;
+    final k = _pointsPerSpace(options, setup);
     final context = !options.containsKey('no-system-context');
     // Room left of the staves for the names and the brackets.
     var names = 0.0;
@@ -742,8 +764,8 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
     }
     // Brackets hang in the margin on every system; the names stand only in
     // front of the first, which is indented for them (as engravers set it).
-    final metrics =
-        _pageMetrics(options, k, extraLeft: system.brackets.isEmpty ? 0 : 1.8);
+    final metrics = _pageMetrics(options, k,
+        extraLeft: system.brackets.isEmpty ? 0 : 1.8, setup: setup);
     final meta = system.staves.first.metadata;
     final paged = layoutMultiPartPages(document, settings,
         metrics: metrics,
@@ -760,13 +782,15 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
     pages = paged.pages.length;
   } else {
     final score = loadScoreFile(inPath, options);
+    final setup = score.metadata.pageSetup;
+    final k = _pointsPerSpace(options, setup);
     if (options.containsKey('tab')) {
       final layout = const TabLayoutEngine()
           .layout(score, scoreFileTuning(options['tuning']), settings);
       pdf = scoreLayoutToPdf(layout,
           musicFont: font, pointsPerSpace: k, textFont: pdfTextFont);
     } else {
-      final metrics = _pageMetrics(options, k);
+      final metrics = _pageMetrics(options, k, setup: setup);
       final paged = layoutPages(score, settings,
           metrics: metrics,
           justifyLast: options.containsKey('justify-last'),
