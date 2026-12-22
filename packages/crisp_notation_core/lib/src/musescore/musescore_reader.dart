@@ -1855,6 +1855,9 @@ class _StaffReader {
     'turn': Ornament.turn,
     'ornamentTurnInverted': Ornament.invertedTurn,
     'reverseturn': Ornament.invertedTurn,
+    'ornamentPrecompSlide': Ornament.schleifer,
+    'ornamentHaydn': Ornament.haydn,
+    'ornamentTurnUp': Ornament.verticalTurn,
   };
 
   static Ornament? _ornamentOf(XmlNode chord) {
@@ -1892,6 +1895,22 @@ class _StaffReader {
     'upbow': Articulation.upBow,
     'stringsDownBow': Articulation.downBow,
     'downbow': Articulation.downBow,
+    'articStaccatissimoStrokeAbove': Articulation.spiccato,
+    'articStaccatissimoStrokeBelow': Articulation.spiccato,
+    'articStressAbove': Articulation.stress,
+    'articStressBelow': Articulation.stress,
+    'articUnstressAbove': Articulation.unstress,
+    'articUnstressBelow': Articulation.unstress,
+    'articSoftAccentAbove': Articulation.softAccent,
+    'articSoftAccentBelow': Articulation.softAccent,
+    'pluckedSnapPizzicatoAbove': Articulation.snapPizzicato,
+    'pluckedSnapPizzicatoBelow': Articulation.snapPizzicato,
+    'brassMuteClosed': Articulation.stopped,
+    'brassMuteOpen': Articulation.open,
+    'doubleTongueAbove': Articulation.doubleTongue,
+    'doubleTongueBelow': Articulation.doubleTongue,
+    'tripleTongueAbove': Articulation.tripleTongue,
+    'tripleTongueBelow': Articulation.tripleTongue,
   };
 
   static Set<Articulation> _articOf(XmlNode chord) {

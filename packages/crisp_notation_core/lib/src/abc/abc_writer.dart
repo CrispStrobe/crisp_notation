@@ -329,6 +329,17 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
             // ABC spells both of these as long decorations.
             Articulation.staccatissimo => '!staccatissimo!',
             Articulation.breath => '!breath!',
+            Articulation.snapPizzicato => '!snap!',
+            Articulation.stopped => '!plus!',
+            Articulation.open => '!open!',
+            // ABC 2.1 has no decoration for these; they are dropped.
+            Articulation.spiccato ||
+            Articulation.stress ||
+            Articulation.unstress ||
+            Articulation.softAccent ||
+            Articulation.doubleTongue ||
+            Articulation.tripleTongue =>
+              '',
           });
         }
         final orn = switch (element.ornament) {
@@ -337,6 +348,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
           Ornament.mordent => '!lowermordent!',
           Ornament.turn => '!turn!',
           Ornament.invertedTurn => '!invertedturn!',
+          // ABC 2.1 has no decoration for these; they are dropped.
+          Ornament.schleifer || Ornament.haydn || Ornament.verticalTurn => '',
           // ABC has no trill-with-accidental sign; fall back to a plain trill.
           Ornament.trillSharp ||
           Ornament.trillFlat ||

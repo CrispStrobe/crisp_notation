@@ -1011,6 +1011,10 @@ String _ornament(Ornament? ornament) => switch (ornament) {
       Ornament.mordent => '\\mordent',
       Ornament.turn => '\\turn',
       Ornament.invertedTurn => '\\reverseturn',
+      Ornament.haydn => '\\haydnturn',
+      // LilyPond has no schleifer or vertical turn script; they are dropped
+      // rather than written as a different ornament.
+      Ornament.schleifer || Ornament.verticalTurn => '',
       // LilyPond has no built-in trill-with-accidental; fall back to a trill.
       Ornament.trillSharp ||
       Ornament.trillFlat ||
@@ -1030,6 +1034,12 @@ String _artic(Set<Articulation> a) {
   if (a.contains(Articulation.upBow)) b.write('\\upbow');
   if (a.contains(Articulation.downBow)) b.write('\\downbow');
   if (a.contains(Articulation.staccatissimo)) b.write('\\staccatissimo');
+  if (a.contains(Articulation.softAccent)) b.write('\\espressivo');
+  if (a.contains(Articulation.snapPizzicato)) b.write('\\snappizzicato');
+  if (a.contains(Articulation.stopped)) b.write('\\stopped');
+  if (a.contains(Articulation.open)) b.write('\\open');
+  // LilyPond has no built-in script for spiccato, stress, unstress or double/
+  // triple tonguing; those are dropped.
   // `\breathe` is a standalone music event, not a note script — it follows the
   // note rather than attaching to it, which is exactly where a breath belongs.
   if (a.contains(Articulation.breath)) b.write(' \\breathe');

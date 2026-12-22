@@ -648,7 +648,14 @@ String _ornamentCells(
     Ornament.mordent => '⠐⠖⠇',
     Ornament.turn => '⠠⠲',
     Ornament.invertedTurn => '⠠⠲⠇',
-    _ => '$auxiliary⠖',
+    // No Music Braille Code sign is implemented for these; they are dropped
+    // rather than brailled as a trill.
+    Ornament.schleifer || Ornament.haydn || Ornament.verticalTurn => '',
+    Ornament.trill ||
+    Ornament.trillSharp ||
+    Ornament.trillFlat ||
+    Ornament.trillNatural =>
+      '$auxiliary⠖',
   };
   if (extension == null) return cells;
   final trill =

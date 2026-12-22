@@ -3,6 +3,15 @@ part of 'layout_engine.dart';
 // Per-note marks drawn around the notehead: articulations, fingerings and jazz articulations.
 // Extracted from layout_engine.dart; behaviour unchanged.
 
+/// Articulations drawn above the element whatever the stem direction, in
+/// stacking order (nearest the note first). They have no below glyph.
+const _aboveStaffMarks = [
+  Articulation.downBow,
+  Articulation.upBow,
+  Articulation.stopped,
+  Articulation.open,
+];
+
 extension _PerNoteMarks on _LayoutBuilder {
   /// v0.3.4: articulation marks on the notehead side (opposite the stem),
   /// stacked outward in enum order; fermatas always go above the element
@@ -24,8 +33,7 @@ extension _PerNoteMarks on _LayoutBuilder {
       var y = above ? headYs.reduce(min) - 0.75 : headYs.reduce(max) + 0.75;
       for (final articulation in Articulation.values) {
         if (articulation == Articulation.fermata ||
-            articulation == Articulation.upBow ||
-            articulation == Articulation.downBow ||
+            _aboveStaffMarks.contains(articulation) ||
             !element.articulations.contains(articulation)) {
           continue;
         }
@@ -37,10 +45,11 @@ extension _PerNoteMarks on _LayoutBuilder {
       }
       final bounds = element.id == null ? null : _elementBounds[element.id];
       var top = min(bounds?.minY ?? headYs.reduce(min), -0.5);
-      // Bowing marks (up/down bow) always sit above the staff, like fermata.
-      for (final bow in const [Articulation.downBow, Articulation.upBow]) {
-        if (!element.articulations.contains(bow)) continue;
-        final glyph = SmuflGlyph.articulationGlyph(bow, above: true);
+      // Bowing marks (up/down bow) and the single-glyph technical marks
+      // (stopped, open) always sit above the staff, like fermata.
+      for (final mark in _aboveStaffMarks) {
+        if (!element.articulations.contains(mark)) continue;
+        final glyph = SmuflGlyph.articulationGlyph(mark, above: true);
         final box = meta.bBoxOf(glyph);
         _addGlyph(glyph, centerX - box.swX - box.width / 2, top - 0.4,
             elementId: element.id);

@@ -1106,6 +1106,9 @@ class _AbcBody {
       'downbow' || 'v' => Articulation.downBow,
       'staccatissimo' || 'wedge' => Articulation.staccatissimo,
       'breath' => Articulation.breath,
+      'snap' => Articulation.snapPizzicato,
+      'plus' || '+' => Articulation.stopped,
+      'open' => Articulation.open,
       _ => null,
     };
     if (artic != null) {
@@ -1907,6 +1910,9 @@ Articulation? _symbolArtic(String s) => switch (s) {
       'downbow' || 'v' => Articulation.downBow,
       'staccatissimo' || 'wedge' => Articulation.staccatissimo,
       'breath' => Articulation.breath,
+      'snap' => Articulation.snapPizzicato,
+      'plus' || '+' => Articulation.stopped,
+      'open' => Articulation.open,
       _ => null,
     };
 

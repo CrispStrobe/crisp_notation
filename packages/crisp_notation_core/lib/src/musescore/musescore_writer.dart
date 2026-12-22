@@ -73,6 +73,15 @@ const museScoreArtic = {
   Articulation.upBow: 'stringsUpBow',
   Articulation.downBow: 'stringsDownBow',
   Articulation.staccatissimo: 'articStaccatissimoAbove',
+  Articulation.spiccato: 'articStaccatissimoStrokeAbove',
+  Articulation.stress: 'articStressAbove',
+  Articulation.unstress: 'articUnstressAbove',
+  Articulation.softAccent: 'articSoftAccentAbove',
+  Articulation.snapPizzicato: 'pluckedSnapPizzicatoAbove',
+  Articulation.stopped: 'brassMuteClosed',
+  Articulation.open: 'brassMuteOpen',
+  Articulation.doubleTongue: 'doubleTongueAbove',
+  Articulation.tripleTongue: 'tripleTongueAbove',
   // MuseScore models a breath as its own `<Breath>` element, not an
   // articulation subtype, so it is written separately.
 };
@@ -84,6 +93,9 @@ const museScoreOrnament = {
   Ornament.mordent: 'ornamentMordent',
   Ornament.turn: 'ornamentTurn',
   Ornament.invertedTurn: 'ornamentTurnInverted',
+  Ornament.schleifer: 'ornamentPrecompSlide',
+  Ornament.haydn: 'ornamentHaydn',
+  Ornament.verticalTurn: 'ornamentTurnUp',
   // MuseScore renders an accidental trill as a trill plus a separate accidental
   // symbol, not a single ornament, so the accidental degrades to a plain trill
   // (as it does in the MEI/kern/ABC codecs) rather than dropping the ornament.

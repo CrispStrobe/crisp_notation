@@ -1672,6 +1672,9 @@ class _PartWriter {
       Ornament.mordent => '<mordent/>',
       Ornament.turn => '<turn/>',
       Ornament.invertedTurn => '<inverted-turn/>',
+      Ornament.schleifer => '<schleifer/>',
+      Ornament.haydn => '<haydn/>',
+      Ornament.verticalTurn => '<vertical-turn/>',
       null => '',
     };
     final tremoloTag = element.tremolo == null
@@ -1703,6 +1706,11 @@ class _PartWriter {
       // MusicXML files it under <articulations>, which is why the model does
       // too rather than giving it a class of its own.
       if (element.articulations.contains(Articulation.breath)) '<breath-mark/>',
+      if (element.articulations.contains(Articulation.spiccato)) '<spiccato/>',
+      if (element.articulations.contains(Articulation.stress)) '<stress/>',
+      if (element.articulations.contains(Articulation.unstress)) '<unstress/>',
+      if (element.articulations.contains(Articulation.softAccent))
+        '<soft-accent/>',
       if (jazz == JazzArticulation.scoop) '<scoop/>',
       if (jazz == JazzArticulation.plop) '<plop/>',
       if (jazz == JazzArticulation.doit) '<doit/>',
@@ -1717,6 +1725,14 @@ class _PartWriter {
     final technical = <String>[
       if (element.articulations.contains(Articulation.upBow)) '<up-bow/>',
       if (element.articulations.contains(Articulation.downBow)) '<down-bow/>',
+      if (element.articulations.contains(Articulation.snapPizzicato))
+        '<snap-pizzicato/>',
+      if (element.articulations.contains(Articulation.stopped)) '<stopped/>',
+      if (element.articulations.contains(Articulation.open)) '<open/>',
+      if (element.articulations.contains(Articulation.doubleTongue))
+        '<double-tongue/>',
+      if (element.articulations.contains(Articulation.tripleTongue))
+        '<triple-tongue/>',
       ...technicalMarks,
     ];
     if (technical.isNotEmpty) parts.add(_technicalXml(technical));

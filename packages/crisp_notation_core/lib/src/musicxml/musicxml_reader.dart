@@ -3259,6 +3259,17 @@ class _PartReader {
         if (technical.child('down-bow') != null) {
           result.add(Articulation.downBow);
         }
+        for (final mark in technical.children) {
+          final articulation = switch (mark.name) {
+            'snap-pizzicato' => Articulation.snapPizzicato,
+            'stopped' => Articulation.stopped,
+            'open' => Articulation.open,
+            'double-tongue' => Articulation.doubleTongue,
+            'triple-tongue' => Articulation.tripleTongue,
+            _ => null,
+          };
+          if (articulation != null) result.add(articulation);
+        }
       }
       final articulations = notations.child('articulations');
       if (articulations == null) continue;
@@ -3270,6 +3281,10 @@ class _PartReader {
           'strong-accent' => Articulation.marcato,
           'staccatissimo' => Articulation.staccatissimo,
           'breath-mark' => Articulation.breath,
+          'spiccato' => Articulation.spiccato,
+          'stress' => Articulation.stress,
+          'unstress' => Articulation.unstress,
+          'soft-accent' => Articulation.softAccent,
           _ => null,
         };
         if (articulation != null) result.add(articulation);
@@ -3358,6 +3373,9 @@ class _PartReader {
           'mordent' => Ornament.mordent,
           'turn' => Ornament.turn,
           'inverted-turn' => Ornament.invertedTurn,
+          'schleifer' => Ornament.schleifer,
+          'haydn' => Ornament.haydn,
+          'vertical-turn' => Ornament.verticalTurn,
           _ => null,
         };
         if (ornament != null) return ornament;

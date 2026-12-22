@@ -1099,6 +1099,13 @@ String _ornamentEvent(Ornament ornament, String id, {_TrillSpan? trillSpan}) =>
       Ornament.mordent => '<mordent form="lower" startid="#$id"/>',
       Ornament.turn => '<turn startid="#$id"/>',
       Ornament.invertedTurn => '<turn form="lower" startid="#$id"/>',
+      // MEI has no element of its own for these; the generic `<ornam>` names
+      // the SMuFL glyph, which the reader maps back.
+      Ornament.schleifer ||
+      Ornament.haydn ||
+      Ornament.verticalTurn =>
+        '<ornam startid="#$id" glyph.auth="smufl" '
+            'glyph.name="${SmuflGlyph.ornamentGlyph(ornament)}"/>',
     };
 
 int? _ornamentAlter(Ornament ornament) => switch (ornament) {
@@ -1323,6 +1330,15 @@ const meiArtic = {
   Articulation.upBow: 'upbow',
   Articulation.downBow: 'dnbow',
   Articulation.staccatissimo: 'stacciss',
+  Articulation.spiccato: 'spicc',
+  Articulation.stress: 'stress',
+  Articulation.unstress: 'unstress',
+  Articulation.softAccent: 'acc-soft',
+  Articulation.snapPizzicato: 'snap',
+  Articulation.stopped: 'stop',
+  Articulation.open: 'open',
+  Articulation.doubleTongue: 'dbltongue',
+  Articulation.tripleTongue: 'trpltongue',
   // MEI has no @artic for a breath; it is a `<breath/>` control event, so it is
   // handled separately rather than mapped here.
 };

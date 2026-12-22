@@ -2028,6 +2028,7 @@ class _LilyPondReader {
     'mordent': Ornament.mordent,
     'turn': Ornament.turn,
     'reverseturn': Ornament.invertedTurn,
+    'haydnturn': Ornament.haydn,
   };
 
   /// LilyPond's dynamic marks, which are commands rather than scripts.
@@ -2125,6 +2126,10 @@ class _LilyPondReader {
     'tenuto': Articulation.tenuto,
     'accent': Articulation.accent,
     'marcato': Articulation.marcato,
+    'espressivo': Articulation.softAccent,
+    'snappizzicato': Articulation.snapPizzicato,
+    'stopped': Articulation.stopped,
+    'open': Articulation.open,
   };
 
   /// Attaches a post-note command to the note it follows. Returns whether the

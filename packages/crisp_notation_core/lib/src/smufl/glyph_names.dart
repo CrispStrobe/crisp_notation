@@ -320,6 +320,19 @@ abstract final class SmuflGlyph {
       Articulation.downBow => 'stringsDownBow',
       // A breath mark is a comma above the staff; it has no below variant.
       Articulation.breath => 'breathMarkComma',
+      // MusicXML draws spiccato as a vertical stroke (SMuFL's stroke form of
+      // staccatissimo), keeping it apart from the staccatissimo wedge.
+      Articulation.spiccato => 'articStaccatissimoStroke$suffix',
+      Articulation.stress => 'articStress$suffix',
+      Articulation.unstress => 'articUnstress$suffix',
+      Articulation.softAccent => 'articSoftAccent$suffix',
+      Articulation.snapPizzicato => 'pluckedSnapPizzicato$suffix',
+      Articulation.doubleTongue => 'doubleTongue$suffix',
+      Articulation.tripleTongue => 'tripleTongue$suffix',
+      // Technical marks with a single glyph, drawn above the staff; these
+      // are MusicXML's default SMuFL glyphs for <stopped/> and <open/>.
+      Articulation.stopped => 'brassMuteClosed',
+      Articulation.open => 'brassMuteOpen',
     };
   }
 
@@ -350,6 +363,15 @@ abstract final class SmuflGlyph {
   /// Inverted turn (turn from below).
   static const String ornamentTurnInverted = 'ornamentTurnInverted';
 
+  /// Schleifer (slide from below).
+  static const String ornamentSchleifer = 'ornamentPrecompSlide';
+
+  /// Haydn ornament.
+  static const String ornamentHaydn = 'ornamentHaydn';
+
+  /// Vertical turn.
+  static const String ornamentTurnUp = 'ornamentTurnUp';
+
   /// The base glyph for [ornament]. The trill-with-accidental variants share
   /// the plain `tr`; their accidental is drawn separately above it.
   static String ornamentGlyph(Ornament ornament) => switch (ornament) {
@@ -358,6 +380,9 @@ abstract final class SmuflGlyph {
         Ornament.mordent => ornamentMordent,
         Ornament.turn => ornamentTurn,
         Ornament.invertedTurn => ornamentTurnInverted,
+        Ornament.schleifer => ornamentSchleifer,
+        Ornament.haydn => ornamentHaydn,
+        Ornament.verticalTurn => ornamentTurnUp,
         Ornament.trillSharp ||
         Ornament.trillFlat ||
         Ornament.trillNatural =>

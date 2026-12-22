@@ -12,9 +12,27 @@
   every ending in turn).
 - Systems are numbered from `Score.barNumberAt`, so after a pickup each
   system's number is one lower than before (it was one too high).
+- `Articulation` gains `spiccato`, `stress`, `unstress`, `softAccent`,
+  `snapPizzicato`, `stopped`, `open`, `doubleTongue` and `tripleTongue`, and
+  `Ornament` gains `schleifer`, `haydn` and `verticalTurn`. An exhaustive
+  `switch` over either enum in app code no longer compiles until it handles
+  them (or adds a wildcard).
+- MEI `@artic="spicc"` reads as `Articulation.spiccato` (it read as
+  staccatissimo).
 
 ### Changes
 
+- Add the common long tail of ornaments and techniques: spiccato, stress,
+  unstress, soft accent, snap pizzicato, stopped (+), open (o), double and
+  triple tonguing, and the schleifer, Haydn and vertical-turn ornaments.
+  Each draws its SMuFL glyph (stopped and open above the staff with the
+  bowing marks, the others on the notehead side) and round-trips through
+  MusicXML (`<articulations>`, `<technical>` and `<ornaments>` elements),
+  MEI (`@artic` tokens; the ornaments as `<ornam>` naming the glyph) and
+  MuseScore. LilyPond reads and writes `\espressivo`, `\snappizzicato`,
+  `\stopped`, `\open` and `\haydnturn`; ABC `!snap!`, `!plus!` (or `!+!`)
+  and `!open!`. Marks a format has no form for are dropped on export rather
+  than written as a different mark.
 - Read ABC's default `O` (coda) and `S` (segno) shorthands and a written
   `!roll!`; a mid-tune `U:` now holds for every voice, including ones that
   start later.

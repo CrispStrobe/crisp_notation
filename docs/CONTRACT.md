@@ -129,6 +129,14 @@ accents, and tenuto before the affected note's accidental and octave sign.
 Fermatas, breath marks, and caesuras follow the note and its chord intervals.
 An anchored `BreathMark` takes precedence over a note's breath articulation,
 so a MusicXML breath mark represented in both places appears once.
+The extended marks — spiccato, stress, unstress, soft accent, snap
+pizzicato, stopped, open, double and triple tonguing, and the schleifer,
+Haydn and vertical-turn ornaments — round-trip through MusicXML, MEI and
+MuseScore. Stopped and open sit above the staff with the bowing marks; the
+rest stack on the notehead side. MEI writes the three ornaments as a
+generic `<ornam>` naming the SMuFL glyph. LilyPond, ABC, kern and braille
+keep only the marks they have a form for and drop the others rather than
+substitute a different mark.
 Braille writes a note-attached trill, mordent, or turn before the affected
 note's accidental and octave sign. An accidental on a trill's auxiliary
 note comes before the trill sign and leaves the measure's accidental state intact.

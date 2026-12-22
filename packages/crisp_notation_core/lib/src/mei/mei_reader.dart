@@ -1100,6 +1100,13 @@ class _MeiReader {
         'turn' => node.attributes['form'] == 'lower'
             ? Ornament.invertedTurn
             : Ornament.turn,
+        // The generic ornament, identified by its SMuFL glyph.
+        'ornam' => switch (node.attributes['glyph.name']) {
+            SmuflGlyph.ornamentSchleifer => Ornament.schleifer,
+            SmuflGlyph.ornamentHaydn => Ornament.haydn,
+            SmuflGlyph.ornamentTurnUp => Ornament.verticalTurn,
+            _ => null,
+          },
         _ => null,
       };
       final startid = node.attributes['startid'];
@@ -2426,7 +2433,15 @@ class _MeiReader {
     'upbow': Articulation.upBow,
     'dnbow': Articulation.downBow,
     'stacciss': Articulation.staccatissimo,
-    'spicc': Articulation.staccatissimo,
+    'spicc': Articulation.spiccato,
+    'stress': Articulation.stress,
+    'unstress': Articulation.unstress,
+    'acc-soft': Articulation.softAccent,
+    'snap': Articulation.snapPizzicato,
+    'stop': Articulation.stopped,
+    'open': Articulation.open,
+    'dbltongue': Articulation.doubleTongue,
+    'trpltongue': Articulation.tripleTongue,
   };
 
   static Set<Articulation> _articOf(XmlNode node) {

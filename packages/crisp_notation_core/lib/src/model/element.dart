@@ -47,6 +47,44 @@ enum Articulation {
   /// `<notations><articulations>`. Measured: 196 of 1,500 `.mscx`, 88 of 1,500
   /// `.mxl`, and 580 of 4,106 `.ly` (`\breathe`).
   breath,
+
+  /// Spiccato — a bouncing, off-the-string stroke, drawn as a vertical stroke
+  /// (MusicXML `<spiccato/>`). Distinct from the [staccatissimo] wedge.
+  spiccato,
+
+  /// Stress — the note is stressed within the phrase (a small `ˈ`-like mark;
+  /// MusicXML `<stress/>`).
+  stress,
+
+  /// Unstress — the note is weak within the phrase (a small `˘`-like mark;
+  /// MusicXML `<unstress/>`).
+  unstress,
+
+  /// Soft accent — a gentle swell on the note (`<>` drawn small; MusicXML
+  /// `<soft-accent/>`).
+  softAccent,
+
+  /// Snap (Bartók) pizzicato — a circle with a vertical stroke; the string is
+  /// plucked so it snaps against the fingerboard (MusicXML
+  /// `<technical><snap-pizzicato/>`).
+  snapPizzicato,
+
+  /// Stopped — a `+` above the note: a hand-stopped horn note, or a left-hand
+  /// pizzicato (MusicXML `<technical><stopped/>`). Drawn above the staff.
+  stopped,
+
+  /// Open — a small circle above the note: an open (unmuted) brass note or an
+  /// open string (MusicXML `<technical><open/>`). Drawn above the staff. Not
+  /// a natural harmonic, which the model does not carry.
+  open,
+
+  /// Double tonguing (wind) — two dots (MusicXML
+  /// `<technical><double-tongue/>`).
+  doubleTongue,
+
+  /// Triple tonguing (wind) — three dots (MusicXML
+  /// `<technical><triple-tongue/>`).
+  tripleTongue,
 }
 
 /// Arpeggio (rolled chord) direction, drawn as a vertical wavy line to the
@@ -83,7 +121,18 @@ enum Ornament {
   trillFlat,
 
   /// Trill with a natural above it — the upper auxiliary is natural (baroque).
-  trillNatural;
+  trillNatural,
+
+  /// Schleifer (slide) — a quick run of two or three notes from below into
+  /// the main note (MusicXML `<schleifer/>`).
+  schleifer,
+
+  /// Haydn ornament — a turn-like figure named after its use in Haydn's
+  /// autographs (MusicXML `<haydn/>`).
+  haydn,
+
+  /// Vertical turn — a turn drawn upright (MusicXML `<vertical-turn/>`).
+  verticalTurn;
 
   /// For a trill-with-accidental variant, the accidental drawn above the `tr`
   /// (as a small standard accidental glyph); null for the plain ornaments.
