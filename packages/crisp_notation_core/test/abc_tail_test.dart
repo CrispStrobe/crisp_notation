@@ -155,4 +155,87 @@ void main() {
       expect(scoreFromAbc(scoreToAbc(score)).metadata.words, ['only verse']);
     });
   });
+
+  group('U: redefinable symbols', () {
+    test('a new symbol stands for its decoration', () {
+      final notes = _notesOf(
+          _abc('WC D wE F |', header: 'U: W = !trill!\nU:w=+accent+\n'));
+      expect(notes[0].ornament, Ornament.trill);
+      expect(notes[1].ornament, isNull);
+      expect(notes[2].articulations, {Articulation.accent});
+    });
+
+    test('a redefinition replaces the default meaning', () {
+      final note =
+          _notesOf(_abc('TC z3 |', header: 'U: T = !fermata!\n')).first;
+      expect(note.ornament, isNull);
+      expect(note.articulations, {Articulation.fermata});
+    });
+
+    test('!nil! switches a symbol off', () {
+      final note = _notesOf(_abc('~C z3 |', header: 'U: ~ = !nil!\n')).first;
+      expect(note.ornament, isNull);
+      expect(note.articulations, isEmpty);
+    });
+
+    test('a body U: line and an inline [U:] take effect from there on', () {
+      final notes = _notesOf(
+          _abc('TC z3 |\nU: T = !accent!\nTC z3 | [U:T=!tenuto!] TC z3 |'));
+      expect(notes[0].ornament, Ornament.trill);
+      expect(notes[1].ornament, isNull);
+      expect(notes[1].articulations, {Articulation.accent});
+      expect(notes[2].articulations, {Articulation.tenuto});
+    });
+
+    test('a note letter cannot be redefined', () {
+      final notes = _notesOf(_abc('C D E F |', header: 'U: C = !trill!\n'));
+      expect(notes, hasLength(4));
+      expect(notes.first.ornament, isNull);
+    });
+  });
+
+  group('m: macros', () {
+    test('a static macro replaces its name', () {
+      final score = _abc('~G3 z |', header: 'm: ~G3 = G{A}G{F}G\n');
+      final notes = _notesOf(score);
+      expect(notes, hasLength(3));
+      expect(notes.every((n) => n.pitches.single.step == Step.g), isTrue);
+      expect([for (final n in notes) n.graceNotes.length], [0, 1, 1]);
+      expect(notes[1].graceNotes.single.step, Step.a);
+      expect(notes[2].graceNotes.single.step, Step.f);
+      // The `~` of the name is not read as a roll.
+      expect(notes.every((n) => n.ornament == null), isTrue);
+    });
+
+    test('a transposing macro follows the note it is applied to', () {
+      final notes = _notesOf(_abc('~c2 ~^E2 |', header: 'm: ~n2 = no\n'));
+      expect([
+        for (final n in notes) n.pitches.single
+      ], const [
+        Pitch(Step.c, octave: 5),
+        Pitch(Step.d, octave: 5),
+        Pitch(Step.e, alter: 1, octave: 4), // the accidental stays on n
+        Pitch(Step.f, octave: 4),
+      ]);
+    });
+
+    test('relative letters cross the octave; decorations are left alone', () {
+      final notes = _notesOf(_abc('Rc Rc z2 |', header: 'm: Rn = !trill!mn\n'));
+      expect([
+        for (final n in notes) n.pitches.single
+      ], const [
+        Pitch(Step.b, octave: 4),
+        Pitch(Step.c, octave: 5),
+        Pitch(Step.b, octave: 4),
+        Pitch(Step.c, octave: 5),
+      ]);
+      expect(notes[0].ornament, Ornament.trill);
+    });
+
+    test('a body m: line applies to the lines after it', () {
+      final notes = _notesOf(_abc('C D E F |\nm: ~C4 = CDEF\n~C4 |'));
+      expect(notes, hasLength(8));
+      expect(notes.last.pitches.single.step, Step.f);
+    });
+  });
 }

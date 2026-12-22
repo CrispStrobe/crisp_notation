@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expand ABC `U:` redefinable symbols and `m:` macros (static and
+  transposing) while reading, in the header, mid-tune and inline.
 - Keep ABC `W:` words that appear in the tune header, not only in the body.
 - Read and write the ABC invisible bar line `[|]`, which was read as a final
   bar line.

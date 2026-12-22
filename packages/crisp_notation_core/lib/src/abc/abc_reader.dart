@@ -12,7 +12,8 @@
 /// annotations, bar lines (repeats, double/final, variant endings `|1`/`[2`),
 /// multi-measure rests (`Z`), inline fields (`[K:…]`/`[M:…]`/`[L:…]`), `w:`
 /// lyrics and `s:` symbol lines (chord symbols / dynamics / decorations aligned
-/// to the notes), `Q:` tempo and `P:` part labels (as annotations), and line
+/// to the notes), `Q:` tempo and `P:` part labels (as annotations), `U:`
+/// redefinable symbols and `m:` macros (expanded while reading), and line
 /// continuation (`\`).
 ///
 /// Multi-voice tunes (`V:`) import each voice as its own staff via
@@ -159,6 +160,10 @@ class _Tune {
   /// `W:` verse text — words printed after the tune, not aligned to notes.
   final List<String> words;
 
+  /// Header `U:` definitions: a symbol character → the decoration it stands
+  /// for (`''` for `!nil!`). Body `U:` lines travel in the body as `[U:…]`.
+  final Map<String, String> userSymbols;
+
   _Tune(
     this.meter,
     this.unit,
@@ -177,6 +182,7 @@ class _Tune {
     this.title,
     this.composer,
     this.words = const [],
+    this.userSymbols = const {},
   });
 
   List<Score> buildScores() =>
@@ -189,9 +195,9 @@ class _Tune {
     final prefix = order.length > 1 ? 'v${order.indexOf(id)}e' : 'e';
     final voiceKey = voiceKeys[id] ?? key;
     final voiceMeter = voiceMeters.containsKey(id) ? voiceMeters[id] : meter;
-    final parser =
-        _AbcBody(bodies[id]!.toString(), unit, voiceKey, idPrefix: prefix)
-          ..parse();
+    final parser = _AbcBody(bodies[id]!.toString(), unit, voiceKey,
+        idPrefix: prefix, userSymbols: userSymbols)
+      ..parse();
     final measures = parser.measures.isEmpty
         ? [
             Measure([RestElement(NoteDuration.whole, id: '${prefix}0')]),
@@ -288,6 +294,9 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   final bodies = <String, StringBuffer>{};
   final lyrics = <String, List<String>>{};
   final symbols = <String, List<String>>{};
+  // `U:` symbol definitions from the header, and `m:` macros in force.
+  final userSymbols = <String, String>{};
+  final macros = <_AbcMacro>[];
   final leadingTempo = StringBuffer();
   String? current; // the voice body lines are currently attributed to
 
@@ -363,6 +372,12 @@ _Tune _collectTune(String abc, {int tune = 0}) {
           // ABC 2.1 allows `W:` in the header too (the field table marks it
           // header and body); only body `W:` lines were kept.
           unalignedWords.add(value);
+        case 'U':
+          if (_parseUserSymbol(value) case (final symbol, final decoration)?) {
+            userSymbols[symbol] = decoration;
+          }
+        case 'm':
+          if (_AbcMacro.parse(value) case final macro?) macros.add(macro);
         case 'Q':
           final parsed = parseAbcTempo(value);
           tempoMark = parsed.tempo;
@@ -413,6 +428,12 @@ _Tune _collectTune(String abc, {int tune = 0}) {
         } else {
           body.write('[${line[0]}:$value]');
         }
+      } else if (line[0] == 'U') {
+        // A mid-tune redefinition takes effect from here on, so it travels
+        // in the body as an inline field rather than a tune-wide setting.
+        bodies[active()]!.write('[U:$value]');
+      } else if (line[0] == 'm') {
+        if (_AbcMacro.parse(value) case final macro?) macros.add(macro);
       } else if (line[0] == 'P' && value.isNotEmpty) {
         // A part label ("P:A") → an above-note annotation on the next note.
         bodies[active()]!.write('"^$value" ');
@@ -436,6 +457,9 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     // A trailing `\` continues the line; newlines are already token separators,
     // so dropping it is enough to join the lines.
     noComment = noComment.replaceFirst(RegExp(r'\\\s*$'), '');
+    for (final macro in macros) {
+      noComment = macro.expand(noComment);
+    }
     final buffer = bodies[active()]!;
     buffer.write(noComment);
     buffer.write('\n');
@@ -468,7 +492,95 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     title: title,
     composer: composer,
     words: unalignedWords,
+    userSymbols: userSymbols,
   );
+}
+
+/// Parses a `U:` value (`T = !trill!`, `W=+accent+`, `~ = !nil!`) into the
+/// redefinable symbol and the decoration name it stands for — `''` for
+/// `!nil!`/`!none!`, which switch the symbol off. ABC 2.1 §4.16 allows only
+/// `~`, `H`–`W` and `h`–`w`, so a note letter can never be redefined; anything
+/// else is null.
+(String, String)? _parseUserSymbol(String value) {
+  final m =
+      RegExp(r'^\s*([~H-Wh-w])\s*=\s*([!+])([^!+]*)\2\s*$').firstMatch(value);
+  if (m == null) return null;
+  final name = m[3]!.trim();
+  return (m[1]!, name == 'nil' || name == 'none' ? '' : name);
+}
+
+/// An `m:` macro (ABC 2.1 §4.17), expanded into the body text before it is
+/// parsed.
+///
+/// A STATIC macro (`m: ~G3 = G{A}G{F}G`) replaces its name literally. A
+/// TRANSPOSING macro has one letter `h`–`z` in its name standing for any note
+/// (`m: ~n2 = n{o}n{m}n`): in the expansion that letter is the matched note
+/// (accidental kept), and every other `h`–`z` letter the note as many
+/// diatonic steps away (`o` one above, `m` one below).
+class _AbcMacro {
+  final String name;
+  final String expansion;
+  final RegExp? _pattern;
+  final int? _variable;
+
+  _AbcMacro._(this.name, this.expansion, this._pattern, this._variable);
+
+  static _AbcMacro? parse(String value) {
+    final eq = value.indexOf('=');
+    if (eq <= 0) return null;
+    final name = value.substring(0, eq).trim();
+    final expansion = value.substring(eq + 1).trim();
+    if (name.isEmpty) return null;
+    final variable = RegExp('[h-z]').firstMatch(name);
+    if (variable == null) return _AbcMacro._(name, expansion, null, null);
+    final pattern = RegExp('${RegExp.escape(name.substring(0, variable.start))}'
+        r"([_=^]*)([A-Ga-g])([,']*)"
+        '${RegExp.escape(name.substring(variable.end))}');
+    return _AbcMacro._(
+        name, expansion, pattern, name.codeUnitAt(variable.start));
+  }
+
+  String expand(String line) {
+    final pattern = _pattern;
+    if (pattern == null) return line.replaceAll(name, expansion);
+    return line.replaceAllMapped(pattern, (m) {
+      final letter = m[2]!;
+      final isLower = letter.toLowerCase() == letter;
+      var octave = isLower ? 5 : 4;
+      for (final mark in m[3]!.split('')) {
+        octave += mark == "'" ? 1 : -1;
+      }
+      final index = octave * 7 + _steps.indexOf(letter.toUpperCase());
+      final out = StringBuffer();
+      String? closer; // inside "…" or !…!, letters are text, not notes
+      for (final ch in expansion.split('')) {
+        if (closer != null) {
+          out.write(ch);
+          if (ch == closer) closer = null;
+        } else if (ch == '"' || ch == '!') {
+          out.write(ch);
+          closer = ch;
+        } else if (RegExp('[h-z]').hasMatch(ch)) {
+          final shift = ch.codeUnitAt(0) - _variable!;
+          if (shift == 0) out.write(m[1]);
+          out.write(_spell(index + shift));
+        } else {
+          out.write(ch);
+        }
+      }
+      return out.toString();
+    });
+  }
+
+  static const _steps = 'CDEFGAB';
+
+  /// The ABC letter (with octave marks) for diatonic [index] (C0 == 0).
+  static String _spell(int index) {
+    final octave = index ~/ 7;
+    final letter = _steps[index % 7];
+    if (octave >= 5) return letter.toLowerCase() + "'" * (octave - 5);
+    return letter + ',' * (4 - octave);
+  }
 }
 
 /// Parses a `V:` field's id, clef, and display name.
@@ -638,8 +750,14 @@ class _AbcBody {
   /// string for each barline so `w:` bar breaks can be honored.
   final List<String> noteOrder = [];
 
-  _AbcBody(this.src, this.unit, this.key, {String idPrefix = 'e'})
-      : _idPfx = idPrefix;
+  _AbcBody(this.src, this.unit, this.key,
+      {String idPrefix = 'e', Map<String, String> userSymbols = const {}})
+      : _idPfx = idPrefix,
+        _userSymbols = {...userSymbols};
+
+  /// `U:` redefinitions in force: symbol → decoration name (`''` = none).
+  /// They take precedence over the default shorthands (`~ H T M P u v`).
+  final Map<String, String> _userSymbols;
 
   List<_Rec> _recs = [];
   // Overlay voices (`&`) already completed in the current measure. Voice 1 is
@@ -756,6 +874,9 @@ class _AbcBody {
         // too, and leaving the digits behind would read them as stray tokens.
         _pos++;
         _readLength();
+      } else if (_userSymbols[c] case final decoration?) {
+        _pos++;
+        _applyDecoration(decoration);
       } else if ('~HTMPuv'.contains(c)) {
         _pos++;
         _applyShorthand(c);
@@ -813,6 +934,10 @@ class _AbcBody {
       case 'L':
         final l = _parseUnitLength(value);
         if (l != null) unit = l;
+      case 'U':
+        if (_parseUserSymbol(value) case (final symbol, final decoration)?) {
+          _userSymbols[symbol] = decoration;
+        }
       case 'Q':
         final parsed = parseAbcTempo(value);
         if (parsed.tempo case final tempo?) {
