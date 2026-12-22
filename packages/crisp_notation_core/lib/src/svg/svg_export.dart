@@ -600,7 +600,9 @@ void _emitSystemMeasureNumber(
   String textFontFamily,
 ) {
   final layout = system.layout;
-  final number = system.firstMeasure + 1;
+  // A system that opens on a pickup has no number to print.
+  final number = system.firstBarNumber;
+  if (number == null) return;
   final x = (leftMargin + 0.5) * staffSpace;
   final y = baseY + (layout.staffTop(0) - layout.top - 1.0) * staffSpace;
   b.writeln('<text x="${_n(x)}" y="${_n(y)}" '

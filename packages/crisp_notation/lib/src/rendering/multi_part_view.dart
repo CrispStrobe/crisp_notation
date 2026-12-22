@@ -809,14 +809,17 @@ class RenderMultiPartView extends RenderBox implements ElementRegionProvider {
     if (!_showMeasureNumbers) return;
     for (final placed in page.systems) {
       // The first system (firstMeasure 0) is numbered too, so the toggle shows
-      // bar numbers even on a one-system multi-part score.
+      // bar numbers even on a one-system multi-part score. One that opens on
+      // a pickup has no number.
+      final number = placed.system.firstBarNumber;
+      if (number == null) continue;
       final system = placed.system.layout;
       final systemTopY = offset.dy +
           (_metrics.marginTop + placed.top - system.top) * _staffSpace;
       final topPartY = systemTopY + system.staffTop(0) * _staffSpace;
       final tp = TextPainter(
         text: TextSpan(
-          text: '${placed.system.firstMeasure + 1}',
+          text: '$number',
           style: TextStyle(
             color: _theme.staffColor,
             fontSize: 0.9 * _staffSpace,

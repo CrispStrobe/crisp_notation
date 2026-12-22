@@ -114,12 +114,7 @@ maintainer decision · `[blocked]` on something outside this repo.
 Confirmed defects with a located cause. Anything unverified belongs in a
 lane above, not here.
 
-- **System-start bar numbers ignore pickups and `Measure.number`.** They
-  are drawn as `system.firstMeasure + 1` in `svg_export.dart`,
-  `pdf_export.dart`, `png_export.dart`, `multi_system_view.dart`,
-  `multi_part_view.dart` and `interactive_grand_staff_view.dart`, not from
-  `Score.barNumberAt`, so after a pickup every system's number is one too
-  high. (Verified by reading those six sites, 2026-12-22.)
+None open.
 
 ---
 

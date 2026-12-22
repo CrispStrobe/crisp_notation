@@ -142,8 +142,8 @@ Uint8List multiPartPagesToPdf(
       if (systemContext) {
         if (first) {
           out.drawInstrumentNames(system.layout, x, y);
-        } else {
-          out.text('${system.firstMeasure + 1}', m.marginLeft + 0.5,
+        } else if (system.firstBarNumber case final number?) {
+          out.text('$number', m.marginLeft + 0.5,
               y + system.layout.staffTop(0) - 1.0, 0.9,
               anchor: TitleAnchor.start);
         }

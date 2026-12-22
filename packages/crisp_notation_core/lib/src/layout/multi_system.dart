@@ -177,11 +177,16 @@ class SystemLayout {
   /// Index of the last original measure on this system (inclusive).
   final int lastMeasure;
 
+  /// The bar number printed at the system's start ([Score.barNumberAt] of
+  /// [firstMeasure]), or null when it opens on a pickup.
+  final int? firstBarNumber;
+
   /// Creates a system layout.
   const SystemLayout({
     required this.layout,
     required this.firstMeasure,
     required this.lastMeasure,
+    this.firstBarNumber,
   });
 
   @override
@@ -400,7 +405,11 @@ MultiSystemLayout layoutSystems(
       }
     }
     systems.add(
-      SystemLayout(layout: layout, firstMeasure: start, lastMeasure: end),
+      SystemLayout(
+          layout: layout,
+          firstMeasure: start,
+          lastMeasure: end,
+          firstBarNumber: score.barNumberAt(start)),
     );
     start = end + 1;
   }
@@ -418,11 +427,16 @@ class GrandStaffSystem {
   /// Index of the last original measure on this system (inclusive).
   final int lastMeasure;
 
+  /// The bar number printed at the system's start ([Score.barNumberAt] of
+  /// [firstMeasure]), or null when it opens on a pickup.
+  final int? firstBarNumber;
+
   /// Creates a grand-staff system.
   const GrandStaffSystem({
     required this.layout,
     required this.firstMeasure,
     required this.lastMeasure,
+    this.firstBarNumber,
   });
 }
 
@@ -610,7 +624,10 @@ GrandStaffSystems layoutGrandStaffSystems(
       }
     }
     systems.add(GrandStaffSystem(
-        layout: layout, firstMeasure: start, lastMeasure: end));
+        layout: layout,
+        firstMeasure: start,
+        lastMeasure: end,
+        firstBarNumber: grandStaff.upper.barNumberAt(start)));
     start = end + 1;
   }
   return GrandStaffSystems(systems: systems, maxWidth: maxWidth);
@@ -636,6 +653,10 @@ class StaffSystemSystem {
   /// first system's indent, where its instrument names stand.
   final double indent;
 
+  /// The bar number printed at the system's start ([Score.barNumberAt] of
+  /// [firstMeasure]), or null when it opens on a pickup.
+  final int? firstBarNumber;
+
   /// Creates a multi-part system.
   const StaffSystemSystem({
     required this.layout,
@@ -643,6 +664,7 @@ class StaffSystemSystem {
     required this.lastMeasure,
     this.partIndices,
     this.indent = 0,
+    this.firstBarNumber,
   });
 
   /// The document part shown by staff [staff] of this system's [layout].
@@ -895,6 +917,7 @@ StaffSystemSystems layoutStaffSystemSystems(
       lastMeasure: end,
       partIndices: visible.length == parts.length ? null : visible,
       indent: indent,
+      firstBarNumber: document.staves.first.barNumberAt(start),
     ));
     start = end + 1;
   }

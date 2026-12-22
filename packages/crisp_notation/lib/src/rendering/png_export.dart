@@ -357,9 +357,12 @@ void _paintSystemMeasureNumber(
   String? fontFamily,
 ) {
   final layout = system.layout;
+  // A system that opens on a pickup has no number.
+  final number = system.firstBarNumber;
+  if (number == null) return;
   _paintText(
     canvas,
-    '${system.firstMeasure + 1}',
+    '$number',
     Offset((leftMargin + 0.5) * staffSpace,
         baseY + (layout.staffTop(0) - layout.top - 1.0) * staffSpace),
     0.9 * staffSpace,

@@ -1167,10 +1167,13 @@ class RenderInteractiveGrandStaffView extends RenderBox
     for (var i = 0; i < systems.systems.length; i++) {
       // The first system (firstMeasure 0) is numbered too, so the toggle shows
       // bar numbers even on a one-system grand-staff score.
+      // A system that opens on a pickup has no number.
+      final number = systems.systems[i].firstBarNumber;
+      if (number == null) continue;
       final origin = offset + upperOrigin(i);
       final tp = TextPainter(
         text: TextSpan(
-          text: '${systems.systems[i].firstMeasure + 1}',
+          text: '$number',
           style: TextStyle(
             color: _theme.staffColor,
             fontSize: 0.9 * _staffSpace,

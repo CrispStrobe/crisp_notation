@@ -1039,10 +1039,13 @@ class RenderMultiSystemView extends RenderBox
     final layout = _layout;
     if (layout == null) return;
     for (var i = 0; i < layout.systems.length; i++) {
+      // A system that opens on a pickup has no number.
+      final number = layout.systems[i].firstBarNumber;
+      if (number == null) continue;
       final origin = offset + originOfSystem(i);
       final tp = TextPainter(
         text: TextSpan(
-          text: '${layout.systems[i].firstMeasure + 1}',
+          text: '$number',
           style: TextStyle(
             color: _theme.staffColor,
             fontSize: 0.9 * _staffSpace,

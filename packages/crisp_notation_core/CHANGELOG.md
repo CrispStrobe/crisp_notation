@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Number each system from `Score.barNumberAt` (`firstBarNumber` on the
+  wrapped systems), so a score with a pickup or a stated bar number no
+  longer prints every system's number one too high in SVG, PDF and the views.
 - Keep worded dynamics ("poco f", "sub. p", "sfzp") as
   `DynamicMarking.text`: drawn with italic words beside the dynamic glyphs,
   read and written as MusicXML `<other-dynamics>` and MEI `<dynam>` text,
