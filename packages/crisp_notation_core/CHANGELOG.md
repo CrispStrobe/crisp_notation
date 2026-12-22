@@ -37,6 +37,12 @@
   `<subtype>other-dynamics</subtype>` and its `<text>` (dynamic letters as
   `<sym>` glyphs), and words added to a known subtype, were read as the
   bare level or dropped.
+- Read and write worded dynamics in LilyPond as `make-dynamic-script`:
+  inline (`c4-#(make-dynamic-script "sfzp")`) or bound to a variable
+  (`pocoF = #(make-dynamic-script (markup #:normal-text #:italic "poco"
+  #:dynamic "f"))`), which were dropped on import. The writer sets the
+  words in italic and the letters in the dynamics font, and writes `^` for
+  a worded dynamic placed above.
 - Play ABC parts in the header's `P:` order (`P:AABB`, `P:(AB)2C`) through
   `Score.sectionOrder` and `Measure.sectionLabel`, read and written by the
   ABC codec.

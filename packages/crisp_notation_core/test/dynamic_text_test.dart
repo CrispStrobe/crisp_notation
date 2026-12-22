@@ -231,4 +231,71 @@ void main() {
       expect(scoreFromMscx(out).dynamics.single.text, isNull);
     });
   });
+
+  group('LilyPond', () {
+    /// The index of [mark]'s note in the first bar, so marks compare across
+    /// the ids each reader gives.
+    int at(Score score, DynamicMarking mark) =>
+        score.measures.first.elements.indexWhere((e) => e.id == mark.elementId);
+
+    test('writes the words as a make-dynamic-script markup', () {
+      const mark = DynamicMarking('e1', DynamicLevel.f, text: 'poco f');
+      final ly = scoreToLilyPond(withDynamics([mark]));
+      expect(
+          ly,
+          contains('-#(make-dynamic-script (markup '
+              '#:normal-text #:italic "poco" #:dynamic "f"))'));
+      final score = withDynamics([mark]);
+      final back = scoreFromLilyPond(ly);
+      final read = back.dynamics.single;
+      expect(read.level, DynamicLevel.f);
+      expect(read.text, 'poco f');
+      expect(at(back, read), at(score, mark));
+    });
+
+    test('letters alone are one dynamic string, above with ^', () {
+      const mark =
+          DynamicMarking('e2', DynamicLevel.p, above: true, text: 'sfzp');
+      final ly = scoreToLilyPond(withDynamics([mark]));
+      expect(ly, contains('^#(make-dynamic-script "sfzp")'));
+      final read = scoreFromLilyPond(ly).dynamics.single;
+      expect(read.level, DynamicLevel.p);
+      expect(read.text, 'sfzp');
+      expect(read.above, isTrue);
+    });
+
+    test('a worded dynamic needs no preamble definition', () {
+      final ly = scoreToLilyPond(withDynamics(
+          [const DynamicMarking('e0', DynamicLevel.fz, text: 'più fz')]));
+      expect(ly, isNot(contains('fz = #(make-dynamic-script')));
+      expect(scoreFromLilyPond(ly).dynamics.single.text, 'più fz');
+    });
+
+    test('reads a dynamic script bound to a variable', () {
+      final score = scoreFromLilyPond(r'''
+pocoF = #(make-dynamic-script (markup #:normal-text #:italic "poco" #:dynamic "f"))
+subP = #(make-dynamic-script #{ \markup { \italic "sub." \dynamic p } #})
+\score { \new Staff { c'4 d'4\pocoF e'4\subP f'4 } }
+''');
+      expect(score.dynamics.map((d) => (d.level, d.text)), [
+        (DynamicLevel.f, 'poco f'),
+        (DynamicLevel.p, 'sub. p'),
+      ]);
+      final ids = score.measures.first.elements.map((e) => e.id).toList();
+      expect(score.dynamics.map((d) => ids.indexOf(d.elementId)), [1, 2]);
+    });
+
+    test('a script naming a plain level is a plain dynamic', () {
+      final score = scoreFromLilyPond(
+          r'''\score { \new Staff { c'4-#(make-dynamic-script "mf") } }''');
+      expect(score.dynamics.single.level, DynamicLevel.mf);
+      expect(score.dynamics.single.text, isNull);
+    });
+
+    test('a script naming no level is not a dynamic', () {
+      final score = scoreFromLilyPond(
+          r'''\score { \new Staff { c'4-#(make-dynamic-script "dolce") } }''');
+      expect(score.dynamics, isEmpty);
+    });
+  });
 }

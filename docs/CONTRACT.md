@@ -114,7 +114,8 @@ including each mark's order and placement above or below the staff.
 A worded dynamic (`DynamicMarking.text`: "poco f", "sfzp") prints its
 dynamic letters in the music font and its other words in italic, and plays
 at `level`. MusicXML carries it as `<other-dynamics>`, MEI as `<dynam>`
-text and MuseScore as an `other-dynamics` `<Dynamic>` with its `<text>`;
+text, MuseScore as an `other-dynamics` `<Dynamic>` with its `<text>` and
+LilyPond as `#(make-dynamic-script …)` (inline or bound to a variable);
 other formats keep the level only.
 A dynamic direction with a voice label waits for the next visible
 note or rest in that voice. Export writes the voice of the anchor.

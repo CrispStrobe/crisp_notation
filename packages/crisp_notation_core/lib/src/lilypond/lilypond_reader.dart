@@ -1012,7 +1012,7 @@ Score _withDynamicsLine(Score staff, Score? line) {
       ...staff.dynamics,
       for (final d in line.dynamics)
         if (anchorAt(onsets[d.elementId]) case final id?)
-          DynamicMarking(id, d.level),
+          DynamicMarking(id, d.level, above: d.above, text: d.text),
     ],
     hairpins: [
       ...staff.hairpins,
@@ -2061,6 +2061,22 @@ class _LilyPondReader {
     'spp': DynamicLevel.pp,
   };
 
+  /// The words of a `#(make-dynamic-script …)` expression, or null for any
+  /// other Scheme: its strings and `\dynamic` words in order, so
+  /// `(markup #:normal-text #:italic "poco" #:dynamic "f")` reads "poco f".
+  static String? _dynamicScriptText(String scheme) {
+    final head = RegExp(r'^#\(\s*make-dynamic-script\b').firstMatch(scheme);
+    if (head == null) return null;
+    final body = scheme.substring(head.end);
+    final words = [
+      for (final m in RegExp(r'"((?:[^"\\]|\\.)*)"|\\dynamic\s+([A-Za-z]+)')
+          .allMatches(body))
+        m[1]?.replaceAllMapped(RegExp(r'\\(.)'), (e) => e[1]!) ?? m[2]!,
+    ];
+    final text = words.join(' ').trim().replaceAll(RegExp(r'\s+'), ' ');
+    return text.isEmpty ? null : text;
+  }
+
   /// The id of the most recent element, for a mark that attaches backwards.
   String? _lastElementId() {
     if (_currentElements.isEmpty) return null;
@@ -2899,6 +2915,18 @@ class _LilyPondReader {
             node.value == r'\>' ||
             node.value == r'\!') {
           _hairpinMark(node.value);
+        } else if (_dynamicScriptText(node.value) case final text?) {
+          // `c4-#(make-dynamic-script "sfzp")`, or `\pocoF` bound to one: a
+          // worded dynamic, played at the level its words name.
+          final above = _pendingAnnotationBelow == false;
+          _pendingAnnotationBelow = null;
+          final id = _lastElementId();
+          if (id != null) {
+            if (DynamicMarking.levelIn(text) case final level?) {
+              _dynamics.add(DynamicMarking(id, level,
+                  above: above, text: text == level.name ? null : text));
+            }
+          }
         } else if (node.value == '^' || node.value == '_') {
           // A text mark: `c4^"Eb"` above, `c4_"text"` below. The direction
           // arrives as its own word and the text as the NEXT node, so the

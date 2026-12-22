@@ -105,7 +105,8 @@ const _durValues = {
 String scoreToLilyPond(Score score) {
   final meta = score.metadata;
   final out = StringBuffer()..writeln('\\version "$_lilyVersion"');
-  out.write(_dynamicDefinitions(score.dynamics.map((d) => d.level)));
+  out.write(_dynamicDefinitions(
+      score.dynamics.where((d) => d.text == null).map((d) => d.level)));
   final header = [
     for (final (field, value) in [
       ('title', meta.title),
@@ -358,7 +359,7 @@ String _staffBlock(Score score, {String? nameOverride}) {
   }
   // Dynamics and hairpins were emitted by NO other path — the model has carried
   // both since long before this writer, and every other codec round-trips them.
-  final dynamics = {for (final d in score.dynamics) d.elementId: d.level};
+  final dynamics = {for (final d in score.dynamics) d.elementId: d};
   // Text marks (ABC's quoted `"Eb"` chord symbols land here). LilyPond writes
   // them on the note as `^"text"` above or `_"text"` below. 4,150 of the 10,000
   // held-control ABC files carry at least one and we dropped every one.
@@ -708,6 +709,28 @@ String multiPartToLilyPond(MultiPartScore multiPart,
   return out.toString();
 }
 
+/// [mark] as written after its note: `\p`, or for a worded dynamic a
+/// `make-dynamic-script` whose dynamic letters are in the dynamics font and
+/// other words in italic — `-#(make-dynamic-script (markup #:normal-text
+/// #:italic "poco" #:dynamic "f"))`.
+String _lilyDynamicMark(DynamicMarking mark) {
+  final text = mark.text;
+  if (text == null) return '\\${_lilyDynamic(mark.level)}';
+  final dir = mark.above ? '^' : '-';
+  final words = text.split(' ').where((w) => w.isNotEmpty).toList();
+  bool letters(String w) => RegExp(r'^[pmfrszn]+$').hasMatch(w);
+  if (words.every(letters)) {
+    return '$dir#(make-dynamic-script ${_lyString(words.join(' '))})';
+  }
+  final parts = [
+    for (final w in words)
+      letters(w)
+          ? '#:dynamic ${_lyString(w)}'
+          : '#:normal-text #:italic ${_lyString(w)}',
+  ];
+  return '$dir#(make-dynamic-script (markup ${parts.join(' ')}))';
+}
+
 /// A LilyPond double-quoted string literal (backslashes and quotes escaped).
 String _lyString(String text) =>
     '"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
@@ -760,7 +783,7 @@ class _Marks {
     required this.lvIds,
     required this.cueIds,
   });
-  final Map<String, DynamicLevel> dynamics;
+  final Map<String, DynamicMarking> dynamics;
   final Map<String, HairpinType> hairpinOpen;
   final Set<String> hairpinClose;
 
@@ -810,8 +833,8 @@ class _Marks {
   String forId(String? id) {
     if (id == null) return '';
     final buf = StringBuffer();
-    if (dynamics[id] case final level?) {
-      buf.write('\\${_lilyDynamic(level)}');
+    if (dynamics[id] case final mark?) {
+      buf.write(_lilyDynamicMark(mark));
     }
     // ⚠️ CLOSE BEFORE OPEN. `\!` terminates the hairpin currently running, so
     // on a note that ends one and starts the next — ordinary in a phrase
