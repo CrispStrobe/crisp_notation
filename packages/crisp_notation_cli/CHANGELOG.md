@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Convert to GABC chant (`.gabc`, `--to gabc`).
 - Set a PDF on the paper, staff size and margins a MusicXML file states
   when `--paper` and `--staff-pt` are not given.
 - Set a custom tablature tuning with comma-separated open pitches.

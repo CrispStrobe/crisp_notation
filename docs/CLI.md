@@ -113,7 +113,8 @@ accidentals before or after a styled digit.
 | MIDI | `.mid`, `.midi` or `midi` | `.mid`, `.midi` |
 | MuseScore | `.mscx` or `mscx`; `.mscz` or `mscz` | `.mscx`, `.mscz` |
 | Guitar Pro | `.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`, `.gpif` or the matching selector | `.gp`, `.gpif` |
-| GABC or plain-text tab | `.gabc` or `gabc`; `.tab`, `.crd`, `.txt` or `asciitab` | Use a writable score format above |
+| GABC | `.gabc` or `gabc` | `.gabc` (one melody: the first part; rests dropped, a chord keeps its first pitch) |
+| Plain-text tab | `.tab`, `.crd`, `.txt` or `asciitab` | Use a writable score format above |
 | Braille music | Export workflow | `.brl` |
 
 For notation exchange, choose a format that represents the information

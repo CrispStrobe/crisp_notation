@@ -85,7 +85,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   `[cheap]`
 - **B8 LilyPond oracle last file** — the one of 433 still disagreeing; most
   of the residue historically was oracle artefacts. `[cheap]`
-- **B9 GABC writer** — chant out (the reader exists). `[mid]`
 - **B10 `.ptb` (PowerTab) import** — `[blocked]` on a freely-licensed corpus.
 
 ### C. Model & theory

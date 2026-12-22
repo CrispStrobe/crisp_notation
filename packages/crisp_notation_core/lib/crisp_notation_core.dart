@@ -13,6 +13,7 @@ export 'src/abc/abc_reader.dart';
 export 'src/abc/abc_writer.dart';
 export 'src/braille/braille_writer.dart';
 export 'src/gabc/gabc_reader.dart';
+export 'src/gabc/gabc_writer.dart';
 export 'src/gp/gp_binary_reader.dart';
 export 'src/gp/gpif.dart';
 export 'src/humdrum/kern_reader.dart';

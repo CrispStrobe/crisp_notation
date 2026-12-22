@@ -81,6 +81,17 @@ void main() {
 
   const references = '../crisp_notation_core/test/data/reference';
 
+  test('convert writes GABC chant', () async {
+    final source = '${tmp.path}/kyrie_in.gabc';
+    File(source).writeAsStringSync('name:Kyrie;\n%%\n'
+        '(c4) KY(f)ri(gh)e(g.) (:) e(h)lé(ji)i(h)son.(g.) (::)');
+    final out = '${tmp.path}/kyrie_out.gabc';
+    final r = await run(['convert', source, out]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(scoreFromGabc(File(out).readAsStringSync()),
+        scoreFromGabc(File(source).readAsStringSync()));
+  });
+
   test('quartet retains parts through MEI, MuseScore and MusicXML conversion',
       () async {
     final input = File('$references/quartet.musicxml').absolute.path;

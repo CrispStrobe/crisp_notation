@@ -15,6 +15,9 @@
 
 ### Changes
 
+- Write GABC chant with `scoreToGabc`: a clef that holds the melody
+  (changing per bar when none does), per-bar accidentals, mora dots,
+  syllables and division bars, read back by `scoreFromGabc`.
 - Read and write the page a MusicXML file sets up (`<defaults>`: scaling,
   page size and margins, system and staff distances) as
   `ScoreMetadata.pageSetup`, with `PageSetup.metrics` for the layout.

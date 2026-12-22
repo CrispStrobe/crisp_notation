@@ -67,7 +67,7 @@ Common:
                                        plain-text tab; .mscx/.mscz = MuseScore
                                        XML / zip; .gp = v7/8, .gpx = v6,
                                        .gp5/.gp4/.gp3 = binary tab)
-  --to   <musicxml|mxl|mei|kern|ly|midi|abc|brl|mscx|mscz|gp|gpif>
+  --to   <musicxml|mxl|mei|kern|ly|midi|abc|gabc|brl|mscx|mscz|gp|gpif>
                                        (.ly = LilyPond; .brl = braille music,
                                        export only)
                                        Force the convert output format
@@ -439,6 +439,9 @@ int _convert(List<String> args) {
         File(outPath).writeAsBytesSync(multiPartScoreToMidi(document));
       case 'brl':
         File(outPath).writeAsStringSync(multiPartToBraille(document));
+      case 'gabc':
+        // Chant is one melody: the first part.
+        File(outPath).writeAsStringSync(scoreToGabc(document.parts.first));
       case 'mscx':
         File(outPath).writeAsStringSync(multiPartToMscx(document));
       case 'mscz':
@@ -482,6 +485,8 @@ int _convert(List<String> args) {
       File(outPath).writeAsStringSync(scoreToAbc(score));
     case 'brl':
       File(outPath).writeAsStringSync(scoreToBraille(score));
+    case 'gabc':
+      File(outPath).writeAsStringSync(scoreToGabc(score));
     case 'mscx':
       File(outPath).writeAsStringSync(scoreToMscx(score));
     case 'mscz':
