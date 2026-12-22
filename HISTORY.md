@@ -32,7 +32,8 @@ MuseScore and LilyPond; the MusicXML page setup (`<defaults>`), used by
 CLI PDFs; a GABC writer; ABC `O`/`S` shorthands, `!roll!`, voice-wide `U:`;
 twelve more ornaments and techniques (spiccato … triple-tongue, schleifer,
 Haydn turn, vertical turn) drawn and round-tripped; MIDI pitch bends read
-back as cents; MuseScore `<noOffset>`/`<irregular>` bar numbering. See
+back as cents; MuseScore `<noOffset>`/`<irregular>` bar numbering;
+diatonic modes and scale brightness. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

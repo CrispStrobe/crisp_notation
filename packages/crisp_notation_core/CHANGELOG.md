@@ -22,6 +22,9 @@
 
 ### Changes
 
+- Add the diatonic modes (`DiatonicMode`, Lydian to Locrian, with their
+  degrees and `DiatonicMode.of`) and `scaleBrightness`, which orders scales
+  from bright to dark.
 - Read and write MuseScore bar numbering: `<noOffset>` as `Measure.number`
   and `<irregular>` as an uncounted bar.
 - Read MIDI pitch bends back as `Pitch.cents`: the bend in force when a

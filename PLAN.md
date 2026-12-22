@@ -85,7 +85,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### C. Model & theory
 
-- **C2 Scale-quality metrics** (e.g. brightness ordering of modes). `[cheap]`
 - **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`), harmonics
   on the notation staff, thumb position in MEI; goldens for the new marks
   (on the Mac). `[cheap]`

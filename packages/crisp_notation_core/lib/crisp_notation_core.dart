@@ -85,6 +85,7 @@ export 'src/theory/key.dart';
 export 'src/theory/key_finding.dart';
 export 'src/theory/key_signature.dart';
 export 'src/theory/meter.dart';
+export 'src/theory/mode.dart';
 export 'src/theory/neo_riemannian.dart';
 export 'src/theory/pitch.dart';
 export 'src/theory/roman_numeral.dart';
