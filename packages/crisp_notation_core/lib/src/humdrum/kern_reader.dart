@@ -338,6 +338,21 @@ class _KernReader {
   final _lyrics = <Lyric>[];
   // Dynamics gathered from the `**dynam` spine.
   final _dynamics = <DynamicMarking>[];
+
+  // Spans: hairpins from `**dynam` (`<`/`>` … `[`/`]`), ottavas and pedals
+  // from interpretations, glissandos from `H` … `h` on notes.
+  final _hairpins = <Hairpin>[];
+  final _ottavas = <Ottava>[];
+  final _pedals = <Pedal>[];
+  final _glissandos = <Glissando>[];
+  (String, HairpinType)? _openHairpin;
+  bool? _ottavaPending; // the next note starts an ottava (true: down)
+  (String, bool)? _openOttava;
+  var _pedalPending = false;
+  var _pedalReleasePending = false;
+  String? _openPedal;
+  String? _openGliss;
+  String? _lastNoteId;
   // Chord symbols gathered from the `**mxhm` spine.
   final _chordSymbols = <ChordSymbol>[];
 
@@ -367,8 +382,23 @@ class _KernReader {
     }
     final dc = _dynamCol;
     if (dc != null && dc < cols.length) {
-      final level = _dynamLevels[cols[dc].trim()];
-      if (level != null) _dynamics.add(DynamicMarking(note.id!, level));
+      // Space-separated subtokens: a dynamic and hairpin marks.
+      for (final part in cols[dc].trim().split(' ')) {
+        if (_dynamLevels[part] case final level?) {
+          _dynamics.add(DynamicMarking(note.id!, level));
+        } else if (part == '[' || part == ']') {
+          if (_openHairpin case (final start, final type)
+              when start != note.id) {
+            _hairpins.add(Hairpin(start, note.id!, type));
+          }
+          _openHairpin = null;
+        } else if (part == '<' || part == '>') {
+          _openHairpin = (
+            note.id!,
+            part == '<' ? HairpinType.crescendo : HairpinType.diminuendo,
+          );
+        }
+      }
     }
     final fc = _fbCol;
     if (fc != null && fc < cols.length) {
@@ -593,6 +623,7 @@ class _KernReader {
           _current.add(el);
           _currentRatios.add(_tupletRatioOf(token.split(' ').first));
           _trackSlur(token, el.id);
+          if (el is NoteElement) _trackSpans(token, el.id);
           if (_pendingAnnotations.isNotEmpty && el.id != null) {
             for (final t in _pendingAnnotations) {
               _annotations.add(Annotation(el.id!, t));
@@ -650,6 +681,10 @@ class _KernReader {
       slurs: _slurs,
       lyrics: _lyrics,
       dynamics: _dynamics,
+      hairpins: _hairpins,
+      ottavas: _ottavas,
+      pedals: _pedals,
+      glissandos: _glissandos,
       annotations: _annotations,
       chordSymbols: _chordSymbols,
       figuredBass: _figuredBass,
@@ -695,6 +730,36 @@ class _KernReader {
   /// closing one slur and opening another is unambiguous. ⚠️ CLOSES are taken
   /// before OPENS, so a shared boundary note ends the running slur rather than
   /// starting one that immediately closes.
+  /// Opens and closes the spans that wait on the next note [id]: an ottava
+  /// or pedal an interpretation announced, a pedal release, and a glissando
+  /// (`H` starts one, `h` ends it).
+  void _trackSpans(String token, String? id) {
+    if (id == null) return;
+    if (_ottavaPending case final down?) {
+      _openOttava = (id, down);
+      _ottavaPending = null;
+    }
+    if (_pedalReleasePending) {
+      if (_openPedal case final start? when start != id) {
+        _pedals.add(Pedal(start, id));
+      }
+      _openPedal = null;
+      _pedalReleasePending = false;
+    }
+    if (_pedalPending) {
+      _openPedal = id;
+      _pedalPending = false;
+    }
+    if (token.contains('h')) {
+      if (_openGliss case final start? when start != id) {
+        _glissandos.add(Glissando(start, id));
+      }
+      _openGliss = null;
+    }
+    if (token.contains('H')) _openGliss = id;
+    _lastNoteId = id;
+  }
+
   void _trackSlur(String token, String? id) {
     if (id == null) return;
     for (final m in RegExp(r'(&*)\)').allMatches(token)) {
@@ -1004,6 +1069,18 @@ class _KernReader {
       _apply(time: _meterOf(token.substring(2)));
     } else if (token.startsWith('*met(')) {
       _apply(symbol: token.contains('C|') ? TimeSymbol.cut : TimeSymbol.common);
+    } else if (token == '*8va' || token == '*8ba') {
+      _ottavaPending = token == '*8ba';
+    } else if (token == '*X8va' || token == '*X8ba') {
+      if ((_openOttava, _lastNoteId)
+          case ((final start, final down), final end?) when start != end) {
+        _ottavas.add(Ottava(start, end, down: down));
+      }
+      _openOttava = null;
+    } else if (token == '*ped') {
+      _pedalPending = true;
+    } else if (token == '*Xped') {
+      _pedalReleasePending = true;
     } else if (token.startsWith('*I"')) {
       final name = token.substring(3).trim();
       if (name.isNotEmpty) _instrument = name;

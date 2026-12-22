@@ -158,10 +158,17 @@ String scoreToKern(Score score) {
   // keeps every other score byte-identical.
   final verseCount =
       score.lyrics.fold<int>(0, (mx, l) => l.verse > mx ? l.verse : mx);
-  final hasDyn = score.dynamics.isNotEmpty;
+  // Hairpins ride the `**dynam` spine too.
+  final hasDyn = score.dynamics.isNotEmpty || score.hairpins.isNotEmpty;
   final hasChords = score.chordSymbols.isNotEmpty;
   final hasFigures = score.figuredBass.isNotEmpty;
-  if ((verseCount > 0 || hasDyn || hasChords || hasFigures) && !multiVoice) {
+  // Ottavas and pedals are interpretation rows, glissandos note signifiers:
+  // the paired path below writes them (single voice only).
+  final hasSpans = score.ottavas.isNotEmpty ||
+      score.pedals.isNotEmpty ||
+      score.glissandos.isNotEmpty;
+  if ((verseCount > 0 || hasDyn || hasChords || hasFigures || hasSpans) &&
+      !multiVoice) {
     _kernWithExtraSpines(lines, score, verseCount, hasDyn, hasChords,
         hasFigures, slurStarts, slurEnds);
     return _withTempoChanges(lines, [score]);
@@ -390,7 +397,40 @@ void _kernWithExtraSpines(
     Map<String, String> slurStarts,
     Map<String, String> slurEnds) {
   final meta = score.metadata;
-  final dynById = {for (final d in score.dynamics) d.elementId: d.level.name};
+  // A `**dynam` token: the dynamic, then hairpin ends (`[` crescendo, `]`
+  // diminuendo), then starts (`<`, `>`), space-separated.
+  final dynParts = <String, List<String>>{};
+  for (final d in score.dynamics) {
+    (dynParts[d.elementId] ??= []).add(d.level.name);
+  }
+  for (final h in score.hairpins) {
+    if (h.startId == h.endId) continue;
+    final crescendo = h.type == HairpinType.crescendo;
+    (dynParts[h.endId] ??= []).add(crescendo ? '[' : ']');
+  }
+  for (final h in score.hairpins) {
+    if (h.startId == h.endId) continue;
+    final crescendo = h.type == HairpinType.crescendo;
+    (dynParts[h.startId] ??= []).add(crescendo ? '<' : '>');
+  }
+  final dynById = {
+    for (final MapEntry(key: id, value: parts) in dynParts.entries)
+      id: parts.join(' '),
+  };
+  // Ottavas (`*8va` … `*X8va`, `*8ba` … `*X8ba`; notes at sounding pitch) and
+  // pedals (`*ped`, then `*Xped` before the note the release is under) as
+  // interpretation rows; glissandos as `H` … `h` on their notes.
+  final ottavaStarts = {for (final o in score.ottavas) o.startId: o.down};
+  final ottavaEnds = {for (final o in score.ottavas) o.endId: o.down};
+  final pedalStarts = {for (final p in score.pedals) p.startId};
+  final pedalEnds = {for (final p in score.pedals) p.endId};
+  final glissMarks = <String, String>{};
+  for (final g in score.glissandos) {
+    glissMarks[g.endId] = '${glissMarks[g.endId] ?? ''}h';
+  }
+  for (final g in score.glissandos) {
+    glissMarks[g.startId] = '${glissMarks[g.startId] ?? ''}H';
+  }
   // Harmony rides a `**mxhm` spine, Humdrum's MusicXML-harmony representation.
   // Its tokens are chord LABELS, so they go out through the shared canonical
   // formatter — the same text ABC and MEI carry.
@@ -495,13 +535,23 @@ void _kernWithExtraSpines(
       }
       final tok = _token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
-          slurEnd: slurEnds[element.id] ?? '');
+          slurEnd: slurEnds[element.id] ?? '',
+          gliss: glissMarks[element.id] ?? '');
       // A local comment line carries the SAME token in every spine — it is a
       // full record, not a cell — so the parallel spines get `!` too.
       for (final text in annById[element.id] ?? const <String>[]) {
         lines.add(across(_localComment(text), '!'));
       }
+      final id = element.id;
+      if (pedalEnds.contains(id)) lines.add(across('*Xped', '*'));
+      if (pedalStarts.contains(id)) lines.add(across('*ped', '*'));
+      if (ottavaStarts[id] case final down?) {
+        lines.add(across(down ? '*8ba' : '*8va', '*'));
+      }
       lines.add(dataRow(tok, element is NoteElement ? element.id : null));
+      if (ottavaEnds[id] case final down?) {
+        lines.add(across(down ? '*X8ba' : '*X8va', '*'));
+      }
     }
   }
   final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;
@@ -882,7 +932,7 @@ List<String> _graceTokens(NoteElement note) {
 }
 
 String _token(List<Measure> measures, int bar, int voice, int index,
-    {String slurStart = '', String slurEnd = ''}) {
+    {String slurStart = '', String slurEnd = '', String gliss = ''}) {
   final measure = measures[bar];
   final lane = measure.voiceAt(voice);
   final element = lane[index];
@@ -928,7 +978,7 @@ String _token(List<Measure> measures, int bar, int voice, int index,
     final suffix = incoming ? (outgoing ? '_' : ']') : '';
     return '$prefix$durStr${_kernPitch(p, note.showAccidental)}$marks$suffix';
   }).join(' ');
-  return '$slurOpen$body$slurClose';
+  return '$slurOpen$body$gliss$slurClose';
 }
 
 /// Humdrum ornament signifier for [ornament].

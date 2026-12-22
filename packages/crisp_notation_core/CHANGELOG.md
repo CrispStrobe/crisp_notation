@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Read and write Humdrum spans: hairpins in the `**dynam` spine (`<`/`>`
+  … `[`/`]`), ottavas (`*8va`/`*8ba` … `*X8va`/`*X8ba`), pedals (`*ped`,
+  `*Xped`) and glissandos (`H` … `h`); kern dropped all of them. A score
+  with more than one voice still leaves them out.
 - Read and write ABC spans as start/end decorations: hairpins
   (`!crescendo(!`/`!<(!` … `)`), trill lines (`!trill(!`), and the abcm2ps
   and abcjs ottavas (`!8va(!`, `!8vb(!`), pedals (`!ped!` … `!ped-up!`) and
