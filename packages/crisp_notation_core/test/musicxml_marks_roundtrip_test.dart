@@ -102,7 +102,8 @@ void main() {
             placement: AnnotationPlacement.below, italic: true),
         Annotation(rest, 'B2', rehearsal: true, bold: true),
       ]);
-      expect(scoreToBraille(score), '⠜⠎⠕⠇⠕⠐⠹');
+      // Voice 2's rest follows as an in-accord part.
+      expect(scoreToBraille(score), '⠜⠎⠕⠇⠕⠐⠹⠣⠜⠧');
       final xml = scoreToMusicXml(score);
       expect(xml, contains('B2</rehearsal></direction-type><voice>2</voice>'));
       expect(scoreFromMusicXml(xml).annotations, score.annotations);
@@ -145,7 +146,7 @@ void main() {
         DynamicMarking(measure.elements.single.id!, DynamicLevel.p),
         DynamicMarking(measure.voice2.single.id!, DynamicLevel.ff, above: true),
       ]);
-      expect(scoreToBraille(score), '⠜⠏⠐⠹');
+      expect(scoreToBraille(score), '⠜⠏⠐⠹⠣⠜⠧');
       final written = scoreToMusicXml(score);
       expect(written,
           contains('<ff/></dynamics></direction-type><voice>2</voice>'));
