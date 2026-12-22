@@ -72,9 +72,9 @@ maintainer decision · `[blocked]` on something outside this repo.
   forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
   all and the reader to keep them; MusicXML has fans only, no slant.
   `[mid]`
-- **B4 Repeat tail** — repeat re-expansion after a D.C./D.S. return, and a
-  volta that is also an inner repeat start. LilyPond and MEI export of
-  `Measure.repeatTimes`. `[mid]`
+- **B4 Repeat tail** — an opt-in to take repeats again after a D.C./D.S.
+  ("con ripetizione"); a volta that is also an inner repeat start;
+  LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
 - **B5 ABC tail** — `P:AABB` part ordering in playback; the default `O`
   (coda) and `S` (segno) shorthands; written-out `!roll!`; a mid-tune `U:`
   applying to every voice; grow the fidelity corpus (Amazing Grace,

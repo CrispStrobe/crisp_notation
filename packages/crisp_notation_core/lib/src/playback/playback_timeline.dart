@@ -552,6 +552,31 @@ int _repeatPasses(List<Measure> measures, int start) {
   return passes;
 }
 
+/// Whether the bar at [index] belongs to the last ending of its run of
+/// endings — the one taken on the highest pass. On a D.C./D.S. return only
+/// that ending is played.
+bool _isFinalEnding(List<Measure> measures, int index) {
+  var first = index;
+  while (first > 0 &&
+      measures[first - 1].volta != null &&
+      !measures[first].startRepeat) {
+    first--;
+  }
+  var last = index;
+  while (last + 1 < measures.length &&
+      measures[last + 1].volta != null &&
+      !measures[last + 1].startRepeat) {
+    last++;
+  }
+  var highest = 0;
+  for (var k = first; k <= last; k++) {
+    for (final pass in measures[k].voltaPasses) {
+      highest = max(highest, pass);
+    }
+  }
+  return measures[index].voltaPasses.contains(highest);
+}
+
 bool _isDaCapo(NavigationMark? n) =>
     n == NavigationMark.daCapo ||
     n == NavigationMark.daCapoAlFine ||
@@ -603,9 +628,8 @@ int _measureRepeatSource(List<Measure> measures, int index) {
 ///   [NavigationMark.toCoda] mark so that the next time it is reached, play
 ///   jumps to the [NavigationMark.coda] measure and continues to the end.
 /// - After a D.C./D.S. return the score plays **straight through** — repeat
-///   barlines and voltas are not re-expanded (their brackets are moot on the
-///   return pass). This is the standard "play repeats off on D.C./D.S."
-///   default and keeps the linearization unambiguous.
+///   barlines are not re-expanded, the standard "no repeats on the D.C./D.S."
+///   default — and of each run of endings only the **last** is played.
 ///
 /// Throws [ArgumentError] for a D.S. with no segno or an *al Coda* with no
 /// coda target (a malformed score — nothing degrades silently), and
@@ -671,6 +695,10 @@ List<int> _navExpandedOrder(List<Measure> measures) {
       if (volta != null && repeats.isNotEmpty && repeats.last.jumpsLeft == 0) {
         sectionStart = i + 1;
       }
+    } else if (measure.volta != null && !_isFinalEnding(measures, i)) {
+      // On the return the earlier endings are passed over.
+      i++;
+      continue;
     }
 
     order.add(i);

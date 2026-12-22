@@ -22,7 +22,8 @@ the CLI; sections repeated more than twice (`Measure.repeatTimes`, MusicXML,
 MuseScore, LilyPond); Forte numbers for all 50 hexachord classes;
 feathered beams and `score-timewise` documents in MusicXML; ABC quarter
 tones, `y` spacers, the invisible bar `[|]` (was read as a final bar),
-header `W:` words, `U:` symbols, `m:` macros and the `L` emphasis. See
+header `W:` words, `U:` symbols, `m:` macros and the `L` emphasis; only the
+last ending plays after a D.C./D.S. return. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

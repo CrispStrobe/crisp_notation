@@ -465,6 +465,8 @@ default. A section closed by an end repeat plays twice, or
 `Measure.repeatTimes` times when set; endings that name a later pass raise
 the count further. MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
 LilyPond `\repeat volta N` carry the count; LilyPond and MEI export do not.
+After a D.C. or D.S. return, repeats are not taken again and only the last
+ending of each set of endings plays.
 Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
 measure visits. The map applies `Measure.tempoChange` at each barline and

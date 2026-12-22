@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Play only the last ending after a D.C. or D.S. return; the return used
+  to play every ending in turn.
 - Read the ABC emphasis shorthand `L` as an accent, inline and in `s:` lines.
 - Expand ABC `U:` redefinable symbols and `m:` macros (static and
   transposing) while reading, in the header, mid-tune and inline.
