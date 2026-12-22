@@ -21,9 +21,11 @@ import '../theory/time_signature.dart';
 /// Renders [score] as a string of Unicode braille-music cells (U+2800…), one
 /// run of notes/rests per measure with measures separated by a braille space.
 ///
-/// Exports voice 1 of the staff. Chords use intervals up from the lowest
-/// note in bass and tenor clefs, and down from the highest note in treble
-/// and alto clefs. A clef sign marks a change of reading direction. Standard
+/// Voice 1 carries the marks (slurs, dynamics, ornaments, …); voices 2–4
+/// follow it in each bar as full-measure in-accord parts (`⠣⠜`) with their
+/// notes, chords, rests, accidentals and ties. Chords use intervals up from
+/// the lowest note in bass and tenor clefs, and down from the highest note in
+/// treble and alto clefs. A clef sign marks a change of reading direction. Standard
 /// key and time signatures print as a leading header. Octave signs cover
 /// octaves 0–8 and clamp outside that range.
 /// Written chord symbols appear on a companion line below their measure.
@@ -457,6 +459,18 @@ String scoreToBraille(Score score) {
       }
     }
     writeTemposThrough(onset, followedByMusic: false);
+    // Further voices follow the first as full-measure in-accord parts, each
+    // after the in-accord sign; the next bar's first note restates its octave.
+    for (var v = 1; v < 4; v++) {
+      final part = measure.voiceAt(v);
+      if (!part.any((e) => e is NoteElement || e is RestElement && !e.hidden)) {
+        continue;
+      }
+      buffer.write(_inAccordSign);
+      buffer.write(_inAccordPart(part, _tupletMarks(measure, voice: v), key,
+          ascending: readsUp));
+      previous = null;
+    }
     // A later clef may apply only to other voices within this bar.
     if (inlineClefs.isNotEmpty) clef = inlineClefs.last.$2.clef;
     if (restRun != null && count! >= 4) previous = null;
@@ -485,6 +499,81 @@ String scoreToBraille(Score score) {
     out.write(chordColumns.isEmpty
         ? prefix + music
         : _withChordLines(measureLabel + prefix, music, chordColumns));
+  }
+  return out.toString();
+}
+
+/// The cells of one in-accord part: its notes, chords and rests with their
+/// values, accidentals, octave marks and ties. The part starts afresh: its
+/// first note carries an octave mark, a value sign is restated where needed,
+/// and accidentals hold only within the part.
+String _inAccordPart(
+    List<MusicElement> elements, Map<int, String> tuplets, KeySignature key,
+    {required bool ascending}) {
+  final out = StringBuffer();
+  final accidentals = <int, int>{};
+  Pitch? previous;
+  _ValueRange? valueRange;
+  DurationBase? previousValue;
+  var incomingTies = const <Pitch>{};
+  for (var i = 0; i < elements.length; i++) {
+    final element = elements[i];
+    final base = element.duration.base;
+    final nextRange = _valueRange(base, valueRange,
+        ambiguous: _sharesValueCell(previousValue, base));
+    final valueSign = nextRange == valueRange ? '' : nextRange!.cells;
+    valueRange = nextRange;
+    previousValue = base;
+    final tuplet = tuplets[i] ?? '';
+    switch (element) {
+      case NoteElement(:final pitches) when pitches.isNotEmpty:
+        final ordered = _pitchesInReadingOrder(element, ascending: ascending);
+        final next = i + 1 < elements.length ? elements[i + 1] : null;
+        final tied = element.hasOutgoingTie && next is NoteElement
+            ? {
+                for (final (_, p) in ordered)
+                  if (next.pitches.contains(p) && element.tiesPitchToNext(p)) p,
+              }
+            : const <Pitch>{};
+        String accidentalFor(Pitch pitch) =>
+            _accidentalFor(pitch, key, accidentals,
+                forced: element.showAccidental == true,
+                tiedFromPrevious: incomingTies.contains(pitch));
+        final (_, ref) = ordered.first;
+        final octave =
+            _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
+        _writeMusicCells(
+            out,
+            '$tuplet$valueSign${accidentalFor(ref)}$octave'
+            '${_noteCell(ref.step, base)}',
+            afterWordSign: false);
+        out.write(_augmentationDots(element.duration.dots));
+        var previousTone = ref;
+        for (final (index, (_, tone)) in ordered.skip(1).indexed) {
+          final gap = (_diatonic(previousTone) - _diatonic(tone)).abs();
+          out.write(accidentalFor(tone));
+          if (gap == 0 || (index == 0 ? gap > 7 : gap >= 7)) {
+            out.write(_octaveMark(tone.octave));
+          }
+          out.write(
+              _intervalSign((_diatonic(ref) - _diatonic(tone)).abs() % 7));
+          previousTone = tone;
+        }
+        if (tied.length > 1) {
+          out.write(_chordTie);
+        } else if (tied.isNotEmpty) {
+          out.write(_noteTie);
+        }
+        previous = ref;
+        incomingTies = tied;
+      case RestElement():
+        _writeMusicCells(out, '$tuplet$valueSign${_restCell(base)}',
+            afterWordSign: false);
+        out.write(_augmentationDots(element.duration.dots));
+        incomingTies = const {};
+      default:
+        break;
+    }
   }
   return out.toString();
 }
@@ -530,6 +619,9 @@ String _cell(List<int> dots) {
 }
 
 final _noteTie = _cell([4]) + _cell([1, 4]);
+
+/// The full-measure in-accord sign, between the parts of a bar.
+final _inAccordSign = _cell([1, 2, 6]) + _cell([3, 4, 5]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';
@@ -1140,9 +1232,9 @@ Map<String, int> _noteOrder(Score score) => {
 }
 
 /// One group sign at the first event of each visible tuplet in voice 1.
-Map<int, String> _tupletMarks(Measure measure) {
+Map<int, String> _tupletMarks(Measure measure, {int voice = 0}) {
   final spans = TupletSpan.outermostFirst(
-      measure.tupletsForVoice(0).where((span) => !span.hidden));
+      measure.tupletsForVoice(voice).where((span) => !span.hidden));
   final mixed = spans.any((span) => span.actual != 3);
   final marks = <int, String>{};
   var outerEnd = -1;

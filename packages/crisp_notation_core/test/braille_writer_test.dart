@@ -259,7 +259,7 @@ void main() {
       expect(scoreToBraille(score), '⠆⠸⠒⠄⠠⠣⠂⠐⠽⠵⠯⠘⠣⠂⠛⠓');
     });
 
-    test('hidden and other-voice tuplets add no signs', () {
+    test('a hidden tuplet adds no sign; another voice\'s marks its part', () {
       final plain = Score.simple(notes: 'c4:e d4 e4 ; c3:e d3 e3');
       final score = plain.copyWith(measures: [
         plain.measures.single.copyWith(tuplets: const [
@@ -267,7 +267,9 @@ void main() {
           TupletSpan(0, 2, actual: 3, normal: 2, voice: 1),
         ]),
       ]);
-      expect(scoreToBraille(score), scoreToBraille(plain));
+      // Voice 2 is written as an in-accord part, its triplet with it.
+      expect(scoreToBraille(score),
+          scoreToBraille(plain).replaceFirst('⠣⠜', '⠣⠜⠆'));
     });
 
     test('MusicXML triplets retain their rhythm sign in braille', () {

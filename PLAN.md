@@ -71,8 +71,9 @@ maintainer decision · `[blocked]` on something outside this repo.
   LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
   `[cheap]`
-- **B6 Braille tail** — in-accord (multi-voice) measures, multi-staff
-  (grand staff / parts) output, line and page format rules. `[mid]`
+- **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
+  share only part of a bar; slurs/dynamics in in-accord parts; multi-staff
+  (grand staff) output; line and page format rules. `[mid]`
 - **B7 Worded dynamics tail** — a golden and gallery scene (on the Mac);
   check a written `.mscx` with `other-dynamics` opens in MuseScore. ABC has
   no worded dynamics (a `"_poco"!f!` reading would change existing tunes).

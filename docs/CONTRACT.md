@@ -103,6 +103,9 @@ In ABC with `L:1/4`, write `[CE-]2 [CE]2` to tie E4. Put the hyphen after
 the chord length to tie every matching pitch, as in `[CE]2- [CE]2`.
 When an inline tempo splits an ABC chord, the intermediate fragments tie
 every pitch. The final fragment carries the chord's original ties.
+Braille export writes voices 2–4 of a bar after voice 1 as full-measure
+in-accord parts (`⠣⠜`), each with its own accidentals and an octave mark on
+its first note; marks such as slurs and dynamics stay with voice 1.
 Braille export marks the ties in voice 1 of each staff. When a pitch
 reattacks in both chords, each sustained pitch gets its own tie sign.
 The octave interval uses dots 3 and 6. A unison with the written note uses

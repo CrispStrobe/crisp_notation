@@ -34,7 +34,7 @@ twelve more ornaments and techniques (spiccato … triple-tongue, schleifer,
 Haydn turn, vertical turn) drawn and round-tripped; MIDI pitch bends read
 back as cents; MuseScore `<noOffset>`/`<irregular>` bar numbering;
 diatonic modes and scale brightness; MEI beam groups (`<beam>`, fans, slopes,
-`<beamSpan>`). See
+`<beamSpan>`); braille full-measure in-accord. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

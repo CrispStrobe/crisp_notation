@@ -28,6 +28,8 @@
 
 ### Changes
 
+- Write a bar's further voices in braille as full-measure in-accord parts
+  (`⠣⠜`); only voice 1 was written before.
 - MEI keeps beam groups. The writer wraps each stated `BeamSpan` (when
   `beamsExplicit`), `FeatheredBeam` (`<beam form="acc|rit">`) and
   `BeamSlant` (`<beam slope>`) in a `<beam>` within its layer, nested
