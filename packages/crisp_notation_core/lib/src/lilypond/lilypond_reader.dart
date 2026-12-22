@@ -4905,9 +4905,27 @@ class _LilyPondReader {
           .firstOrNull;
       if (hit == null) continue;
       used.add(hit.id);
-      out.add(FiguredBass(hit.id, f.figures));
+      out.add(
+          FiguredBass(hit.id, [for (final x in f.figures) _modelFigure(x)]));
     }
     return out;
+  }
+
+  /// A `\figuremode` figure in the model's spelling: `6+` → `#6`, `7-` →
+  /// `b7`, `6!` → `n6`, `_+` → `#` (an accidental alone), `6\\` → `6\`.
+  /// Anything else is kept as written.
+  static String _modelFigure(String figure) {
+    final m = RegExp(r'^(_|\d+)([+\-!]?)((?:\\\\|\\)?)$').firstMatch(figure);
+    if (m == null) return figure;
+    final number = m[1] == '_' ? '' : m[1]!;
+    final accidental = switch (m[2]) {
+      '+' => '#',
+      '-' => 'b',
+      '!' => 'n',
+      _ => '',
+    };
+    if (number.isEmpty && accidental.isEmpty) return figure;
+    return '$accidental$number${m[3]!.isEmpty ? '' : r'\'}';
   }
 
   /// Inside a `\new ChordNames`, where `\chordmode` names chords rather than

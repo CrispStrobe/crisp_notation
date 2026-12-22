@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Write LilyPond figured bass in `\figuremode` spelling (`6+`, `7-`, `6!`,
+  `_+`, `6\\`) and read it back: the writer copied `#`/`b`/`n` into the
+  block, which LilyPond does not accept, and the reader's lexer took `-`,
+  `_` and `\` in a figure for articulations, directions and commands.
 - Carry repeat counts through Humdrum: a section played N times is listed N
   times running in the expansion list (`*>[A,A,A,B]`), and read back.
 - Read and write Humdrum spans: hairpins in the `**dynam` spine (`<`/`>`

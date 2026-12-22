@@ -48,6 +48,14 @@ class LilyPondLexer {
   int _line = 1;
   int _col = 1;
 
+  // Inside `\figuremode { … }` / `\figures { … }`: a figure is its own
+  // syntax (`6+`, `7-`, `_+`, `6\\`), and read as music its `-`, `_` and
+  // `\` became articulations, directions and commands — `7->` even closed
+  // the stack as an accent. [_figureDepth] is the brace depth inside the
+  // block (0 outside); [_figureNext] is set once the command is read.
+  var _figureDepth = 0;
+  var _figureNext = false;
+
   /// Creates a lexer over [source]; call [tokenize] to run it.
   LilyPondLexer(this.source);
 
@@ -62,6 +70,20 @@ class LilyPondLexer {
       final startCol = _col;
       final char = source[_pos];
 
+      // A figure stack: each figure between `<` and `>` is one word.
+      if (_figureDepth > 0 && char == '<' && _peek() != '<') {
+        tokens.addAll(_readFigureStack());
+        continue;
+      }
+      if (char == '{' && _figureNext) {
+        _figureNext = false;
+        _figureDepth = 1;
+      } else if (char == '{' && _figureDepth > 0) {
+        _figureDepth++;
+      } else if (char == '}' && _figureDepth > 0) {
+        _figureDepth--;
+      }
+
       if (char == '"') {
         tokens.add(Token(TokenKind.string, _readString(), startLine, startCol));
         continue;
@@ -73,8 +95,11 @@ class LilyPondLexer {
           _advance(2);
           tokens.add(Token(TokenKind.symbol, '\\\\', startLine, startCol));
         } else if (_isAlpha(peek)) {
-          tokens.add(
-              Token(TokenKind.command, _readCommand(), startLine, startCol));
+          final command = _readCommand();
+          if (command == 'figuremode' || command == 'figures') {
+            _figureNext = true;
+          }
+          tokens.add(Token(TokenKind.command, command, startLine, startCol));
         } else if (peek != null && _escapedMarks.contains(peek)) {
           // Keep the escape TOGETHER as a two-character symbol. A lone `<` is
           // the chord-opener, so `c4\< d e\!` opened a chord that never closed
@@ -116,6 +141,31 @@ class LilyPondLexer {
     }
     tokens.add(Token(TokenKind.eof, '', _line, _col));
     return tokens;
+  }
+
+  /// A `\figuremode` stack `<6+ 4>`: the `<`, each whitespace-separated
+  /// figure as a word, and the `>`.
+  List<Token> _readFigureStack() {
+    final out = [Token(TokenKind.symbol, '<', _line, _col)];
+    _advance(1);
+    while (_pos < source.length && source[_pos] != '>') {
+      if (' \t\r\n'.contains(source[_pos])) {
+        _advance(1);
+        continue;
+      }
+      final line = _line, col = _col, start = _pos;
+      while (_pos < source.length &&
+          source[_pos] != '>' &&
+          !' \t\r\n'.contains(source[_pos])) {
+        _advance(1);
+      }
+      out.add(Token(TokenKind.word, source.substring(start, _pos), line, col));
+    }
+    if (_pos < source.length) {
+      out.add(Token(TokenKind.symbol, '>', _line, _col));
+      _advance(1);
+    }
+    return out;
   }
 
   /// Whether a Scheme list starts at the `#`/`$` under the cursor:

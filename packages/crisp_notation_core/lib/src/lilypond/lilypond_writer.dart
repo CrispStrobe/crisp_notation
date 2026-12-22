@@ -215,12 +215,30 @@ String? _figuredBassBlock(Score score) {
       if (figs != null) any = true;
       body.write(figs == null
           ? 's${_dur(e.duration)} '
-          : '<${figs.join(' ')}>${_dur(e.duration)} ');
+          : '<${figs.map(_lyFigure).join(' ')}>${_dur(e.duration)} ');
     }
   }
   if (!any) return null;
   return '  \\new FiguredBass \\figuremode {\n'
       '    ${body.toString().trimRight()}\n  }';
+}
+
+/// A figure in `\figuremode` spelling: the accidental after its number as
+/// `+` (sharp, or the model's `+`), `-` (flat) or `!` (natural), `_` for an
+/// accidental with no number, and `\\` for a slashed (raised) figure. The
+/// model's `#`/`b`/`n` are not figure-mode syntax — `#` even starts Scheme.
+String _lyFigure(String figure) {
+  final digits = RegExp(r'\d+').firstMatch(figure)?.group(0) ?? '';
+  final accidental = figure.contains(RegExp('[#♯+]'))
+      ? '+'
+      : figure.contains(RegExp('[b♭]'))
+          ? '-'
+          : figure.contains(RegExp('[n♮]'))
+              ? '!'
+              : '';
+  final slash = figure.contains(r'\') ? r'\\' : '';
+  if (digits.isEmpty) return accidental.isEmpty ? figure : '_$accidental';
+  return '$digits$accidental$slash';
 }
 
 /// A chord in LilyPond's `\chordmode` spelling: `c4`, `a4:m7`, `g4/b`.

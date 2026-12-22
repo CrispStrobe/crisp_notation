@@ -533,7 +533,9 @@ class LilyPondParser {
     // its own.
     for (var i = 0; i < pitches.length; i++) {
       final v = pitches[i];
-      if (v.endsWith('!') || v.endsWith('?')) {
+      // Only on a note name: a figure (`6!`, `_!`) keeps its natural.
+      if ((v.endsWith('!') || v.endsWith('?')) &&
+          RegExp('^[a-zé]').hasMatch(v)) {
         pitches[i] = v.substring(0, v.length - 1);
         scripts.add(v[v.length - 1]);
       }
