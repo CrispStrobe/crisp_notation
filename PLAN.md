@@ -75,11 +75,10 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **B4 Repeat tail** — repeat re-expansion after a D.C./D.S. return, and a
   volta that is also an inner repeat start. LilyPond and MEI export of
   `Measure.repeatTimes`. `[mid]`
-- **B5 ABC tail** — spacer `y`; invisible rest `x` (imports visible);
-  invisible bar `[|]`; microtones `^/` `_/` `^3/2` → `Pitch.microtone`;
-  `U:` redefinable symbols, `m:` macros, `W:` unaligned words; `P:AABB`
-  part ordering in playback; emphasis `L`; grow the fidelity corpus
-  (Amazing Grace, multi-staff). `[cheap]` each
+- **B5 ABC tail** — `P:AABB` part ordering in playback; the default `O`
+  (coda) and `S` (segno) shorthands; written-out `!roll!`; a mid-tune `U:`
+  applying to every voice; grow the fidelity corpus (Amazing Grace,
+  multi-staff). `[cheap]` each
 - **B6 Braille tail** — in-accord (multi-voice) measures, multi-staff
   (grand staff / parts) output, line and page format rules. `[mid]`
 - **B7 Arbitrary text dynamics** (`poco f`, `sub. p`) as a dynamics-line
