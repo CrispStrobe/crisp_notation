@@ -65,10 +65,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **B1 tail** — use `PageSetup`'s system/staff distances in
   `layoutPages`/`layoutMultiPartPages`; MEI `<scoreDef>` page attributes
   (`@page.height`, `@vu.height`, …) into `PageSetup`. `[cheap]`
-- **B3 Beam shape in MEI** — feathered beams (`<beam form="acc|rit">`) and
-  forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
-  all and the reader to keep them; MusicXML has fans only, no slant.
-  `[mid]`
+- **B3 tail** — MEI `@beam="i|m|t"` note attributes; `@form="mixed"`.
+  `[cheap]`
 - **B4 Repeat tail** — a volta that is also an inner repeat start;
   LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
