@@ -19,8 +19,25 @@
   them (or adds a wildcard).
 - MEI `@artic="spicc"` reads as `Articulation.spiccato` (it read as
   staccatissimo).
+- An MEI file with any plain `<beam>` (or `<beamSpan>`) reads with
+  `Score.beamsExplicit`: only its stated groups are beamed and every other
+  eighth keeps its flag, as a MusicXML part that states its beams does. Such
+  files used to be regrouped by the meter, so their unbeamed notes now draw
+  flags where they drew beams. A file whose only beams are feathered or
+  slanted still beams the rest by the meter.
 
 ### Changes
+
+- MEI keeps beam groups. The writer wraps each stated `BeamSpan` (when
+  `beamsExplicit`), `FeatheredBeam` (`<beam form="acc|rit">`) and
+  `BeamSlant` (`<beam slope>`) in a `<beam>` within its layer, nested
+  properly with `<tuplet>`s (a beam that would cross a tuplet's boundary is
+  left out), and a `CrossMeasureBeam` as a `<beamSpan>`. The reader turns
+  each `<beam>`, from its first to its last note through nested tuplets,
+  back into those, and a `<beamSpan>` into a group or, over a barline in
+  voice 1, a `CrossMeasureBeam`. MEI gives `@slope` no unit, so this codec
+  writes the rise from first to last stem in staff spaces, positive upward;
+  a feathered beam reads back as the model's default fan (1 → 4 or 4 → 1).
 
 - Add the diatonic modes (`DiatonicMode`, Lydian to Locrian, with their
   degrees and `DiatonicMode.of`) and `scaleBrightness`, which orders scales

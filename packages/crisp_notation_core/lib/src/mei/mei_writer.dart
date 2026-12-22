@@ -10,9 +10,12 @@
 /// spelling round-trips via gestural accidentals (`accid.ges`). Slurs
 /// (`<slur>`), dynamics (`<dynam>`), tuplets (`<tuplet>`), lyrics
 /// (`<verse>/<syl>`), repeats/voltas (`@left/@right` + `<ending>`), navigation
-/// (`<repeatMark>`) and single-note tremolo (`@stem.mod`) round-trip. Pure Dart
+/// (`<repeatMark>`), single-note tremolo (`@stem.mod`) and stated, feathered
+/// and slanted beams (`<beam>`, `<beamSpan>`) round-trip. Pure Dart
 /// (web-safe).
 library;
+
+import 'dart:math' as math;
 
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
@@ -316,7 +319,8 @@ String multiPartToMei(MultiPartScore multiPart,
             inlineClefs: measure.inlineClefs,
             idPrefix: 'p${p}_',
             crossMerge: crossMerge,
-            crossSuppress: crossSuppress);
+            crossSuppress: crossSuppress,
+            beamSource: parts[p]);
         for (final (n, voice) in [
           (2, measure.voice2),
           (3, measure.voice3),
@@ -331,7 +335,8 @@ String multiPartToMei(MultiPartScore multiPart,
                 cueIds: parts[p].cueNoteIds.toSet(),
                 idPrefix: 'p${p}_',
                 crossMerge: crossMerge,
-                crossSuppress: crossSuppress);
+                crossSuppress: crossSuppress,
+                beamSource: parts[p]);
           }
         }
       } else {
@@ -564,7 +569,8 @@ void _writeMeasure(
       lyricsById: lyricsById,
       lvIds: {for (final l in score.laissezVibrer) l.noteId},
       cueIds: score.cueNoteIds.toSet(),
-      inlineClefs: measure.inlineClefs);
+      inlineClefs: measure.inlineClefs,
+      beamSource: score);
   for (final (n, voice) in [
     (2, measure.voice2),
     (3, measure.voice3),
@@ -576,7 +582,8 @@ void _writeMeasure(
           tuplets: measure.tupletsForVoice(n - 1),
           lyricsById: lyricsById,
           lvIds: {for (final l in score.laissezVibrer) l.noteId},
-          cueIds: score.cueNoteIds.toSet());
+          cueIds: score.cueNoteIds.toSet(),
+          beamSource: score);
     }
   }
   out.writeln('        </staff>');
@@ -1171,9 +1178,17 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
     // chord. See `multiPartToMei`.
     Map<String, (NoteElement, int, bool, Map<Pitch, String>)> crossMerge =
         const {},
-    Set<String> crossSuppress = const {}}) {
+    Set<String> crossSuppress = const {},
+    Score? beamSource}) {
   out.write('          <layer n="$n">$prefix');
   final elements = measures[measureIndex].voiceAt(n - 1);
+  final beams = beamSource == null
+      ? const <_LayerBeam>[]
+      : _layerBeams(beamSource, elements, tuplets);
+  // The containers open at this point, innermost last: each entry is the
+  // closing tag. `<tuplet>`s and `<beam>`s nest (see [_layerBeams]), so the
+  // ones ending at an element are always the innermost.
+  final open = <String>[];
   // A MID-BAR clef is a `<clef>` INSIDE the layer at its own onset. The
   // measure-level ones ride the layer PREFIX (`_midChanges`), which is why
   // this needs its own pass rather than another entry there.
@@ -1194,16 +1209,37 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
           '${dis == null ? '' : ' dis="$dis" dis.place="$disPlace"'}/>');
     }
     clefAt = clefAt + element.duration.toFraction();
-    // Outermost first, so nested `<tuplet>`s nest in the document too.
+    // Outermost first, so nested `<tuplet>`s nest in the document too. A
+    // `<beam>` opens outside the tuplets it holds and inside the ones that
+    // hold it; one over exactly a tuplet's notes goes inside it.
+    final opening = <(int, String, String)>[]; // (last index, open, close)
     for (final t in TupletSpan.outermostFirst(tuplets)) {
       if (t.startIndex == i) {
         // A hidden span (LilyPond's `\scaleDurations`) is still a `<tuplet>`
         // — MEI's way to scale its notes — that draws neither bracket nor
         // number. The reader takes the two `false`s back as hidden.
-        out.write('<tuplet num="${t.actual}" numbase="${t.normal}"'
-            '${t.hidden ? ' bracket.visible="false" num.visible="false"' : ''}'
-            '>');
+        opening.add((
+          math.min(t.endIndex, elements.length - 1),
+          '<tuplet num="${t.actual}" numbase="${t.normal}"'
+              '${t.hidden ? ' bracket.visible="false" num.visible="false"' : ''}'
+              '>',
+          '</tuplet>',
+        ));
       }
+    }
+    for (final beam in beams) {
+      if (beam.start != i) continue;
+      final at = opening.indexWhere((o) => o.$1 < beam.end);
+      final entry = (beam.end, '<beam${beam.attributes}>', '</beam>');
+      if (at < 0) {
+        opening.add(entry);
+      } else {
+        opening.insert(at, entry);
+      }
+    }
+    for (final (_, tag, close) in opening) {
+      out.write(tag);
+      open.add(close);
     }
     if (element is RestElement) {
       // `<space>` is MEI's invisible rest.
@@ -1293,6 +1329,7 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
         out.write('$verses</chord>');
       }
     }
+    var closing = 0;
     for (final t in tuplets) {
       // Close at the span's end OR at the last element, whichever comes first.
       // A span whose endIndex runs past this layer's elements — which happens
@@ -1301,8 +1338,12 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
       // parse back at all.
       if (t.endIndex == i ||
           (i == elements.length - 1 && t.endIndex > i && t.startIndex <= i)) {
-        out.write('</tuplet>');
+        closing++;
       }
+    }
+    closing += beams.where((beam) => beam.end == i).length;
+    for (; closing > 0; closing--) {
+      out.write(open.isEmpty ? '</tuplet>' : open.removeLast());
     }
   }
   // ⚠️ A clef at the bar's END onset sits PAST the last element, so the loop
@@ -1314,6 +1355,96 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
         '${dis == null ? '' : ' dis="$dis" dis.place="$disPlace"'}/>');
   }
   out.writeln('</layer>');
+}
+
+/// One `<beam>` of a layer: the indices of its first and last element and
+/// the attributes it carries (`@form`, `@slope`), each with a leading space.
+typedef _LayerBeam = ({int start, int end, String attributes});
+
+/// The `<beam>` groups [score] states for one layer's [elements]: every
+/// [FeatheredBeam] (`@form`), every [BeamSlant] (`@slope`) and, when the
+/// score states its beams, every [BeamSpan] — each only when both ends lie
+/// in this layer. Groups over the same notes merge into one `<beam>`; one
+/// that overlaps an earlier group without matching it is dropped (layout
+/// claims notes in the same order: fans, then slants, then stated groups).
+///
+/// A beam must nest with every `<tuplet>` of the layer — hold it whole, sit
+/// wholly inside it, or miss it — or it is dropped rather than written as
+/// XML that does not nest. A layer whose tuplets cross each other gets none.
+List<_LayerBeam> _layerBeams(
+    Score score, List<MusicElement> elements, List<TupletSpan> tuplets) {
+  if (score.featheredBeams.isEmpty &&
+      score.beamSlants.isEmpty &&
+      (!score.beamsExplicit || score.beamSpans.isEmpty)) {
+    return const [];
+  }
+  final indexOf = <String, int>{
+    for (final (i, e) in elements.indexed)
+      if (e is NoteElement && e.id != null) e.id!: i,
+  };
+  if (indexOf.isEmpty) return const [];
+  final last = elements.length - 1;
+  final spans = [
+    for (final t in tuplets)
+      if (t.startIndex <= last) (t.startIndex, math.min(t.endIndex, last)),
+  ];
+  bool nests((int, int) a, (int, int) b) =>
+      a.$2 < b.$1 ||
+      b.$2 < a.$1 ||
+      (a.$1 <= b.$1 && b.$2 <= a.$2) ||
+      (b.$1 <= a.$1 && a.$2 <= b.$2);
+  for (var x = 0; x < spans.length; x++) {
+    for (var y = x + 1; y < spans.length; y++) {
+      if (!nests(spans[x], spans[y])) return const [];
+    }
+  }
+  final groups = <(int, int), String>{};
+  void add(String startId, String endId, String attribute) {
+    final a = indexOf[startId], b = indexOf[endId];
+    if (a == null || b == null || b <= a) return;
+    final range = (a, b);
+    final existing = groups[range];
+    if (existing != null) {
+      // The same notes again: one `<beam>` carries both shapes, but never
+      // the same attribute twice.
+      final name = attribute.split('=').first;
+      if (attribute.isNotEmpty && !existing.contains(name)) {
+        groups[range] = '$existing$attribute';
+      }
+      return;
+    }
+    if (groups.keys.any((g) => !(g.$2 < a || b < g.$1))) return;
+    if (!spans.every((t) => nests(range, t))) return;
+    groups[range] = attribute;
+  }
+
+  for (final fan in score.featheredBeams) {
+    add(fan.startId, fan.endId,
+        ' form="${fan.endBeams > fan.beginBeams ? 'acc' : 'rit'}"');
+  }
+  for (final slant in score.beamSlants) {
+    add(slant.startId, slant.endId, ' slope="${_slopeOf(slant.slant)}"');
+  }
+  if (score.beamsExplicit) {
+    for (final span in score.beamSpans) {
+      add(span.startId, span.endId, '');
+    }
+  }
+  return [
+    for (final MapEntry(key: (start, end), value: attributes) in groups.entries)
+      (start: start, end: end, attributes: attributes),
+  ];
+}
+
+/// A [BeamSlant]'s `@slope`. MEI says only that the value is a decimal, with
+/// no unit, so this codec fixes one: the beam's rise from its first stem to
+/// its last in staff spaces, positive upward (the model's slant is y-down).
+/// A horizontal beam is `0` in any reading.
+String _slopeOf(double slant) {
+  final rise = slant == 0 ? 0.0 : -slant;
+  return rise == rise.roundToDouble()
+      ? rise.round().toString()
+      : rise.toString();
 }
 
 String _durAttrs(NoteDuration duration) {
@@ -1411,7 +1542,8 @@ _SpanningControls _spanningControls(Score score,
   if (score.glissandos.isEmpty &&
       score.portamentos.isEmpty &&
       score.ottavas.isEmpty &&
-      score.trillExtensions.isEmpty) {
+      score.trillExtensions.isEmpty &&
+      (!score.beamsExplicit || score.crossMeasureBeams.isEmpty)) {
     return (events: const {}, trillSpans: const {});
   }
   final anchors = <String, (int, MusicElement)>{
@@ -1445,6 +1577,14 @@ _SpanningControls _spanningControls(Score score,
   for (final span in score.ottavas) {
     final place = span.down ? 'below' : 'above';
     write('octave', span.startId, span.endId, ' dis="8" dis.place="$place"');
+  }
+  // A beam over a barline cannot be a `<beam>` (that lives in one layer of
+  // one bar), so it is MEI's control-event form. Written only where the
+  // score states its beams, as MusicXML does.
+  if (score.beamsExplicit) {
+    for (final beam in score.crossMeasureBeams) {
+      write('beamSpan', beam.startId, beam.endId);
+    }
   }
   for (final span in score.trillExtensions) {
     final start = anchors[span.startId]?.$2;

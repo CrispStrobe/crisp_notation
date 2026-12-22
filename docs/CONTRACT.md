@@ -202,6 +202,13 @@ MEI writes glissandos, portamentos, octave brackets, and trill extensions
 in the measure containing their start note. Their end references can
 point into a later measure. Octave brackets use `dis.place="above"` for
 8va and `dis.place="below"` for 8vb.
+MEI writes each stated beam group (with `Score.beamsExplicit`), feathered
+beam (`form="acc"` or `"rit"`) and forced slant (`slope`, the rise in staff
+spaces, positive upward) as a `<beam>` in its layer, and a beam over a
+barline as a `<beamSpan>`. A beam that would cross a tuplet's boundary is
+left out. Import keeps every `<beam>` and `<beamSpan>`; a document with any
+plain one is beamed only where it says, while feathered and slanted beams
+alone leave the rest to the meter.
 MEI writes IDs on rests as well as notes. Dynamics, text directions,
 pedals, and octave brackets can reference those rests in single-staff
 and multipart scores.

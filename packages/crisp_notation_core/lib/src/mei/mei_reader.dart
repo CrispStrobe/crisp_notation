@@ -825,8 +825,14 @@ class _MeiReader {
               auxiliaryAlter: _accidAlters[control.attributes['accidupper']]));
       }
     }
+    final crossMeasureBeams = _resolveBeamSpans(measures);
     final instrument = staffDef?.attributes['label'];
     return Score(
+      featheredBeams: _featheredBeams,
+      beamSlants: _beamSlants,
+      beamSpans: _beamSpans,
+      beamsExplicit: _statesBeams,
+      crossMeasureBeams: crossMeasureBeams,
       clef: leadingClef,
       keySignature: leadingKey,
       timeSignature: leadingTime,
@@ -877,6 +883,83 @@ class _MeiReader {
         instrument: instrument == '' ? null : instrument,
       ),
     );
+  }
+
+  /// Beam groups read so far. A plain `<beam>` (or `<beamSpan>`) states the
+  /// beaming, and a document that states any is beamed only where it says
+  /// ([Score.beamsExplicit]), as a MusicXML part with `<beam>` elements is.
+  /// A feathered or slanted beam is a shape of its own and does not.
+  final _beamSpans = <BeamSpan>[];
+  final _featheredBeams = <FeatheredBeam>[];
+  final _beamSlants = <BeamSlant>[];
+  var _statesBeams = false;
+
+  /// `<beamSpan>` control events, resolved once every note has its id.
+  final _beamSpanControls = <XmlNode>[];
+
+  /// Records the group a `<beam>` (or a `<beamSpan>`) puts over [startId]
+  /// … [endId]: `@form="acc"`/`"rit"` is a [FeatheredBeam] (MEI keeps only
+  /// the direction, so the counts are the model's default fan, one beam to
+  /// four), `@slope` a [BeamSlant] (see the writer's `_slopeOf`: the rise in
+  /// staff spaces, positive upward), anything else a stated [BeamSpan].
+  void _addBeam(XmlNode beam, String startId, String endId) {
+    final form = beam.attributes['form'];
+    final slope = double.tryParse(beam.attributes['slope']?.trim() ?? '');
+    if (form == 'acc') {
+      _featheredBeams.add(FeatheredBeam(startId, endId));
+    } else if (form == 'rit') {
+      _featheredBeams
+          .add(FeatheredBeam(startId, endId, beginBeams: 4, endBeams: 1));
+    }
+    if (slope != null && slope.isFinite) {
+      _beamSlants
+          .add(BeamSlant(startId, endId, slant: slope == 0 ? 0.0 : -slope));
+    }
+    if (form != 'acc' && form != 'rit' && slope == null) {
+      _beamSpans.add(BeamSpan(startId, endId));
+      _statesBeams = true;
+    }
+  }
+
+  /// The group of a `<beam>` whose contents read as [members]: its first
+  /// and last note or chord, in document order through nested tuplets. A
+  /// beam over fewer than two of them groups nothing.
+  void _readBeam(XmlNode beam, List<MusicElement> members) {
+    final notes = members.whereType<NoteElement>().where((e) => e.id != null);
+    if (notes.length < 2) return;
+    _addBeam(beam, notes.first.id!, notes.last.id!);
+  }
+
+  /// Resolves the `<beamSpan>`s against the bars read: one within a bar and
+  /// a voice is a group like a `<beam>`; one over a barline is a
+  /// [CrossMeasureBeam] in voice 1 (the only voice layout draws those in).
+  List<CrossMeasureBeam> _resolveBeamSpans(List<Measure> measures) {
+    if (_beamSpanControls.isEmpty) return const [];
+    final where = <String, (int, int, int)>{}; // id → (bar, voice, index)
+    for (final (bar, measure) in measures.indexed) {
+      for (var v = 0; v < 4; v++) {
+        for (final (i, e) in measure.voiceAt(v).indexed) {
+          if (e is NoteElement && e.id != null) where[e.id!] = (bar, v, i);
+        }
+      }
+    }
+    final crossing = <CrossMeasureBeam>[];
+    for (final control in _beamSpanControls) {
+      final start =
+          _xmlIdToId[control.attributes['startid']?.replaceFirst('#', '')];
+      final end =
+          _xmlIdToId[control.attributes['endid']?.replaceFirst('#', '')];
+      if (start == null || end == null || start == end) continue;
+      final a = where[start], b = where[end];
+      if (a == null || b == null || a.$2 != b.$2) continue;
+      if (a.$1 == b.$1) {
+        if (a.$3 < b.$3) _addBeam(control, start, end);
+      } else if (a.$1 < b.$1 && a.$2 == 0) {
+        crossing.add(CrossMeasureBeam(start, end));
+        _statesBeams = true;
+      }
+    }
+    return crossing;
   }
 
   // Ornament control events for the current measure, keyed by note xml:id.
@@ -1135,6 +1218,11 @@ class _MeiReader {
           _pedals.add(Pedal(start, end.replaceFirst('#', '')));
         }
       }
+      if (node.name == 'beamSpan' &&
+          startid != null &&
+          node.attributes.containsKey('endid')) {
+        _beamSpanControls.add(node);
+      }
       if (node.name == 'breath' && startid != null) {
         _breathIds.add(startid.replaceFirst('#', ''));
       }
@@ -1228,9 +1316,20 @@ class _MeiReader {
       // ⚠️ RECURSIVE: a `<tuplet>` may hold another `<tuplet>` (a triplet
       // inside a quintuplet). The walk used to read one level only, and the
       // notes of an inner tuplet were silently dropped from the bar.
+      var beamDepth = 0;
       void walk(Iterable<XmlNode> nodes) {
-        for (final node in _flattenBeams(nodes)) {
+        for (final node in _unwrapEditorial(nodes)) {
           switch (node.name) {
+            case 'beam':
+              // A beam groups the notes inside it, through any tuplets; a
+              // beam nested in another adds no group of its own.
+              final start = elements.length;
+              beamDepth++;
+              walk(node.children);
+              beamDepth--;
+              if (beamDepth == 0) {
+                _readBeam(node, elements.sublist(start));
+              }
             case 'clef':
               final clef = _clefFrom(node, 'shape', 'line', 'dis', 'dis.place');
               if (clef != null && clef != _clef) {
@@ -1312,7 +1411,7 @@ class _MeiReader {
                         node.attributes['num.visible'] == 'false'));
               }
             default:
-              break; // beam, dynam, slur, …: ignored
+              break; // dynam, slur, …: ignored
           }
         }
       }
@@ -2562,19 +2661,15 @@ class _MeiReader {
   }
 }
 
-/// Unwraps `<beam>` containers (recursively, since beams nest) so their child
-/// notes/chords/rests/tuplets join the sequence in order. In MEI a beam is
-/// purely visual grouping — without this, every beamed note is dropped (Baroque
-/// scores are almost entirely beamed: e.g. a Brandenburg movement is 92% beamed
-/// notes), and unwraps MEI's EDITORIAL containers, which nest music one level
-/// deeper than a naive walk expects. Grace groups and tremolos are
-/// intentionally *not* unwrapped here.
-Iterable<XmlNode> _flattenBeams(Iterable<XmlNode> nodes) sync* {
+/// Unwraps MEI's EDITORIAL containers, which nest music one level deeper than
+/// a naive walk expects, so the music inside joins the sequence in order. A
+/// `<beam>` is yielded as itself: the walker reads its notes (every beamed
+/// note was once dropped this way — Baroque scores are almost entirely
+/// beamed) and keeps the group. Grace groups and tremolos are intentionally
+/// *not* unwrapped here.
+Iterable<XmlNode> _unwrapEditorial(Iterable<XmlNode> nodes) sync* {
   for (final node in nodes) {
     switch (node.name) {
-      case 'beam':
-        yield* _flattenBeams(node.children);
-
       // Critical apparatus: `app` offers ALTERNATIVE readings of the same
       // passage, so exactly one must be taken — they are variants, not
       // successive music. Prefer the editor's lemma, else the first reading.
@@ -2584,7 +2679,7 @@ Iterable<XmlNode> _flattenBeams(Iterable<XmlNode> nodes) sync* {
         final lem = node.child('lem');
         final rdg = node.childrenNamed('rdg');
         final chosen = lem ?? (rdg.isEmpty ? null : rdg.first);
-        if (chosen != null) yield* _flattenBeams(chosen.children);
+        if (chosen != null) yield* _unwrapEditorial(chosen.children);
 
       // Editorial choice: prefer the corrected/regularised reading over the
       // source's own error or original spelling.
@@ -2592,12 +2687,12 @@ Iterable<XmlNode> _flattenBeams(Iterable<XmlNode> nodes) sync* {
         final chosen = node.child('corr') ??
             node.child('reg') ??
             (node.children.isEmpty ? null : node.children.first);
-        if (chosen != null) yield* _flattenBeams(chosen.children);
+        if (chosen != null) yield* _unwrapEditorial(chosen.children);
 
       // Substitution: the added text replaces the deleted one.
       case 'subst':
         final add = node.child('add');
-        if (add != null) yield* _flattenBeams(add.children);
+        if (add != null) yield* _unwrapEditorial(add.children);
 
       // Deleted material does not sound.
       case 'del':
@@ -2613,7 +2708,7 @@ Iterable<XmlNode> _flattenBeams(Iterable<XmlNode> nodes) sync* {
       case 'sic':
       case 'lem':
       case 'rdg':
-        yield* _flattenBeams(node.children);
+        yield* _unwrapEditorial(node.children);
 
       default:
         yield node;
