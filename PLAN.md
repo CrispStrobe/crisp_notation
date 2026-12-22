@@ -57,8 +57,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **A4 Page spacers and text frames** (2.5 tail) — extra vertical space
   between given systems and free text blocks between systems (the title
   block exists; arbitrary frames do not). `[mid]`
-- **A5 Measure numbers in MuseScore** — `<noOffset>`/`<irregular>` into
-  `Measure.number`. `[cheap]`
 - **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
   alignment across staves when multi-voice staves carry accidentals. `[mid]`
 

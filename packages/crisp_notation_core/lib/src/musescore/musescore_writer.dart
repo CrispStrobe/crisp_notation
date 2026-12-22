@@ -707,6 +707,9 @@ class _MscxWriter {
     return buf.toString();
   }
 
+  /// The number MuseScore shows on the last counted bar written.
+  var _shownNumber = 0;
+
   void write() {
     for (var m = 0; m < score.measures.length; m++) {
       _writeMeasure(m);
@@ -719,6 +722,14 @@ class _MscxWriter {
     final len =
         measure.pickup ? ' len="${_fraction(measure.totalDuration)}"' : '';
     out.writeln('      <Measure$len>');
+    if (measure.pickup) {
+      out.writeln('        <irregular>1</irregular>');
+    } else if (score.barNumberAt(index) case final number?) {
+      // MuseScore counts one per bar; a number that jumps says by how much.
+      final offset = number - (_shownNumber + 1);
+      if (offset != 0) out.writeln('        <noOffset>$offset</noOffset>');
+      _shownNumber = number;
+    }
     // Repeats are Measure-level flags in mscx.
     if (measure.startRepeat) out.writeln('        <startRepeat/>');
     if (measure.endRepeat) {

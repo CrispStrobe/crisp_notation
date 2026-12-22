@@ -6,6 +6,7 @@ library;
 
 import 'dart:math';
 
+import '../internal/bar_numbers.dart';
 import '../internal/staff_tempos.dart';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
@@ -900,7 +901,8 @@ class _StaffReader {
       clef: _leadingClef,
       keySignature: _leadingKey ?? const KeySignature(0),
       timeSignature: _leadingTime,
-      measures: _measures,
+      // Numbers kept only where `<noOffset>` breaks the count.
+      measures: keepBreakingBarNumbers(_measures),
       slurs: _pairSlurs(),
       annotations: _annotations,
       // Paired by DECLARED DISTANCE, like slurs — a note may open a degenerate
@@ -1081,8 +1083,21 @@ class _StaffReader {
     }
   }
 
+  /// MuseScore's own bar count so far: each counted bar adds one and its
+  /// `<noOffset>`.
+  var _barCount = 0;
+
   void _readMeasure(XmlNode measureNode) {
-    final pickup = measureNode.attributes.containsKey('len');
+    // A bar of another length (`len`), or one left out of the count
+    // (`<irregular>`), is not numbered.
+    final pickup = measureNode.attributes.containsKey('len') ||
+        measureNode.child('irregular') != null;
+    int? number;
+    if (!pickup) {
+      _barCount +=
+          1 + (int.tryParse(measureNode.childText('noOffset') ?? '') ?? 0);
+      number = _barCount >= 0 ? _barCount : null;
+    }
     Clef? clefChange;
     KeySignature? keyChange;
     final tempoMarks = <({
@@ -1589,6 +1604,7 @@ class _StaffReader {
         _ => null,
       },
       barline: _mscxBarlineOf(measureNode),
+      number: number,
       navigation:
           _navMarks[measureNode.child('Marker')?.childText('subtype') ?? ''],
       volta: ending?.volta,

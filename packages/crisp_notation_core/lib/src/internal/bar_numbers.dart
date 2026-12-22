@@ -79,6 +79,7 @@ Measure _withoutNumber(Measure m) => Measure(
       voltaContinued: m.voltaContinued,
       multiRest: m.multiRest,
       measureRepeat: m.measureRepeat,
+      sectionLabel: m.sectionLabel,
       navigation: m.navigation,
       barline: m.barline,
       pickup: m.pickup,
