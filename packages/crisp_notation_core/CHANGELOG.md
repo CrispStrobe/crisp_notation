@@ -15,6 +15,9 @@
 
 ### Changes
 
+- Read ABC's default `O` (coda) and `S` (segno) shorthands and a written
+  `!roll!`; a mid-tune `U:` now holds for every voice, including ones that
+  start later.
 - Write GABC chant with `scoreToGabc`: a clef that holds the melody
   (changing per bar when none does), per-bar accidentals, mora dots,
   syllables and division bars, read back by `scoreFromGabc`.

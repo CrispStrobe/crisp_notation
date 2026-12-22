@@ -29,7 +29,7 @@ that state their own number (`Measure.number`, MusicXML and MEI); repeats
 on a D.C./D.S. return when asked ("con rip."); fine microtones (`Pitch.cents`,
 Sagittal/HEJI signs, MusicXML, MIDI pitch bends); worded dynamics in
 MuseScore and LilyPond; the MusicXML page setup (`<defaults>`), used by
-CLI PDFs; a GABC writer. See
+CLI PDFs; a GABC writer; ABC `O`/`S` shorthands, `!roll!`, voice-wide `U:`. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

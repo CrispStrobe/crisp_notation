@@ -304,12 +304,18 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   final userSymbols = <String, String>{};
   final macros = <_AbcMacro>[];
   final leadingTempo = StringBuffer();
+  // Mid-tune `U:` lines so far: they hold for every voice from there on, so
+  // a voice that starts later takes them too.
+  final bodyUserSymbols = <String>[];
   String? current; // the voice body lines are currently attributed to
 
   void ensure(String id) {
     if (bodies.containsKey(id)) return;
     order.add(id);
     bodies[id] = StringBuffer();
+    for (final value in bodyUserSymbols) {
+      bodies[id]!.write('[U:$value]');
+    }
     lyrics[id] = <String>[];
     symbols[id] = <String>[];
     if (leadingTempo.isNotEmpty) {
@@ -437,9 +443,14 @@ _Tune _collectTune(String abc, {int tune = 0}) {
           body.write('[${line[0]}:$value]');
         }
       } else if (line[0] == 'U') {
-        // A mid-tune redefinition takes effect from here on, so it travels
-        // in the body as an inline field rather than a tune-wide setting.
-        bodies[active()]!.write('[U:$value]');
+        // A mid-tune redefinition takes effect from here on, in every voice,
+        // so it travels in the bodies as an inline field rather than a
+        // tune-wide setting.
+        active();
+        for (final body in bodies.values) {
+          body.write('[U:$value]');
+        }
+        bodyUserSymbols.add(value);
       } else if (line[0] == 'm') {
         if (_AbcMacro.parse(value) case final macro?) macros.add(macro);
       } else if (line[0] == 'P' && value.isNotEmpty) {
@@ -936,7 +947,7 @@ class _AbcBody {
       } else if (_userSymbols[c] case final decoration?) {
         _pos++;
         _applyDecoration(decoration);
-      } else if ('~HLTMPuv'.contains(c)) {
+      } else if ('~HLMOPSTuv'.contains(c)) {
         _pos++;
         _applyShorthand(c);
       } else if (_isNoteStart(c)) {
@@ -1105,7 +1116,8 @@ class _AbcBody {
       'trill' || 'tr' => Ornament.trill,
       'mordent' || 'lowermordent' => Ornament.mordent,
       'uppermordent' || 'pralltriller' => Ornament.shortTrill,
-      'turn' || 'turnx' => Ornament.turn,
+      // A roll is written `~`, read as a turn; spelled out it is the same.
+      'turn' || 'turnx' || 'roll' => Ornament.turn,
       'invertedturn' || 'invertedturnx' => Ornament.invertedTurn,
       _ => null,
     };
@@ -1135,8 +1147,9 @@ class _AbcBody {
   }
 
   /// The legacy single-character decorations: `~` roll, `H` fermata, `L`
-  /// emphasis (accent), `T` trill, `M` mordent, `P` upper mordent, and `u`/`v`
-  /// up-/down-bow — ABC 2.1 §4.14's defaults, which `U:` can redefine.
+  /// emphasis (accent), `T` trill, `M` mordent, `P` upper mordent, `O` coda,
+  /// `S` segno, and `u`/`v` up-/down-bow — ABC 2.1 §4.14's defaults, which
+  /// `U:` can redefine.
   void _applyShorthand(String c) {
     switch (c) {
       case '~':
@@ -1151,6 +1164,10 @@ class _AbcBody {
         _pendingOrnament = Ornament.mordent;
       case 'P':
         _pendingOrnament = Ornament.shortTrill;
+      case 'O':
+        _pendingNavigation = NavigationMark.coda;
+      case 'S':
+        _pendingNavigation = NavigationMark.segno;
       case 'u':
         _pendingArtic.add(Articulation.upBow);
       case 'v':
