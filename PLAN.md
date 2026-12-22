@@ -91,9 +91,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### C. Model & theory
 
-- **C1 Hexachord Forte numbers** — `forteNumber` returns null for all 50
-  hexachord classes (`set_theory.dart`); transcribe 6-1…6-50 with Z-pairs,
-  verified over all 2¹² subsets like the rest. `[cheap]`
 - **C2 Scale-quality metrics** (e.g. brightness ordering of modes). `[cheap]`
 - **C3 Extended ornaments & techniques** — `schleifer`, snap pizzicato,
   flutter-tongue, … in `Ornament`/`Articulation`; glyphs already in

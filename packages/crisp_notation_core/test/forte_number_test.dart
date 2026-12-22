@@ -16,8 +16,7 @@ void main() {
     // Derived from complements (Forte's shared-ordinal convention):
     expect(forteNumber({0, 2, 4, 5, 7, 9, 11}), '7-35'); // major scale
     expect(forteNumber({0, 1, 3, 4, 6, 7, 9, 10}), '8-28'); // octatonic
-    expect(
-        forteNumber({0, 2, 4, 6, 8, 10}), isNull); // whole-tone = 6-35, uncat.
+    expect(forteNumber({0, 2, 4, 6, 8, 10}), '6-35'); // whole-tone scale
     expect(forteNumber({0, 6}), '2-6'); // tritone
     expect(forteNumber({0}), '1-1');
     expect(forteNumber(const <int>{}), isNull);
@@ -33,10 +32,6 @@ void main() {
       };
       final card = pcs.length;
       final number = forteNumber(pcs);
-      if (card == 6) {
-        expect(number, isNull); // hexachords intentionally uncatalogued
-        continue;
-      }
       expect(number, isNotNull,
           reason: 'no Forte number for prime ${primeForm(pcs)} (card $card)');
       (byCard[card] ??= <String>{}).add(number!);
@@ -48,6 +43,7 @@ void main() {
       3: 12,
       4: 29,
       5: 38,
+      6: 50,
       7: 38,
       8: 29,
       9: 12,
@@ -58,5 +54,50 @@ void main() {
     counts.forEach((card, n) {
       expect(byCard[card]!.length, n, reason: 'cardinality $card class count');
     });
+  });
+
+  test('hexachords (anchors)', () {
+    expect(forteNumber({0, 1, 2, 3, 4, 5}), '6-1'); // chromatic hexachord
+    expect(forteNumber({0, 1, 4, 5, 8, 9}), '6-20'); // hexatonic
+    expect(forteNumber({0, 2, 4, 5, 7, 9}), '6-32'); // diatonic hexachord
+    expect(forteNumber({0, 1, 4, 6, 7, 10}), '6-30'); // Petrushka chord
+    expect(forteNumber({0, 2, 4, 6, 9, 10}), '6-34'); // mystic chord
+    expect(forteNumber({0, 1, 2, 4, 7, 8}), '6-Z17'); // all-trichord
+    expect(forteNumber({0, 1, 2, 5, 6, 9}), '6-Z44'); // Schoenberg hexachord
+    // Written in Forte's table as 013689 and 013589.
+    expect(forteNumber({0, 1, 3, 6, 8, 9}), '6-Z29');
+    expect(forteNumber({0, 1, 3, 5, 8, 9}), '6-31');
+  });
+
+  test('hexachord Z-pairs share a vector and complement each other', () {
+    final full = {for (var i = 0; i < 12; i++) i};
+    final byNumber = <String, Set<int>>{};
+    for (var mask = 1; mask < (1 << 12); mask++) {
+      final pcs = {
+        for (var i = 0; i < 12; i++)
+          if (mask & (1 << i) != 0) i,
+      };
+      if (pcs.length == 6) byNumber.putIfAbsent(forteNumber(pcs)!, () => pcs);
+    }
+    for (final MapEntry(key: number, value: pcs) in byNumber.entries) {
+      final complement = forteNumber(full.difference(pcs))!;
+      final vector = intervalClassVector(pcs);
+      if (number.contains('Z')) {
+        // 6-Z3/6-Z36 … 6-Z29/6-Z50: the complement is the Z partner.
+        expect(complement, isNot(number));
+        expect(complement, contains('Z'));
+        expect(intervalClassVector(byNumber[complement]!), vector);
+        expect(zRelated(pcs, byNumber[complement]!), isTrue);
+      } else {
+        // A non-Z hexachord's complement is in its own class, and no other
+        // hexachord class has its vector.
+        expect(complement, number);
+        for (final MapEntry(key: other, value: set) in byNumber.entries) {
+          if (other != number) {
+            expect(intervalClassVector(set), isNot(vector), reason: other);
+          }
+        }
+      }
+    }
   });
 }

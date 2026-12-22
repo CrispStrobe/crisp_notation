@@ -3,8 +3,7 @@
 /// Normal order, Forte prime form, the interval-class vector, the Z-relation and
 /// the Forte set-class *number* for a pitch-class set (integers 0–11). Pure
 /// theory (no rendering); the analysis toolkit for atonal music. The prime form
-/// is the canonical identifier; [forteNumber] adds the familiar `3-11` naming
-/// (hexachords excepted — see there).
+/// is the canonical identifier; [forteNumber] adds the familiar `3-11` naming.
 library;
 
 import 'pitch.dart';
@@ -74,10 +73,9 @@ bool zRelated(Set<int> a, Set<int> b) =>
 
 /// The **Forte set-class number** of [pcs] (e.g. a minor triad → `3-11`, a
 /// dominant seventh → `4-27`, the major scale → `7-35`), or null if it has no
-/// Forte number (the empty set, or — for now — a hexachord, whose catalogue is
-/// not yet transcribed; the [primeForm] remains the canonical identifier).
+/// Forte number (the empty set).
 ///
-/// Trichords through pentachords (and dyads) come from the catalogue; septachords
+/// Dyads through hexachords come from the catalogue; septachords
 /// through decachords are derived from their complement, which Forte numbered
 /// with the same ordinal (`7-35` is the complement of `5-35`). A `Z` marks a
 /// Z-related class (`4-Z15`).
@@ -96,14 +94,14 @@ String? forteNumber(Set<int> pcs) {
     if (compNumber == null) return null;
     return '$card${compNumber.substring(compNumber.indexOf('-'))}';
   }
-  return null; // hexachords: not yet catalogued
+  return null;
 }
 
 // A prime form as a compact key: pitch classes 0–9, then T (10), E (11).
 String _pfKey(List<int> primeForm) =>
     [for (final p in primeForm) '0123456789TE'[p]].join();
 
-// Forte prime forms → numbers, by cardinality (2–5). Complementary cardinalities
+// Forte prime forms → numbers, by cardinality (2–6). Complementary cardinalities
 // (7–10) reuse these via [forteNumber]; 1/11/12 are handled directly there.
 const Map<int, Map<String, String>> _forteByCard = {
   2: {
@@ -198,6 +196,60 @@ const Map<int, Map<String, String>> _forteByCard = {
     '01247': '5-Z36',
     '03458': '5-Z37',
     '01258': '5-Z38',
+  },
+  // Keyed by this file's prime form, which packs from the right: 6-Z29 and
+  // 6-31 appear in Forte's table as 013689 and 013589.
+  6: {
+    '012345': '6-1',
+    '012346': '6-2',
+    '012356': '6-Z3',
+    '012456': '6-Z4',
+    '012367': '6-5',
+    '012567': '6-Z6',
+    '012678': '6-7',
+    '023457': '6-8',
+    '012357': '6-9',
+    '013457': '6-Z10',
+    '012457': '6-Z11',
+    '012467': '6-Z12',
+    '013467': '6-Z13',
+    '013458': '6-14',
+    '012458': '6-15',
+    '014568': '6-16',
+    '012478': '6-Z17',
+    '012578': '6-18',
+    '013478': '6-Z19',
+    '014589': '6-20',
+    '023468': '6-21',
+    '012468': '6-22',
+    '023568': '6-Z23',
+    '013468': '6-Z24',
+    '013568': '6-Z25',
+    '013578': '6-Z26',
+    '013469': '6-27',
+    '013569': '6-Z28',
+    '023679': '6-Z29',
+    '013679': '6-30',
+    '014579': '6-31',
+    '024579': '6-32',
+    '023579': '6-33',
+    '013579': '6-34',
+    '02468T': '6-35',
+    '012347': '6-Z36',
+    '012348': '6-Z37',
+    '012378': '6-Z38',
+    '023458': '6-Z39',
+    '012358': '6-Z40',
+    '012368': '6-Z41',
+    '012369': '6-Z42',
+    '012568': '6-Z43',
+    '012569': '6-Z44',
+    '023469': '6-Z45',
+    '012469': '6-Z46',
+    '012479': '6-Z47',
+    '012579': '6-Z48',
+    '013479': '6-Z49',
+    '014679': '6-Z50',
   },
 };
 

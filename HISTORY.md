@@ -19,7 +19,8 @@ assignments preserved; MusicXML dynamics, hairpins, pedals and text kept
 with their voices; MIDI sustain pedals in and out and hairpins as velocity
 ramps; braille harmony, tempos and hairpins aligned; custom tab tunings in
 the CLI; sections repeated more than twice (`Measure.repeatTimes`, MusicXML,
-MuseScore, LilyPond). See the core `CHANGELOG.md` *Unreleased* section.
+MuseScore, LilyPond); Forte numbers for all 50 hexachord classes. See
+the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
 crisp_notation_cli 0.15.0 (same tag-triggered flow, core first).

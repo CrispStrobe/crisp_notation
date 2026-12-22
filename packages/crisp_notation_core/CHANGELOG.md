@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name hexachords by their Forte numbers (`6-1` … `6-Z50`) in
+  `forteNumber`, which returned null for every six-note set.
 - Play a repeated section more than twice with `Measure.repeatTimes`,
   read and written as MusicXML `<repeat times>` and MuseScore
   `<endRepeat>`, and read from LilyPond `\repeat volta N`.
