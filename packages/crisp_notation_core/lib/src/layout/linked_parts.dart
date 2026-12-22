@@ -129,6 +129,7 @@ Measure _withStructure(Measure base, Measure source,
       sectionLabel: source.sectionLabel,
       barline: source.barline,
       pickup: source.pickup,
+      number: source.number,
       actualDuration: source.actualDuration,
     );
 

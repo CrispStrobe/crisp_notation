@@ -41,6 +41,7 @@ indices.
 | Pitch | Scientific pitch notation. C4 is MIDI 60, and octaves change at C. `Pitch` carries the written spelling and supports cent offsets. |
 | Staff position | `Pitch.staffPosition(clef)` is zero on the bottom staff line and increases by one per line or space upward. `Clef.pitchAt` maps back to pitch. |
 | Musical time | `Fraction` counts exact fractions of a whole note. A quarter note is `1/4`. `Measure.effectiveDurationAt` includes tuplet scaling. |
+| Bar number | `Score.barNumberAt` counts from 1, skips pickups, and counts every bar a multi-measure rest stands for. A bar with `Measure.number` takes that number, and later bars count on from it. The measure-number overlay, the MusicXML `<measure number>`, and the MEI `@n` all use it. |
 | Layout geometry | Staff spaces, with one space equal to the gap between adjacent staff lines. The origin of a staff layout is its top line at the left edge, and y increases downwards. |
 | Flutter scale | `staffSpace` is pixels per staff space. Views that fit to width can compute it from their constraints. |
 | Printed size | `Spatium` converts staff space to a physical size, and `pageMetricsFor` converts paper and margins into the layout's units. |

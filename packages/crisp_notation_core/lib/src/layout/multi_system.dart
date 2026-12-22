@@ -989,6 +989,7 @@ Score _slice(
         sectionLabel: measure.sectionLabel,
         barline: measure.barline,
         pickup: measure.pickup,
+        number: measure.number,
         actualDuration: measure.actualDuration,
       );
     }

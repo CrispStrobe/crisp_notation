@@ -90,6 +90,7 @@ extension PartialStaves on MultiPartScore {
           sectionLabel: m.sectionLabel,
           barline: m.barline,
           pickup: m.pickup,
+          number: m.number,
           actualDuration: m.actualDuration,
         ));
         lower.add(_structureOf(
@@ -200,4 +201,5 @@ Measure _structureOf(Measure source, Measure music) => Measure(
       timeChange: source.timeChange,
       actualDuration: source.actualDuration,
       pickup: source.pickup,
+      number: source.number,
     );

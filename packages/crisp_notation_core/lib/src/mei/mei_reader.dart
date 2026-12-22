@@ -9,6 +9,7 @@
 /// Dart (web-safe).
 library;
 
+import '../internal/bar_numbers.dart';
 import '../internal/staff_tempos.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
@@ -829,7 +830,8 @@ class _MeiReader {
       clef: leadingClef,
       keySignature: leadingKey,
       timeSignature: leadingTime,
-      measures: measures,
+      // `@n` is set on every bar as read; keep only the breaks in the count.
+      measures: keepBreakingBarNumbers(measures),
       slurs: slurs,
       dynamics: _dynamics,
       annotations: _annotations,
@@ -1040,7 +1042,10 @@ class _MeiReader {
   }
 
   Measure _readMeasure(XmlNode measureNode, int bar) {
-    final pickup = measureNode.attributes['metcon'] == 'false';
+    // An opening bar numbered 0 is an upbeat even without `@metcon` (as
+    // MusicXML's number="0"): numbering it would push every bar after it.
+    final pickup = measureNode.attributes['metcon'] == 'false' ||
+        (bar == 0 && measureNode.attributes['n']?.trim() == '0');
     _ornaments = {};
     NavigationMark? navigation;
     // <tupletSpan startid endid num numbase> — a tuplet expressed as a control
@@ -1364,6 +1369,7 @@ class _MeiReader {
       inlineClefs: inlineClefs,
       tuplets: tuplets,
       pickup: pickup,
+      number: pickup ? null : statedBarNumber(measureNode.attributes['n']),
       startRepeat: measureNode.attributes['left'] == 'rptstart',
       endRepeat: measureNode.attributes['right'] == 'rptend',
       barline: _barlineOf(measureNode.attributes['right']),

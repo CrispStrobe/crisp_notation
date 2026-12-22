@@ -13,6 +13,14 @@
   ABC codec.
 - Play only the last ending after a D.C. or D.S. return; the return used
   to play every ending in turn.
+- Let a bar state its own number with `Measure.number`, so the bars after
+  it count on from there, for example to restart at 1 for a new section.
+  `Score.barNumberAt`, the measure-number overlay, and the MusicXML and MEI
+  writers use it. The MusicXML `<measure number>` and MEI `@n` readers set
+  it only where the source numbering breaks the running count.
+  `barNumberAt` also counts every bar of a multi-measure rest, as the
+  MusicXML writer already did. An MEI opening bar with `@n="0"` now reads
+  as a pickup, as MusicXML `number="0"` already did.
 - Read the ABC emphasis shorthand `L` as an accent, inline and in `s:` lines.
 - Expand ABC `U:` redefinable symbols and `m:` macros (static and
   transposing) while reading, in the header, mid-tune and inline.

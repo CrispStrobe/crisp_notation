@@ -15,9 +15,11 @@ extension MultiRests on Score {
   /// carries a mark (text, dynamic, hairpin, pedal, chord symbol, …). A run
   /// stops before a bar that changes clef, key, meter or tempo, opens a
   /// repeat or a volta, carries a navigation mark, is a pickup or has its
-  /// own length, and after a bar that ends a repeat or has a barline other
-  /// than a plain one — the places a player needs to see. The merged bar
-  /// keeps its first bar's changes and rest, and its last bar's ending.
+  /// own length or bar number, and after a bar that ends a repeat or has a
+  /// barline other than a plain one — the places a player needs to see. The
+  /// merged bar keeps its first bar's changes, rest and number, and its last
+  /// bar's ending. Bar numbers are unchanged: the merged bar counts every
+  /// bar it stands for.
   Score withMultiRests() {
     final marked = <String>{
       for (final a in annotations) a.elementId,
@@ -48,7 +50,8 @@ extension MultiRests on Score {
         m.navigation == null &&
         m.sectionLabel == null &&
         !m.pickup &&
-        m.actualDuration == null;
+        m.actualDuration == null &&
+        m.number == null;
     // A bar a run must end with.
     bool closes(Measure m) => m.endRepeat || m.barline != BarlineStyle.normal;
 
@@ -96,6 +99,7 @@ extension MultiRests on Score {
           voltaOpenEnd: first.voltaOpenEnd,
           voltaContinued: first.voltaContinued,
           multiRest: count,
+          number: first.number,
           endRepeat: last.endRepeat,
           repeatTimes: last.repeatTimes,
           barline: last.barline,

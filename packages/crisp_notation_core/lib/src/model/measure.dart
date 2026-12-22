@@ -332,6 +332,15 @@ class Measure {
   /// flag it; see [capacityGiven].
   final Fraction? actualDuration;
 
+  /// The bar number this measure states for itself, or null to count on from
+  /// the bar before. Following bars count on from it, so `1` restarts the
+  /// numbering (a new section or movement) and any other value overrides the
+  /// running count once — a source whose bars are numbered 1–8, 20–24 carries
+  /// `number: 20` on the ninth bar only. Ignored on a [pickup], which stays
+  /// unnumbered. Read it through [Score.barNumberAt], which applies the
+  /// running count; MusicXML `<measure number>` and MEI `@n` carry it.
+  final int? number;
+
   /// Creates a measure from [elements] (treat the lists as immutable).
   const Measure(
     this.elements, {
@@ -360,6 +369,7 @@ class Measure {
     this.barline = BarlineStyle.normal,
     this.pickup = false,
     this.actualDuration,
+    this.number,
   })  : assert(volta == null || volta >= 1, 'volta must be >= 1'),
         assert(repeatTimes == null || repeatTimes >= 2,
             'repeatTimes must be >= 2'),
@@ -375,7 +385,8 @@ class Measure {
                 measureRepeat == 4,
             'measureRepeat must be 1, 2 or 4'),
         assert(measureRepeat == null || elements.length == 0,
-            'a measure-repeat holds no elements');
+            'a measure-repeat holds no elements'),
+        assert(number == null || number >= 0, 'number must be >= 0');
 
   /// A copy of this measure with the given fields replaced.
   Measure copyWith({
@@ -405,6 +416,7 @@ class Measure {
     BarlineStyle? barline,
     bool? pickup,
     Fraction? actualDuration,
+    int? number,
   }) =>
       Measure(
         elements ?? this.elements,
@@ -433,6 +445,7 @@ class Measure {
         barline: barline ?? this.barline,
         pickup: pickup ?? this.pickup,
         actualDuration: actualDuration ?? this.actualDuration,
+        number: number ?? this.number,
       );
 
   /// The sounding duration of the element at [index] as an exact fraction
@@ -567,7 +580,8 @@ class Measure {
       other.navigation == navigation &&
       other.barline == barline &&
       other.pickup == pickup &&
-      other.actualDuration == actualDuration;
+      other.actualDuration == actualDuration &&
+      other.number == number;
 
   @override
   int get hashCode => Object.hash(
@@ -595,13 +609,14 @@ class Measure {
       Object.hash(sectionLabel, navigation),
       barline,
       pickup,
-      actualDuration);
+      Object.hash(actualDuration, number));
 
   @override
   String toString() => 'Measure(${elements.length} elements'
       '${voice2.isEmpty ? '' : ' + ${voice2.length} in voice 2'}'
       '${tuplets.isEmpty ? '' : ', ${tuplets.length} tuplets'}'
-      '${pickup ? ', pickup' : ''})';
+      '${pickup ? ', pickup' : ''}'
+      '${number == null ? '' : ', number $number'})';
 }
 
 /// Returns [measures] with the first flagged as a [Measure.pickup] anacrusis

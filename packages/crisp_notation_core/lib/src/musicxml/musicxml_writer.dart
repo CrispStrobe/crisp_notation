@@ -946,13 +946,10 @@ class _PartWriter {
   void _writeMeasure(int index, TimeSignature? meter) {
     final measure = score.measures[index];
     // Pickups are number="0" implicit="yes" and are not counted; other
-    // measures number sequentially from 1.
-    // A multi-measure rest counts every bar it stands for.
-    final priorNonPickup = score.measures
-        .take(index)
-        .where((m) => !m.pickup)
-        .fold<int>(0, (n, m) => n + (m.multiRest ?? 1));
-    final number = measure.pickup ? 0 : priorNonPickup + 1;
+    // measures number sequentially from 1, a multi-measure rest counting
+    // every bar it stands for and a bar's own `Measure.number` restarting the
+    // count — exactly `Score.barNumberAt`.
+    final number = score.barNumberAt(index) ?? 0;
     final implicit = measure.pickup ? ' implicit="yes"' : '';
     out.writeln('    <measure number="$number"$implicit>');
 

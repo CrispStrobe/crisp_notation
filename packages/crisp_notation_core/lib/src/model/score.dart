@@ -1,6 +1,7 @@
 /// The score document model and the `Score.simple` string DSL.
 library;
 
+import '../internal/bar_numbers.dart';
 import '../internal/util.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
@@ -715,12 +716,12 @@ class Score {
   /// The displayed bar number of the measure at [index], with any pickup
   /// (anacrusis) **uncounted** — 1-based, counting only non-pickup measures, so
   /// the first full bar reads 1. Returns null for a pickup measure itself, which
-  /// is conventionally unnumbered. This is the number the measure-number overlay
-  /// and the MEI writer use; exposed for app-side bar labels / navigation.
-  int? barNumberAt(int index) {
-    if (measures[index].pickup) return null;
-    return measures.take(index).where((m) => !m.pickup).length + 1;
-  }
+  /// is conventionally unnumbered. A multi-measure rest counts every bar it
+  /// stands for, and a bar that states its own [Measure.number] takes that
+  /// number, the bars after it counting on from there. This is the number the
+  /// measure-number overlay and the MusicXML and MEI writers use; exposed for
+  /// app-side bar labels / navigation.
+  int? barNumberAt(int index) => barNumberIn(measures, index);
 
   /// This score transposed by [interval] (ascending unless
   /// [descending]): every pitch — chords, both voices, grace notes —
@@ -803,6 +804,7 @@ class Score {
             barline: measure.barline,
             pickup: measure.pickup,
             actualDuration: measure.actualDuration,
+            number: measure.number,
           ),
       ],
       slurs: slurs,

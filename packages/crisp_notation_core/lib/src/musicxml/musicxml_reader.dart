@@ -10,6 +10,7 @@ library;
 
 import 'dart:math' show min;
 
+import '../internal/bar_numbers.dart';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart';
 import '../layout/multi_part.dart';
@@ -140,6 +141,7 @@ Score _withGlobalDirections(
         sectionLabel: m.sectionLabel,
         barline: m.barline,
         pickup: m.pickup,
+        number: m.number,
         actualDuration: m.actualDuration,
       );
     }
@@ -1116,6 +1118,7 @@ class _PartReader {
         sectionLabel: m.sectionLabel,
         barline: last.barline,
         pickup: m.pickup,
+        number: m.number,
         actualDuration: m.actualDuration,
       ));
       i = j - 1;
@@ -1187,6 +1190,7 @@ class _PartReader {
         sectionLabel: m.sectionLabel,
         barline: m.barline,
         pickup: m.pickup,
+        number: m.number,
         actualDuration: m.actualDuration,
       );
 
@@ -1216,6 +1220,7 @@ class _PartReader {
         sectionLabel: m.sectionLabel,
         barline: m.barline,
         pickup: m.pickup,
+        number: m.number,
         actualDuration: m.actualDuration,
       );
 
@@ -1253,6 +1258,14 @@ class _PartReader {
       _readMeasure(measureNode);
     }
     _settleMultiRests();
+    // After the multi-rests settle, as a folded rest counts every bar it
+    // covers: a file numbered 1..n keeps no override.
+    final numbered = keepBreakingBarNumbers(_measures);
+    if (!identical(numbered, _measures)) {
+      _measures
+        ..clear()
+        ..addAll(numbered);
+    }
     for (final voice in [..._openBeam.keys]) {
       _closeBeam(voice);
     }
@@ -2500,6 +2513,10 @@ class _PartReader {
         navigation: navigation,
         barline: barline,
         pickup: pickup,
+        // Every stated number for now; `read` keeps only those that break
+        // the running count.
+        number:
+            pickup ? null : statedBarNumber(measureNode.attributes['number']),
       ),
     );
     if (pendingChords.isNotEmpty) {
