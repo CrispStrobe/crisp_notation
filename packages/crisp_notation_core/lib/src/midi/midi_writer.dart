@@ -260,6 +260,8 @@ List<int> _scoreTrack(
   // next written element and exact onset so a jump cannot extend a tie to a
   // different occurrence just because it has the same pitch.
   final releases = <(int, int), ({String target, Fraction onset, int tick})>{};
+  // The pitch bend in force on each channel, in cents.
+  final bends = <int, int>{};
   for (final note in timeline) {
     final voice = note.voice;
     var hasLevel = false;
@@ -334,6 +336,14 @@ List<int> _scoreTrack(
       durTicks = (durTicks * 0.5).round();
     }
     final offTick = onTick + (durTicks < 1 ? 1 : durTicks);
+    // A microtonal note bends its channel (a chord takes its first pitch's
+    // offset: a channel has one bend).
+    final bend =
+        element.pitches.isEmpty ? 0 : element.pitches.first.centsOffset;
+    if ((bends[channel] ?? 0) != bend) {
+      add(onTick, 3, _pitchBend(channel, bend));
+      bends[channel] = bend;
+    }
     for (final pitch in element.pitches) {
       final key = pitch.midiNumber.clamp(0, 127);
       final identity = (voice, key);
@@ -524,6 +534,13 @@ Uint8List _midiFile(int format, int ticksPerQuarter, List<List<int>> tracks) {
 
 /// Rounds a whole-note [time] to an integer tick count (a whole note is
 /// 4 × [ticksPerQuarter]). Exact rational rounding, no floating point.
+/// A pitch-bend message on [channel] moving the pitch by [cents], for the
+/// General MIDI default bend range of ±2 semitones.
+List<int> _pitchBend(int channel, int cents) {
+  final value = (8192 + cents * 8192 / 200).round().clamp(0, 16383);
+  return [0xE0 | channel, value & 0x7F, value >> 7];
+}
+
 int _ticks(Fraction time, int ticksPerQuarter) {
   final num = time.numerator * 4 * ticksPerQuarter;
   final den = time.denominator;

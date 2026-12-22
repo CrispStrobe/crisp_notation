@@ -258,7 +258,7 @@ class _LayoutBuilder {
 
   /// Whether [pitch] of the note [id] continues a tie from the bar before.
   bool _heldOver(String? id, Pitch pitch) =>
-      pitch.microtone == null &&
+      !pitch.alwaysShowsAccidental &&
       (_tiedIn[id]?.contains((pitch.step, pitch.octave, pitch.alter)) ?? false);
 
   final List<LayoutPrimitive> _primitives = [];
@@ -1273,10 +1273,10 @@ class _LayoutBuilder {
               final implied = written[key] ?? _key.alterFor(pitch.step);
               final show = el.showAccidental ??
                   (!_heldOver(el.id, pitch) &&
-                      (pitch.microtone != null || pitch.alter != implied));
+                      (pitch.alwaysShowsAccidental || pitch.alter != implied));
               if (show) {
                 jointShown.add((pitch, _writtenPosition(pitch, el.id), el.id));
-                if (pitch.microtone == null) written[key] = pitch.alter;
+                if (!pitch.alwaysShowsAccidental) written[key] = pitch.alter;
               }
             }
           }
@@ -1663,12 +1663,15 @@ class _LayoutBuilder {
     );
   }
 
-  /// The accidental glyph for [p]: a microtonal (quarter-tone) glyph when the
-  /// pitch carries one — remappable via [LayoutSettings.microtonalGlyphs] — else
-  /// the standard glyph for its semitone alteration.
-  String _accidentalGlyphOf(Pitch p) => p.microtone != null
-      ? (s.microtonalGlyphs[p.microtone!] ?? p.microtone!.defaultGlyph)
-      : SmuflGlyph.accidentalFor(p.alter);
+  /// The accidental glyph for [p]: its own [Pitch.accidentalGlyph] (a
+  /// Sagittal or HEJI sign); a microtonal (quarter-tone) glyph when the pitch
+  /// carries one — remappable via [LayoutSettings.microtonalGlyphs]; else the
+  /// standard glyph for its semitone alteration.
+  String _accidentalGlyphOf(Pitch p) =>
+      p.accidentalGlyph ??
+      (p.microtone != null
+          ? (s.microtonalGlyphs[p.microtone!] ?? p.microtone!.defaultGlyph)
+          : SmuflGlyph.accidentalFor(p.alter));
 
   /// Draws the accidental columns from [acc] to the left of [noteX], each glyph
   /// tagged with its own element id.
@@ -1773,10 +1776,10 @@ class _LayoutBuilder {
       final implied = written[key] ?? _key.alterFor(pitch.step);
       final show = element.showAccidental ??
           (!_heldOver(id, pitch) &&
-              (pitch.microtone != null || pitch.alter != implied));
+              (pitch.alwaysShowsAccidental || pitch.alter != implied));
       if (show && !accidentalsDrawn) {
         shown.add((pitch, positions[i], id));
-        if (pitch.microtone == null) written[key] = pitch.alter;
+        if (!pitch.alwaysShowsAccidental) written[key] = pitch.alter;
       }
     }
     // Rule 9b (v0.6.1): accidental stacking in zigzag columns. In a two-voice

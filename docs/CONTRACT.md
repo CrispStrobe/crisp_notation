@@ -354,6 +354,12 @@ participate in the same carry and cancellation rules. For written unisons
 with different accidentals, the sounding pitch orders the chord tones.
 MusicXML writes an explicit accidental with the corresponding quarter-tone
 name when the note requests one.
+A finer inflection is `Pitch.cents` on top of the semitone or quarter tone,
+and `Pitch.accidentalGlyph` names a SMuFL sign drawn instead of the standard
+accidental (Sagittal, HEJI). Either makes the accidental always show.
+MusicXML carries them as a decimal `<alter>` and `<accidental smufl>`; MIDI
+export bends the voice's channel by `Pitch.centsOffset` (a chord takes its
+first pitch's offset; ±2 semitones bend range).
 Braille marks a visible tuplet before its first note or rest. An ordinary
 triplet uses the compact sign. Nested triplets and triplets in bars with
 other group sizes use the full numbered sign. The sign gives the group

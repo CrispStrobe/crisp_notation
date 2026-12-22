@@ -93,10 +93,9 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **C3 Extended ornaments & techniques** — `schleifer`, snap pizzicato,
   flutter-tongue, … in `Ornament`/`Articulation`; glyphs already in
   `smufl_codepoints.dart`; draw + MusicXML/MEI round trip. `[cheap]`
-- **C4 Fine microtones as a cents offset** — an optional fine cents value
-  and accidental-glyph override on `Pitch` (Sagittal/HEJI as glyphs, no
-  tuning theory), pitch-bend MIDI from it, MusicXML decimal `<alter>`.
-  `[mid]` (A full `TuningSystem` was declined, 2026-12-22.)
+- **C4 tail** — MIDI import of pitch bends into `Pitch.cents`; MEI
+  `@accid.ges` cents / `@glyph.name` and LilyPond `\markup` accidentals.
+  `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
   engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
   transcribing chant to modern notation.

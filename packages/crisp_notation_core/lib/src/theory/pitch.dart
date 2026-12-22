@@ -79,11 +79,27 @@ class Pitch {
   /// pitch sounds [centsOffset] cents from its natural note.
   final MicrotonalAccidental? microtone;
 
+  /// A fine offset in cents on top of [alter] or [microtone] — a comma, a
+  /// just-intonation inflection, a Sagittal or HEJI accidental's tuning
+  /// (MusicXML decimal `<alter>`). 0 for a tempered pitch.
+  final int cents;
+
+  /// The SMuFL glyph drawn as this pitch's accidental instead of the standard
+  /// one (a Sagittal or HEJI sign, MusicXML `<accidental smufl>`), or null.
+  /// A pitch with one always shows its accidental.
+  final String? accidentalGlyph;
+
   /// Creates a pitch; defaults to the natural note in octave 4.
-  const Pitch(this.step, {this.alter = 0, this.octave = 4, this.microtone})
+  const Pitch(this.step,
+      {this.alter = 0,
+      this.octave = 4,
+      this.microtone,
+      this.cents = 0,
+      this.accidentalGlyph})
       : assert(alter >= -2 && alter <= 2, 'alter must be -2..2'),
         assert(microtone == null || alter == 0,
-            'a microtonal accidental requires alter == 0');
+            'a microtonal accidental requires alter == 0'),
+        assert(cents >= -100 && cents <= 100, 'cents must be -100..100');
 
   /// Parses notations like `c4`, `f#3`, `bb2` (B♭2), `ebb5` (E𝄫5) or `gn4`
   /// (G natural). Case-insensitive. The accidental is one of `##`, `#`,
@@ -119,10 +135,16 @@ class Pitch {
   /// change the (integer) MIDI number — see [centsOffset] for its tuning.
   int get midiNumber => (octave + 1) * 12 + step.semitonesFromC + alter;
 
-  /// Cents this pitch sounds away from [midiNumber] (0 unless [microtone] is
-  /// set): +50 for a half-sharp, −150 for a three-quarter-tone flat, etc. Use
+  /// Cents this pitch sounds away from [midiNumber]: its [microtone]'s (+50
+  /// for a half-sharp, −150 for a three-quarter-tone flat) plus [cents]. Use
   /// it to drive a pitch bend when playing a microtonal note.
-  int get centsOffset => microtone?.cents ?? 0;
+  int get centsOffset => (microtone?.cents ?? 0) + cents;
+
+  /// Whether the pitch's accidental is drawn even where the key or the bar
+  /// already implies its [alter]: a quarter tone, a fine offset or a glyph of
+  /// its own cannot be implied.
+  bool get alwaysShowsAccidental =>
+      microtone != null || cents != 0 || accidentalGlyph != null;
 
   /// Absolute diatonic index used for staff arithmetic (C0 == 0), ignoring
   /// alteration: one unit per letter name.
@@ -155,7 +177,12 @@ class Pitch {
         'an alteration of $targetAlter semitones, beyond double sharp/flat',
       );
     }
-    return Pitch(targetStep, alter: targetAlter, octave: targetOctave);
+    // A fine offset and its sign go with the note.
+    return Pitch(targetStep,
+        alter: targetAlter,
+        octave: targetOctave,
+        cents: cents,
+        accidentalGlyph: accidentalGlyph);
   }
 
   /// Whether this pitch sounds identical to [other] (same MIDI number) even
@@ -168,10 +195,13 @@ class Pitch {
       other.step == step &&
       other.alter == alter &&
       other.octave == octave &&
-      other.microtone == microtone;
+      other.microtone == microtone &&
+      other.cents == cents &&
+      other.accidentalGlyph == accidentalGlyph;
 
   @override
-  int get hashCode => Object.hash(step, alter, octave, microtone);
+  int get hashCode =>
+      Object.hash(step, alter, octave, microtone, cents, accidentalGlyph);
 
   @override
   String toString() {
@@ -183,6 +213,7 @@ class Pitch {
       MicrotonalAccidental.sesquiSharp: 't#',
     };
     final acc = microtone != null ? micro[microtone] : accidentals[alter];
-    return '${step.name.toUpperCase()}$acc$octave';
+    final fine = cents == 0 ? '' : '${cents > 0 ? '+' : ''}${cents}c';
+    return '${step.name.toUpperCase()}$acc$octave$fine';
   }
 }

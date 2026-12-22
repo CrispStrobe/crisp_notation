@@ -15,6 +15,12 @@
 
 ### Changes
 
+- Hold fine microtones: `Pitch.cents` adds a cents offset and
+  `Pitch.accidentalGlyph` a SMuFL sign of its own (Sagittal, HEJI), both
+  always shown, kept through transposition, and read and written as
+  MusicXML decimal `<alter>` and `<accidental smufl>`.
+- Bend MIDI export by each note's cents offset, so quarter tones and finer
+  inflections sound (they played tempered).
 - Take repeats again after a D.C./D.S. ("con ripetizione") with
   `Score.repeatsOnReturn` or `playbackTimeline(repeatsOnReturn:)`; MusicXML
   reads and writes the "con rip." wording.

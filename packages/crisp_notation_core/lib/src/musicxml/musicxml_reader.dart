@@ -2081,7 +2081,8 @@ class _PartReader {
                 }
               }
             }
-            final pitch = _pitchOf(node.child('pitch'));
+            final pitch =
+                _pitchOf(node.child('pitch'), node.child('accidental'));
             if (pitch != null) {
               // A grace tied into the principal note: the principal does
               // not strike that pitch again (see
@@ -2233,7 +2234,11 @@ class _PartReader {
               NoteElement(
                 pitches: [pitch],
                 duration: duration,
-                showAccidental: node.child('accidental') != null ? true : null,
+                // A SMuFL sign of its own always shows (Pitch.accidentalGlyph).
+                showAccidental: node.child('accidental') != null &&
+                        node.child('accidental')!.attributes['smufl'] == null
+                    ? true
+                    : null,
                 tieToNext: _startsTie(node),
                 articulations: _articulationsOf(node),
                 graceNotes: pendingGraces.isEmpty ? const [] : pendingGraces,
@@ -2782,7 +2787,7 @@ class _PartReader {
   /// A note's `<pitch>`, or its `<unpitched>` staff position: the
   /// `<display-step>`/`<display-octave>` it states, else the middle line.
   Pitch? _soundingPitchOf(XmlNode note, Clef clef) =>
-      _pitchOf(note.child('pitch')) ??
+      _pitchOf(note.child('pitch'), note.child('accidental')) ??
       _unpitchedOf(note.child('unpitched')) ??
       (note.child('unpitched') == null ? null : clef.pitchAt(4));
 
@@ -2901,8 +2906,11 @@ class _PartReader {
     return 0;
   }
 
-  static Pitch? _pitchOf(XmlNode? pitchNode) {
+  /// A `<pitch>` as a [Pitch]; [accidental], the note's `<accidental>`, gives
+  /// a SMuFL glyph of its own (`smufl="accSagittal…"`).
+  static Pitch? _pitchOf(XmlNode? pitchNode, [XmlNode? accidental]) {
     if (pitchNode == null) return null;
+    final glyph = accidental?.attributes['smufl'];
     final stepText = pitchNode.childText('step');
     final step = stepText == null
         ? null
@@ -2920,9 +2928,17 @@ class _PartReader {
       _ => null,
     };
     if (microtone != null) {
-      return Pitch(step, octave: octave, microtone: microtone);
+      return Pitch(step,
+          octave: octave, microtone: microtone, accidentalGlyph: glyph);
     }
-    return Pitch(step, alter: semitones.round(), octave: octave);
+    // Any other fraction is a semitone alteration and a fine offset in cents
+    // (a decimal `<alter>` such as -0.14 for a comma flat).
+    final alter = semitones.round().clamp(-2, 2);
+    return Pitch(step,
+        alter: alter,
+        octave: octave,
+        cents: ((semitones - alter) * 100).round().clamp(-100, 100),
+        accidentalGlyph: glyph);
   }
 
   NoteDuration _durationOf(XmlNode note) {

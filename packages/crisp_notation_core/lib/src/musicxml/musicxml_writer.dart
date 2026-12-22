@@ -1438,7 +1438,12 @@ class _PartWriter {
           ];
           out.write('<voice>$voice</voice>');
           out.write(_typeAndDots(element.duration));
-          if (element.showAccidental == true && p == 0) {
+          if (pitch.accidentalGlyph case final glyph?) {
+            // A sign of its own (Sagittal, HEJI) cannot be inferred from the
+            // alter, so it is always written.
+            out.write(
+                '<accidental smufl="${_escape(glyph)}">other</accidental>');
+          } else if (element.showAccidental == true && p == 0) {
             final accidental = switch (pitch.microtone) {
               MicrotonalAccidental.halfFlat => 'quarter-flat',
               MicrotonalAccidental.halfSharp => 'quarter-sharp',
@@ -1710,12 +1715,12 @@ class _PartWriter {
   }
 
   static String _pitchXml(Pitch pitch) {
-    // A microtonal accidental writes its quarter tones (-0.5, 1.5, …).
-    final alter = pitch.microtone != null
-        ? '<alter>${pitch.microtone!.cents / 100}</alter>'
-        : pitch.alter == 0
-            ? ''
-            : '<alter>${pitch.alter}</alter>';
+    // A microtonal accidental writes its quarter tones (-0.5, 1.5, …), and a
+    // fine offset its cents as decimals (-0.14).
+    final cents = pitch.alter * 100 + pitch.centsOffset;
+    final alter = cents == 0
+        ? ''
+        : '<alter>${cents % 100 == 0 ? cents ~/ 100 : cents / 100}</alter>';
     return '<pitch><step>${pitch.step.name.toUpperCase()}</step>$alter'
         '<octave>${pitch.octave}</octave></pitch>';
   }
