@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Behaviour changes
+
+- `Score.barNumberAt` counts every bar a multi-measure rest stands for (it
+  counted the rest as one bar), matching what MusicXML export writes.
+- An MEI opening bar with `@n="0"` reads as a pickup, as MusicXML
+  `number="0"` does.
+- After a D.C. or D.S. return, playback takes only the last ending (it played
+  every ending in turn).
+- Systems are numbered from `Score.barNumberAt`, so after a pickup each
+  system's number is one lower than before (it was one too high).
+
+### Changes
+
 - Number each system from `Score.barNumberAt` (`firstBarNumber` on the
   wrapped systems), so a score with a pickup or a stated bar number no
   longer prints every system's number one too high in SVG, PDF and the views.

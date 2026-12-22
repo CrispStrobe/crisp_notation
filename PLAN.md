@@ -23,9 +23,10 @@ each feature ships* at the end).
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
 crisp_notation_cli 0.15.0 (tag-triggered, core first). `main` carries an
-unreleased round of MEI/MusicXML harmony, fretboard, tablature, pedal and
-braille work (core `CHANGELOG.md`, *Unreleased*). Main consumer: CometBeat,
-which path-depends on this repo.
+unreleased round (core `CHANGELOG.md`, *Unreleased*). **0.16.0 is cut once
+the macOS PNG goldens are checked or regenerated on the Mac** (124/125 can
+only be judged there), then tagged core → flutter → cli. Main consumer:
+CometBeat, which path-depends on this repo.
 
 **Oracles:** LilyPond reader vs LilyPond's MIDI 432 of 433 Mutopia files;
 MusicXML vs Verovio 1706 of 1745 (five set aside as Verovio misreads).
@@ -47,7 +48,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 - **A1 Polymeter with non-aligned barlines** (5.7 tail) — staves whose bars
   differ in total duration, so barlines do not line up. Needs its own
-  barline engine beside the shared `measureWidths`. `[deep]`
+  barline engine beside the shared `measureWidths`. `[deep]` **Deferred**
+  (owner, 2026-12-22).
 - **A2 Empty-bar removal / cutaway staves** (2.3 tail) — hide an empty
   stretch of one staff mid-system. `[mid]`
 - **A3 Cue-size ossia staves** (2.3 tail) — draw `withOssia` staves at cue
@@ -59,8 +61,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   `Measure.number`. `[cheap]`
 - **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
   alignment across staves when multi-voice staves carry accidentals. `[mid]`
-- **A7 Vendor a second SMuFL `.otf`** (1.3 tail) — ~1 MB asset; licensing is
-  settled (OFL). `[owner]`
 
 ### B. Interchange
 
@@ -71,8 +71,8 @@ maintainer decision · `[blocked]` on something outside this repo.
   forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
   all and the reader to keep them; MusicXML has fans only, no slant.
   `[mid]`
-- **B4 Repeat tail** — an opt-in to take repeats again after a D.C./D.S.
-  ("con ripetizione"); a volta that is also an inner repeat start;
+- **B4 Repeat tail** — an opt-in `playbackTimeline` flag to take repeats
+  again after a D.C./D.S. ("con ripetizione"; default stays off); a volta that is also an inner repeat start;
   LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
 - **B5 ABC tail** — the default `O`
   (coda) and `S` (segno) shorthands; written-out `!roll!`; a mid-tune `U:`
@@ -94,20 +94,26 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **C3 Extended ornaments & techniques** — `schleifer`, snap pizzicato,
   flutter-tongue, … in `Ornament`/`Articulation`; glyphs already in
   `smufl_codepoints.dart`; draw + MusicXML/MEI round trip. `[cheap]`
-- **C4 Fine microtones / Sagittal** beyond quarter tones, and a
-  `TuningSystem` (just intonation, temperaments) feeding pitch-bend MIDI.
-  `[deep]`
-- **C5 Native square notation** — `Neume` elements, 4-line chant staff,
-  episema/mora/custos (today GABC is transcribed to modern notation).
-  `[deep]`
-- **C6 Jianpu** (numbered notation) layout pass. `[deep]`
-- **C7 Analysis text I/O** (4.8) — deferred, no standard to target. `[owner]`
+- **C4 Fine microtones as a cents offset** — an optional fine cents value
+  and accidental-glyph override on `Pitch` (Sagittal/HEJI as glyphs, no
+  tuning theory), pitch-bend MIDI from it, MusicXML decimal `<alter>`.
+  `[mid]` (A full `TuningSystem` was declined, 2026-12-22.)
+- **C5 Native square notation** and **C6 Jianpu** — alternative layout
+  engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
+  transcribing chant to modern notation.
+- **C7 Analysis text I/O** (4.8) — parked, no standard to target.
 
 ### D. OMR
 
 - No web/WASM path (`[blocked]` on CrispEmbed exposing OMR in its WASM
   build); no confidence signals, batch mode or PDF input; page segmentation
   is projection-only (no staff-line detection or deskew).
+
+### Decided against (2026-12-22)
+
+- Bundling a second SMuFL font: fonts stay a drop-in asset
+  (`assets/smufl/FONTS.md`), keeping the package small.
+- A full `TuningSystem` model (see C4 for the narrower cents offset).
 
 ### Known bugs
 
