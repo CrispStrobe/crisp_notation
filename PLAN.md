@@ -75,7 +75,7 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **B4 Repeat tail** — an opt-in to take repeats again after a D.C./D.S.
   ("con ripetizione"); a volta that is also an inner repeat start;
   LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
-- **B5 ABC tail** — `P:AABB` part ordering in playback; the default `O`
+- **B5 ABC tail** — the default `O`
   (coda) and `S` (segno) shorthands; written-out `!roll!`; a mid-tune `U:`
   applying to every voice; grow the fidelity corpus (Amazing Grace,
   multi-staff). `[cheap]` each

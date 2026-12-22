@@ -164,6 +164,9 @@ class _Tune {
   /// for (`''` for `!nil!`). Body `U:` lines travel in the body as `[U:…]`.
   final Map<String, String> userSymbols;
 
+  /// The header `P:` play order, expanded (`P:(AB)2C` → A B A B C).
+  final List<String> sectionOrder;
+
   _Tune(
     this.meter,
     this.unit,
@@ -183,6 +186,7 @@ class _Tune {
     this.composer,
     this.words = const [],
     this.userSymbols = const {},
+    this.sectionOrder = const [],
   });
 
   List<Score> buildScores() =>
@@ -248,6 +252,7 @@ class _Tune {
       slurs: parser.slurs,
       dynamics: finalDynamics,
       lyrics: voiceLyrics,
+      sectionOrder: sectionOrder,
       // `T:`/`C:` carried through, so an imported tune is not nameless in a
       // library listing. Only the FIRST voice takes them: they are tune-level,
       // and repeating them per staff would duplicate the title on every part.
@@ -285,6 +290,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   var sawKey = false;
   // `W:` verse text (uppercase) — words printed after the tune, unaligned.
   final unalignedWords = <String>[];
+  var sectionOrder = const <String>[];
 
   final order = <String>[];
   final clefs = <String, Clef>{};
@@ -378,6 +384,8 @@ _Tune _collectTune(String abc, {int tune = 0}) {
           }
         case 'm':
           if (_AbcMacro.parse(value) case final macro?) macros.add(macro);
+        case 'P':
+          sectionOrder = _abcPartOrder(value);
         case 'Q':
           final parsed = parseAbcTempo(value);
           tempoMark = parsed.tempo;
@@ -435,8 +443,9 @@ _Tune _collectTune(String abc, {int tune = 0}) {
       } else if (line[0] == 'm') {
         if (_AbcMacro.parse(value) case final macro?) macros.add(macro);
       } else if (line[0] == 'P' && value.isNotEmpty) {
-        // A part label ("P:A") → an above-note annotation on the next note.
-        bodies[active()]!.write('"^$value" ');
+        // A part label ("P:A") opens a section, and is drawn as an above-note
+        // annotation on the next note.
+        bodies[active()]!.write('[P:$value]"^$value" ');
       } else if (line[0] == 'Q') {
         if (order.isEmpty) {
           leadingTempo.write('[Q:$value]');
@@ -493,7 +502,56 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     composer: composer,
     words: unalignedWords,
     userSymbols: userSymbols,
+    sectionOrder: sectionOrder,
   );
+}
+
+/// The play order a header `P:` field spells out (ABC 2.1 §3.1.11): part
+/// letters, a count after a letter or a parenthesised group to repeat it, and
+/// dots or spaces as mere separators — `P:(AB)2C` → A, B, A, B, C.
+List<String> _abcPartOrder(String value) {
+  var pos = 0;
+  int count() {
+    final start = pos;
+    while (pos < value.length &&
+        value.codeUnitAt(pos) >= 0x30 &&
+        value.codeUnitAt(pos) <= 0x39) {
+      pos++;
+    }
+    return start == pos ? 1 : int.parse(value.substring(start, pos));
+  }
+
+  List<String> sequence() {
+    final out = <String>[];
+    while (pos < value.length && value[pos] != ')') {
+      final char = value[pos];
+      if (char == '(') {
+        pos++;
+        final group = sequence();
+        if (pos < value.length) pos++; // ')'
+        final times = count();
+        for (var k = 0; k < times; k++) {
+          out.addAll(group);
+        }
+      } else if (RegExp('[A-Za-z]').hasMatch(char)) {
+        pos++;
+        final times = count();
+        for (var k = 0; k < times; k++) {
+          out.add(char);
+        }
+      } else {
+        pos++; // `.`, spaces and anything else separate parts
+      }
+    }
+    return out;
+  }
+
+  final order = <String>[];
+  while (pos < value.length) {
+    order.addAll(sequence());
+    if (pos < value.length) pos++; // a stray ')'
+  }
+  return order;
 }
 
 /// Parses a `U:` value (`T = !trill!`, `W=+accent+`, `~ = !nil!`) into the
@@ -781,6 +839,7 @@ class _AbcBody {
   final _pendingTempos = <(int, int, Tempo)>[];
   Clef? _pendingClefChange;
   NavigationMark? _pendingNavigation;
+  String? _pendingSectionLabel;
   int? _pendingMultiRest;
 
   /// ⚠️ A LIST, not one slot: `"rit."C` and `"rit.""dolce"C` are both legal,
@@ -904,7 +963,8 @@ class _AbcBody {
       src[_pos + 2] == ':';
 
   /// Applies a mid-tune inline field: `[K:…]` (key/clef change), `[M:…]`
-  /// (meter), `[L:…]` (unit length), `[Q:…]` (tempo); others are ignored.
+  /// (meter), `[L:…]` (unit length), `[Q:…]` (tempo), `[P:…]` (the section
+  /// this bar opens); others are ignored.
   void _readInlineField() {
     _pos++; // '['
     final field = src[_pos];
@@ -938,6 +998,8 @@ class _AbcBody {
         if (_parseUserSymbol(value) case (final symbol, final decoration)?) {
           _userSymbols[symbol] = decoration;
         }
+      case 'P':
+        if (value.isNotEmpty) _pendingSectionLabel = value;
       case 'Q':
         final parsed = parseAbcTempo(value);
         if (parsed.tempo case final tempo?) {
@@ -1321,6 +1383,7 @@ class _AbcBody {
             : _nextVolta!.passes,
         voltaText: _nextVolta?.text,
         navigation: _pendingNavigation,
+        sectionLabel: _pendingSectionLabel,
         barline: style,
       )),
     );
@@ -1337,6 +1400,7 @@ class _AbcBody {
     _pendingTimeChange = null;
     _pendingClefChange = null;
     _pendingNavigation = null;
+    _pendingSectionLabel = null;
   }
 
   Measure _applyTempos(Measure measure) {

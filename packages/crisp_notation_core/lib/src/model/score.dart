@@ -87,6 +87,11 @@ class Score {
   /// syllable. Otherwise beams are grouped by the meter.
   final bool beamsExplicit;
 
+  /// The order the score's sections are played in, by their
+  /// [Measure.sectionLabel] — ABC's `P:AABB` header — or empty to play the
+  /// bars as written. A label may repeat; one no bar carries is skipped.
+  final List<String> sectionOrder;
+
   /// Beams that continue across barlines (model-only).
   final List<CrossMeasureBeam> crossMeasureBeams;
 
@@ -201,6 +206,7 @@ class Score {
     this.beamSlants = const [],
     this.beamSpans = const [],
     this.beamsExplicit = false,
+    this.sectionOrder = const [],
     this.crossMeasureBeams = const [],
     this.bends = const [],
     this.vibratos = const [],
@@ -793,6 +799,7 @@ class Score {
             multiRest: measure.multiRest,
             measureRepeat: measure.measureRepeat,
             navigation: measure.navigation,
+            sectionLabel: measure.sectionLabel,
             barline: measure.barline,
             pickup: measure.pickup,
             actualDuration: measure.actualDuration,
@@ -816,6 +823,7 @@ class Score {
       beamSlants: beamSlants,
       beamSpans: beamSpans,
       beamsExplicit: beamsExplicit,
+      sectionOrder: sectionOrder,
       crossMeasureBeams: crossMeasureBeams,
       bends: bends,
       vibratos: vibratos,
@@ -918,6 +926,7 @@ class Score {
     List<BeamSlant>? beamSlants,
     List<BeamSpan>? beamSpans,
     bool? beamsExplicit,
+    List<String>? sectionOrder,
     List<CrossMeasureBeam>? crossMeasureBeams,
     List<Bend>? bends,
     List<Vibrato>? vibratos,
@@ -967,6 +976,7 @@ class Score {
         beamSlants: beamSlants ?? this.beamSlants,
         beamSpans: beamSpans ?? this.beamSpans,
         beamsExplicit: beamsExplicit ?? this.beamsExplicit,
+        sectionOrder: sectionOrder ?? this.sectionOrder,
         crossMeasureBeams: crossMeasureBeams ?? this.crossMeasureBeams,
         bends: bends ?? this.bends,
         vibratos: vibratos ?? this.vibratos,
@@ -1019,6 +1029,7 @@ class Score {
       listEquals(other.beamSlants, beamSlants) &&
       listEquals(other.beamSpans, beamSpans) &&
       other.beamsExplicit == beamsExplicit &&
+      listEquals(other.sectionOrder, sectionOrder) &&
       listEquals(other.crossMeasureBeams, crossMeasureBeams) &&
       listEquals(other.bends, bends) &&
       listEquals(other.vibratos, vibratos) &&
@@ -1063,7 +1074,7 @@ class Score {
         Object.hashAll(pedals),
         Object.hashAll(featheredBeams),
         Object.hash(Object.hashAll(beamSlants), Object.hashAll(beamSpans),
-            beamsExplicit),
+            beamsExplicit, Object.hashAll(sectionOrder)),
         Object.hashAll(crossMeasureBeams),
         Object.hashAll(bends),
         Object.hashAll(vibratos),

@@ -46,6 +46,7 @@ extension MultiRests on Score {
         !m.startRepeat &&
         m.volta == null &&
         m.navigation == null &&
+        m.sectionLabel == null &&
         !m.pickup &&
         m.actualDuration == null;
     // A bar a run must end with.
@@ -88,6 +89,7 @@ extension MultiRests on Score {
           tempoChange: first.tempoChange,
           inlineTempos: first.inlineTempos,
           startRepeat: first.startRepeat,
+          sectionLabel: first.sectionLabel,
           volta: first.volta,
           voltaNumbers: first.voltaNumbers,
           voltaText: first.voltaText,

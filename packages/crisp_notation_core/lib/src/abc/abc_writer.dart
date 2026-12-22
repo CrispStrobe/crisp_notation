@@ -128,6 +128,10 @@ void _writeHeader(
   // TimeSignature.toString() is C / C| / beats/beatUnit — exactly the ABC form.
   if (ts != null) b.writeln('M:$ts');
   b.writeln('L:${unit.numerator}/${unit.denominator}');
+  // The play order of the sections the body's `[P:…]` fields open.
+  if (score.sectionOrder.isNotEmpty) {
+    b.writeln('P:${score.sectionOrder.join()}');
+  }
   // The reader also provides the header's display annotation. Write its
   // label here so the annotation and the tempo field print only once in ABC.
   final tempo = score.tempo;
@@ -190,6 +194,9 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
     meter = measure.timeChange ?? meter;
+    if (measure.sectionLabel case final label?) {
+      body.write('[P:${label.replaceAll(']', '')}]');
+    }
     if (measure.startRepeat) body.write('|:');
     // An ending: `[1,2` names its passes, `["text"` carries a label. The
     // reader runs an ending on over plain bars only up to a `:|`, so it is

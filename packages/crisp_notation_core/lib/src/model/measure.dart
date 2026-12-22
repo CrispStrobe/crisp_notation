@@ -304,6 +304,11 @@ class Measure {
   /// lives in the earlier bars). Null = an ordinary measure.
   final int? measureRepeat;
 
+  /// The label of the section this bar opens (ABC `P:A` in the tune body),
+  /// or null. A section runs to the next labelled bar; `Score.sectionOrder`
+  /// says how often and in what order the sections are played.
+  final String? sectionLabel;
+
   /// Navigation / repeat-structure mark drawn above the staff (v0.7.1), or
   /// null. Targets sit at the measure start, instructions at its end.
   final NavigationMark? navigation;
@@ -350,6 +355,7 @@ class Measure {
     this.voltaContinued = false,
     this.multiRest,
     this.measureRepeat,
+    this.sectionLabel,
     this.navigation,
     this.barline = BarlineStyle.normal,
     this.pickup = false,
@@ -394,6 +400,7 @@ class Measure {
     bool? voltaContinued,
     int? multiRest,
     int? measureRepeat,
+    String? sectionLabel,
     NavigationMark? navigation,
     BarlineStyle? barline,
     bool? pickup,
@@ -421,6 +428,7 @@ class Measure {
         voltaContinued: voltaContinued ?? this.voltaContinued,
         multiRest: multiRest ?? this.multiRest,
         measureRepeat: measureRepeat ?? this.measureRepeat,
+        sectionLabel: sectionLabel ?? this.sectionLabel,
         navigation: navigation ?? this.navigation,
         barline: barline ?? this.barline,
         pickup: pickup ?? this.pickup,
@@ -555,6 +563,7 @@ class Measure {
       other.voltaContinued == voltaContinued &&
       other.multiRest == multiRest &&
       other.measureRepeat == measureRepeat &&
+      other.sectionLabel == sectionLabel &&
       other.navigation == navigation &&
       other.barline == barline &&
       other.pickup == pickup &&
@@ -583,7 +592,7 @@ class Measure {
       ),
       multiRest,
       measureRepeat,
-      navigation,
+      Object.hash(sectionLabel, navigation),
       barline,
       pickup,
       actualDuration);

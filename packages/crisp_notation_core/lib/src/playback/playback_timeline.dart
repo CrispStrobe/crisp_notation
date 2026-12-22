@@ -245,7 +245,7 @@ List<PlaybackNote> _playbackTimeline(
   final measures = score.measures;
   final order = visits?.map((visit) => visit.$1) ??
       (expandRepeats
-          ? _navExpandedOrder(measures)
+          ? _performanceOrder(score)
           : [for (var i = 0; i < measures.length; i++) i]);
 
   final result = <PlaybackNote>[];
@@ -604,6 +604,34 @@ int _measureRepeatSource(List<Measure> measures, int index) {
     at -= n;
   }
   return index;
+}
+
+/// The measure indices in performance order: [_navExpandedOrder] over the
+/// whole score, or, when [Score.sectionOrder] names sections, over each named
+/// section in turn. A section runs from the bar carrying its
+/// [Measure.sectionLabel] to the next labelled bar; bars before the first
+/// label play once, first; a name no bar carries is skipped.
+List<int> _performanceOrder(Score score) {
+  final measures = score.measures;
+  final labelled = [
+    for (var i = 0; i < measures.length; i++)
+      if (measures[i].sectionLabel != null) i,
+  ];
+  if (score.sectionOrder.isEmpty || labelled.isEmpty) {
+    return _navExpandedOrder(measures);
+  }
+  List<int> section(int start, int end) => [
+        for (final k in _navExpandedOrder(measures.sublist(start, end)))
+          k + start,
+      ];
+  final order = [if (labelled.first > 0) ...section(0, labelled.first)];
+  for (final label in score.sectionOrder) {
+    final at = labelled.indexWhere((i) => measures[i].sectionLabel == label);
+    if (at < 0) continue;
+    final end = at + 1 < labelled.length ? labelled[at + 1] : measures.length;
+    order.addAll(section(labelled[at], end));
+  }
+  return order;
 }
 
 /// The measure indices in performance order, expanding repeat barlines,

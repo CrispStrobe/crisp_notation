@@ -986,6 +986,7 @@ Score _slice(
         multiRest: measure.multiRest,
         measureRepeat: measure.measureRepeat,
         navigation: measure.navigation,
+        sectionLabel: measure.sectionLabel,
         barline: measure.barline,
         pickup: measure.pickup,
         actualDuration: measure.actualDuration,
@@ -1102,6 +1103,7 @@ Score _slice(
     // A system with no stated group in it still flags its notes rather than
     // beaming them by the meter.
     beamsExplicit: score.beamsExplicit,
+    sectionOrder: score.sectionOrder,
     bends: [
       for (final bend in score.bends)
         if (ids.contains(bend.noteId)) bend,

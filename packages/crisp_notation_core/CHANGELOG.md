@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Play ABC parts in the header's `P:` order (`P:AABB`, `P:(AB)2C`) through
+  `Score.sectionOrder` and `Measure.sectionLabel`, read and written by the
+  ABC codec.
 - Play only the last ending after a D.C. or D.S. return; the return used
   to play every ending in turn.
 - Read the ABC emphasis shorthand `L` as an accent, inline and in `s:` lines.

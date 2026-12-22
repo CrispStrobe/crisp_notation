@@ -87,6 +87,7 @@ extension PartialStaves on MultiPartScore {
           voltaOpenEnd: m.voltaOpenEnd,
           voltaContinued: m.voltaContinued,
           navigation: m.navigation,
+          sectionLabel: m.sectionLabel,
           barline: m.barline,
           pickup: m.pickup,
           actualDuration: m.actualDuration,
