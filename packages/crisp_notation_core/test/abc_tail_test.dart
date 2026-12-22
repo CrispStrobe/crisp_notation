@@ -81,4 +81,37 @@ void main() {
           [for (final n in _notesOf(score)) n.pitches.single]);
     });
   });
+
+  group('spacer y and invisible rest x', () {
+    test('y takes no time and leaves no element, with or without a width', () {
+      final score = _abc('C y D y20 E yF |');
+      final elements = score.measures.single.elements;
+      expect(elements, hasLength(4));
+      expect(elements.every((e) => e is NoteElement), isTrue);
+      expect([for (final n in _notesOf(score)) n.pitches.single.step],
+          [Step.c, Step.d, Step.e, Step.f]);
+    });
+
+    test('x is a rest that takes its time but is not printed', () {
+      final elements = _abc('C x2 D |').measures.single.elements;
+      expect(elements, hasLength(3));
+      final rest = elements[1] as RestElement;
+      expect(rest.hidden, isTrue);
+      expect(rest.duration, const NoteDuration(DurationBase.half));
+      // `z` stays a printed rest.
+      final z = _abc('C z2 D |').measures.single.elements[1] as RestElement;
+      expect(z.hidden, isFalse);
+    });
+
+    test('x round-trips as x; z stays z', () {
+      final score = _abc('x C z x |');
+      final abc = scoreToAbc(score);
+      final body =
+          abc.split('\n').skipWhile((l) => !l.startsWith('K:')).skip(1);
+      expect(body.join(' '), matches(RegExp(r'^x\S* .*z\S* .*x')));
+      final back = scoreFromAbc(abc).measures.single.elements;
+      expect([for (final e in back) e is RestElement && e.hidden],
+          [true, false, false, true]);
+    });
+  });
 }

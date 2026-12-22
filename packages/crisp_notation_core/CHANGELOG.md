@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skip ABC `y` spacers (with an optional width) without leaving an element,
+  and test that `x` imports and exports as a hidden rest.
 - Read and write ABC quarter-tone accidentals (`^/`, `_/`, `^3/2`, `_3/2`)
   as microtonal pitches, carried through the bar like other accidentals.
 - Read `score-timewise` MusicXML by pivoting it to the partwise layout.

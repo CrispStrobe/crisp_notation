@@ -4,9 +4,9 @@
 /// This reads a broad slice of ABC 2.1 into a crisp_notation [Score] (pure Dart,
 /// web-safe): the `M`/`L`/`K` header, then a tune body of pitched notes
 /// (accidentals from the key + in-measure state, quarter-tone microtones
-/// `^/`/`_3/2`, octave marks, `L`-relative and
-/// fractional lengths), rests, chords, broken rhythm (`>`/`<`), ties, tuplets,
-/// slurs, grace notes (incl. `{/…}`), decorations (`!…!` and shorthand
+/// `^/`/`_3/2`, octave marks, `L`-relative and fractional lengths), rests
+/// (`x` invisible), `y` spacers, chords, broken rhythm (`>`/`<`), ties,
+/// tuplets, slurs, grace notes (incl. `{/…}`), decorations (`!…!` and shorthand
 /// `. ~ H T M P u v` → articulations / ornaments / dynamics / bowing), navigation
 /// (`!segno!`/`!D.C.!`/`!D.S.!`/`!fine!`…), quoted `"C"`/positioned `"^…"`
 /// annotations, bar lines (repeats, double/final, variant endings `|1`/`[2`),
@@ -746,13 +746,19 @@ class _AbcBody {
         _pendingMultiRest = _readInt(1);
       } else if (c == 'z' || c == 'x') {
         _readRest();
+      } else if (c == 'y') {
+        // Spacer: extra horizontal room on the page and nothing in time.
+        // abcm2ps takes a width after it (`y20`); that is a rendering hint
+        // too, and leaving the digits behind would read them as stray tokens.
+        _pos++;
+        _readLength();
       } else if ('~HTMPuv'.contains(c)) {
         _pos++;
         _applyShorthand(c);
       } else if (_isNoteStart(c)) {
         _readNote();
       } else {
-        _pos++; // unknown token (emphasis L, y spacer, …)
+        _pos++; // unknown token
       }
     }
     _closeMeasure(BarlineStyle.normal, endRepeat: false);
