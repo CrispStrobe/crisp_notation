@@ -22,6 +22,8 @@
 
 ### Changes
 
+- Read MIDI pitch bends back as `Pitch.cents`: the bend in force when a
+  note starts tunes it, so microtonal MIDI round-trips.
 - Add the common long tail of ornaments and techniques: spiccato, stress,
   unstress, soft accent, snap pizzicato, stopped (+), open (o), double and
   triple tonguing, and the schleifer, Haydn and vertical-turn ornaments.

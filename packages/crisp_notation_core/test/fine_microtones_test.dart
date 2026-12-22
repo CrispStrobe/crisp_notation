@@ -168,4 +168,32 @@ void main() {
       expect(hasBend(bytes, 8192), isFalse);
     });
   });
+
+  group('MIDI import', () {
+    List<Pitch> pitchesOf(Score score) => [
+          for (final m in score.measures)
+            for (final e in m.elements.whereType<NoteElement>()) ...e.pitches,
+        ];
+
+    test('a bend before a note reads back as its cents', () {
+      final score = scoreOf([
+        const Pitch(Step.c, cents: -14),
+        const Pitch(Step.d),
+        const Pitch(Step.e, cents: 31),
+      ]);
+      final back = pitchesOf(scoreFromMidi(scoreToMidi(score)));
+      expect([for (final p in back) p.midiNumber], [60, 62, 64, 65]);
+      expect([for (final p in back) p.cents], [-14, 0, 31, 0]);
+    });
+
+    test('a quarter tone reads back on its key, beyond it on the next', () {
+      final back = pitchesOf(scoreFromMidi(scoreToMidi(scoreOf([
+        const Pitch(Step.c, microtone: MicrotonalAccidental.halfSharp),
+        const Pitch(Step.c, microtone: MicrotonalAccidental.sesquiSharp),
+      ]))));
+      // +50 stays on C; +150 is a C♯ (one key up) bent by +50.
+      expect((back[0].midiNumber, back[0].centsOffset), (60, 50));
+      expect((back[1].midiNumber, back[1].centsOffset), (61, 50));
+    });
+  });
 }

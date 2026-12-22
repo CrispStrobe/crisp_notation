@@ -31,7 +31,8 @@ Sagittal/HEJI signs, MusicXML, MIDI pitch bends); worded dynamics in
 MuseScore and LilyPond; the MusicXML page setup (`<defaults>`), used by
 CLI PDFs; a GABC writer; ABC `O`/`S` shorthands, `!roll!`, voice-wide `U:`;
 twelve more ornaments and techniques (spiccato … triple-tongue, schleifer,
-Haydn turn, vertical turn) drawn and round-tripped. See
+Haydn turn, vertical turn) drawn and round-tripped; MIDI pitch bends read
+back as cents. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

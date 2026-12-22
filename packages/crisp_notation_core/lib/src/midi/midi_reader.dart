@@ -26,8 +26,12 @@ class _Note {
   final int velocity;
   final int channel;
   final int? program;
-  _Note(this.start, this.end, this.key, this.velocity, this.channel,
-      this.program);
+
+  /// The channel's pitch bend at the note's start, in cents.
+  final int cents;
+  _Note(
+      this.start, this.end, this.key, this.velocity, this.channel, this.program,
+      [this.cents = 0]);
 }
 
 class _Track {
@@ -92,10 +96,17 @@ class _ChordSpan {
   int velocity;
   Set<(_Track, int)>? pedalSources;
 
-  _ChordSpan(this.start, this.end, int key, this.velocity) : keys = [key];
+  /// The bend each key sounds with, in cents, where it is not 0.
+  final Map<int, int> cents = {};
 
-  void include(int key, int release, int attack) {
+  _ChordSpan(this.start, this.end, int key, this.velocity, [int bend = 0])
+      : keys = [key] {
+    if (bend != 0) cents[key] = bend;
+  }
+
+  void include(int key, int release, int attack, [int bend = 0]) {
     keys.add(key);
+    if (bend != 0) cents[key] = bend;
     if (release > end) end = release;
     if (attack > velocity) velocity = attack;
   }
@@ -215,16 +226,20 @@ _Track _readTrack(_ByteReader r) {
   final track = _Track();
   final programs = <int, int>{};
   final pedalDown = <int, int>{};
-  final pending = <int, Queue<({int start, int velocity, int? program})>>{};
+  final pending =
+      <int, Queue<({int start, int velocity, int? program, int cents})>>{};
+  // The pitch bend on each channel, in cents (±2 semitones full range).
+  final bends = <int, int>{};
   var tick = 0;
   int? status;
 
   void noteOff(int channel, int key) {
     final queue = pending[channel << 8 | key];
     if (queue == null || queue.isEmpty) return;
-    final (:start, :velocity, :program) = queue.removeFirst();
+    final (:start, :velocity, :program, :cents) = queue.removeFirst();
     if (tick > start) {
-      track.notes.add(_Note(start, tick, key, velocity, channel, program));
+      track.notes
+          .add(_Note(start, tick, key, velocity, channel, program, cents));
     }
   }
 
@@ -282,8 +297,12 @@ _Track _readTrack(_ByteReader r) {
         if (velocity == 0) {
           noteOff(channel, key);
         } else {
-          (pending[channel << 8 | key] ??= Queue()).add(
-              (start: tick, velocity: velocity, program: programs[channel]));
+          (pending[channel << 8 | key] ??= Queue()).add((
+            start: tick,
+            velocity: velocity,
+            program: programs[channel],
+            cents: bends[channel] ?? 0,
+          ));
         }
       case 0xB0:
         final controller = r.u8();
@@ -295,8 +314,12 @@ _Track _readTrack(_ByteReader r) {
             pedalUp(channel, start);
           }
         }
-      case 0xA0:
       case 0xE0:
+        final value = r.u8() | r.u8() << 7;
+        final cents = ((value - 8192) * 200 / 8192).round();
+        // A wheel a cent or two off centre is not a tuning.
+        bends[channel] = cents.abs() <= 2 ? 0 : cents;
+      case 0xA0:
         r.u8();
         r.u8();
       case 0xC0:
@@ -488,9 +511,9 @@ List<_ChordSpan> _chordSpans(
     }
     final key = (start, keepReleases ? end : 0);
     if (groups[key] case final chord?) {
-      chord.include(note.key, end, note.velocity);
+      chord.include(note.key, end, note.velocity, note.cents);
     } else {
-      groups[key] = _ChordSpan(start, end, note.key, note.velocity);
+      groups[key] = _ChordSpan(start, end, note.key, note.velocity, note.cents);
     }
     if (track.pedalSpans.containsKey(note.channel)) {
       (groups[key]!.pedalSources ??= {}).add((track, note.channel));
@@ -583,7 +606,9 @@ Map<int, List<MusicElement>> _packVoice(
   }
 
   void write(int start, int end, [_ChordSpan? chord]) {
-    final pitches = chord?.keys.map(_pitchFromMidi).toList();
+    final pitches = chord?.keys
+        .map((key) => _pitchFromMidi(key, chord.cents[key] ?? 0))
+        .toList();
     var position = start;
     while (position < end) {
       advanceTo(position);
@@ -658,15 +683,24 @@ NoteDuration _durationOfUnits(int units) => switch (units) {
       _ => NoteDuration.sixteenth,
     };
 
-/// Spells a MIDI key as a [Pitch] using sharps (the common default).
-Pitch _pitchFromMidi(int key) {
+/// Spells a MIDI key as a [Pitch] using sharps (the common default), bent
+/// by [cents]: a bend past a quarter tone moves to the nearer key.
+Pitch _pitchFromMidi(int key, [int cents = 0]) {
+  while (cents > 50) {
+    key++;
+    cents -= 100;
+  }
+  while (cents < -50) {
+    key--;
+    cents += 100;
+  }
   const table = [
     (Step.c, 0), (Step.c, 1), (Step.d, 0), (Step.d, 1), //
     (Step.e, 0), (Step.f, 0), (Step.f, 1), (Step.g, 0),
     (Step.g, 1), (Step.a, 0), (Step.a, 1), (Step.b, 0),
   ];
   final (step, alter) = table[key % 12];
-  return Pitch(step, alter: alter, octave: key ~/ 12 - 1);
+  return Pitch(step, alter: alter, octave: key ~/ 12 - 1, cents: cents);
 }
 
 /// A minimal big-endian byte cursor over a [Uint8List].

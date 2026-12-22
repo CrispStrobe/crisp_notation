@@ -370,7 +370,9 @@ and `Pitch.accidentalGlyph` names a SMuFL sign drawn instead of the standard
 accidental (Sagittal, HEJI). Either makes the accidental always show.
 MusicXML carries them as a decimal `<alter>` and `<accidental smufl>`; MIDI
 export bends the voice's channel by `Pitch.centsOffset` (a chord takes its
-first pitch's offset; ±2 semitones bend range).
+first pitch's offset; ±2 semitones bend range), and MIDI import reads the
+bend in force at a note's start back into `Pitch.cents` (past ±50 cents on
+the nearer key; ±2 cents count as untuned).
 Braille marks a visible tuplet before its first note or rest. An ordinary
 triplet uses the compact sign. Nested triplets and triplets in bars with
 other group sizes use the full numbered sign. The sign gives the group

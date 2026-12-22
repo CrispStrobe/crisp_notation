@@ -91,7 +91,7 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`), harmonics
   on the notation staff, thumb position in MEI; goldens for the new marks
   (on the Mac). `[cheap]`
-- **C4 tail** — MIDI import of pitch bends into `Pitch.cents`; MEI
+- **C4 tail** — MEI
   `@accid.ges` cents / `@glyph.name` and LilyPond `\markup` accidentals.
   `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
