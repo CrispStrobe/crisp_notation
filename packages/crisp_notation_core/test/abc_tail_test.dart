@@ -238,4 +238,37 @@ void main() {
       expect(notes.last.pitches.single.step, Step.f);
     });
   });
+
+  group('emphasis L', () {
+    // ABC 2.1 §4.14: `L` is the default shorthand for `!emphasis!`, a synonym
+    // of `!accent!`.
+    test('L accents the next note, like !emphasis! and !accent!', () {
+      final notes = _notesOf(_abc('LC !emphasis!D !accent!E F |'));
+      expect([
+        for (final n in notes) n.articulations
+      ], [
+        {Articulation.accent},
+        {Articulation.accent},
+        {Articulation.accent},
+        <Articulation>{},
+      ]);
+    });
+
+    test('L in an s: symbol line accents its note', () {
+      final notes = _notesOf(_abc('C D E F |\ns: * L'));
+      expect(notes[1].articulations, {Articulation.accent});
+      expect(notes[0].articulations, isEmpty);
+    });
+
+    test('U: can redefine L', () {
+      final note = _notesOf(_abc('LC z3 |', header: 'U: L = !tenuto!\n')).first;
+      expect(note.articulations, {Articulation.tenuto});
+    });
+
+    test('the accent survives the writer', () {
+      final score = _abc('LC z3 |');
+      final back = scoreFromAbc(scoreToAbc(score));
+      expect(_notesOf(back).first.articulations, {Articulation.accent});
+    });
+  });
 }

@@ -7,8 +7,8 @@
 /// `^/`/`_3/2`, octave marks, `L`-relative and fractional lengths), rests
 /// (`x` invisible), `y` spacers, chords, broken rhythm (`>`/`<`), ties,
 /// tuplets, slurs, grace notes (incl. `{/…}`), decorations (`!…!` and shorthand
-/// `. ~ H T M P u v` → articulations / ornaments / dynamics / bowing), navigation
-/// (`!segno!`/`!D.C.!`/`!D.S.!`/`!fine!`…), quoted `"C"`/positioned `"^…"`
+/// `. ~ H L T M P u v` → articulations / ornaments / dynamics / bowing),
+/// navigation (`!segno!`/`!D.C.!`/`!D.S.!`/`!fine!`…), quoted `"C"`/positioned `"^…"`
 /// annotations, bar lines (repeats, double/final, variant endings `|1`/`[2`),
 /// multi-measure rests (`Z`), inline fields (`[K:…]`/`[M:…]`/`[L:…]`), `w:`
 /// lyrics and `s:` symbol lines (chord symbols / dynamics / decorations aligned
@@ -756,7 +756,7 @@ class _AbcBody {
         _userSymbols = {...userSymbols};
 
   /// `U:` redefinitions in force: symbol → decoration name (`''` = none).
-  /// They take precedence over the default shorthands (`~ H T M P u v`).
+  /// They take precedence over the default shorthands (`~ H L T M P u v`).
   final Map<String, String> _userSymbols;
 
   List<_Rec> _recs = [];
@@ -877,7 +877,7 @@ class _AbcBody {
       } else if (_userSymbols[c] case final decoration?) {
         _pos++;
         _applyDecoration(decoration);
-      } else if ('~HTMPuv'.contains(c)) {
+      } else if ('~HLTMPuv'.contains(c)) {
         _pos++;
         _applyShorthand(c);
       } else if (_isNoteStart(c)) {
@@ -1072,14 +1072,17 @@ class _AbcBody {
     _pendingDynamic ??= DynamicLevel.values.asNameMap()[name];
   }
 
-  /// The legacy single-character decorations: `~` roll, `H` fermata, `T` trill,
-  /// `M` mordent, `P` upper mordent, and `u`/`v` up-/down-bow.
+  /// The legacy single-character decorations: `~` roll, `H` fermata, `L`
+  /// emphasis (accent), `T` trill, `M` mordent, `P` upper mordent, and `u`/`v`
+  /// up-/down-bow — ABC 2.1 §4.14's defaults, which `U:` can redefine.
   void _applyShorthand(String c) {
     switch (c) {
       case '~':
         _pendingOrnament = Ornament.turn; // general ornament / roll
       case 'H':
         _pendingArtic.add(Articulation.fermata);
+      case 'L':
+        _pendingArtic.add(Articulation.accent); // `!emphasis!` = `!accent!`
       case 'T':
         _pendingOrnament = Ornament.trill;
       case 'M':
@@ -1789,7 +1792,7 @@ List<String> _splitSymbolTokens(String line) {
       ornament: null,
     );
   }
-  // !name! decoration, or a bare shorthand character (. ~ H T M P u v > ^).
+  // !name! decoration, or a bare shorthand character (. ~ H L T M P u v > ^).
   final name = tok.startsWith('!')
       ? tok.substring(1, tok.endsWith('!') ? tok.length - 1 : tok.length)
       : tok;
@@ -1815,7 +1818,7 @@ List<String> _splitSymbolTokens(String line) {
 /// dropped from an `s:` line.
 Articulation? _symbolArtic(String s) => switch (s) {
       'fermata' || 'invertedfermata' || 'H' => Articulation.fermata,
-      'accent' || 'emphasis' || '>' => Articulation.accent,
+      'accent' || 'emphasis' || '>' || 'L' => Articulation.accent,
       'tenuto' => Articulation.tenuto,
       'marcato' || '^' => Articulation.marcato,
       'staccato' || '.' => Articulation.staccato,
