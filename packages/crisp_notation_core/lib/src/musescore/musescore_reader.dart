@@ -1332,7 +1332,7 @@ class _StaffReader {
             _collectLyrics(node, chord.id);
             if (pendingDynamic != null && chord.id != null) {
               _dynamics.add(DynamicMarking(chord.id!, pendingDynamic.level,
-                  text: pendingDynamic.text));
+                  above: pendingDynamic.above, text: pendingDynamic.text));
               pendingDynamic = null;
             }
             // Slurs are tracked in every voice (each <voice> is a contiguous
@@ -1785,7 +1785,8 @@ class _StaffReader {
         (words.isEmpty ? null : DynamicMarking.levelIn(words));
     if (level == null) return null;
     final text = words.isEmpty || words == subtype ? null : words;
-    return DynamicMarking('', level, text: text);
+    return DynamicMarking('', level,
+        text: text, above: node.childText('placement')?.trim() == 'above');
   }
 
   /// A dynamic's `<text>` as plain words: `<sym>dynamicForte</sym>` as its

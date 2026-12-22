@@ -95,4 +95,29 @@ void main() {
       expect(l.from.y, greaterThan(4));
     }
   });
+
+  group('placement above survives', () {
+    final base = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'c5:q d5 e5 f5');
+    final marks = [
+      const DynamicMarking('e0', DynamicLevel.f, above: true),
+      const DynamicMarking('e2', DynamicLevel.p),
+      const DynamicMarking('e3', DynamicLevel.mf, above: true, text: 'poco mf'),
+    ];
+    final score = base.copyWith(dynamics: marks);
+    List<DynamicMarking> sorted(Iterable<DynamicMarking> d) =>
+        d.toList()..sort((a, b) => a.elementId.compareTo(b.elementId));
+
+    test('in MuseScore', () {
+      final mscx = scoreToMscx(score);
+      expect(mscx, contains('<placement>above</placement>'));
+      expect(sorted(scoreFromMscx(mscx).dynamics), sorted(marks));
+    });
+
+    test('in LilyPond', () {
+      final ly = scoreToLilyPond(score);
+      expect(ly, contains(r'^\f'));
+      expect(sorted(scoreFromLilyPond(ly).dynamics), sorted(marks));
+    });
+  });
 }

@@ -2192,7 +2192,10 @@ class _LilyPondReader {
     final level = _commandDynamics[name];
     if (level != null) {
       final id = _lastElementId();
-      if (id != null) _dynamics.add(DynamicMarking(id, level));
+      // `^\f` stands over the staff; `_\f` and `-\f` under it.
+      final above = _pendingAnnotationBelow == false;
+      _pendingAnnotationBelow = null;
+      if (id != null) _dynamics.add(DynamicMarking(id, level, above: above));
       return true;
     }
     final ornament = _commandOrnaments[name];

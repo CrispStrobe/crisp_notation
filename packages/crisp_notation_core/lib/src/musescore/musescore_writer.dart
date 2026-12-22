@@ -334,8 +334,10 @@ List<NoteDuration> _spaceDurations(Fraction gap) {
 /// word of dynamic letters in `<sym>` glyphs as MuseScore sets them.
 String _dynamicElement(DynamicMarking mark) {
   final text = mark.text;
+  // Over the staff, as a vocal line's dynamics stand.
+  final placement = mark.above ? '<placement>above</placement>' : '';
   if (text == null) {
-    return '<Dynamic><subtype>${mark.level.name}</subtype></Dynamic>';
+    return '<Dynamic><subtype>${mark.level.name}</subtype>$placement</Dynamic>';
   }
   const letters = {
     'p': 'dynamicPiano',
@@ -354,7 +356,7 @@ String _dynamicElement(DynamicMarking mark) {
         _escape(word),
   ];
   return '<Dynamic><subtype>other-dynamics</subtype>'
-      '<text>${words.join(' ')}</text></Dynamic>';
+      '<text>${words.join(' ')}</text>$placement</Dynamic>';
 }
 
 String _escape(String text) => text

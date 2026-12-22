@@ -730,7 +730,9 @@ String multiPartToLilyPond(MultiPartScore multiPart,
 /// #:italic "poco" #:dynamic "f"))`.
 String _lilyDynamicMark(DynamicMarking mark) {
   final text = mark.text;
-  if (text == null) return '\\${_lilyDynamic(mark.level)}';
+  if (text == null) {
+    return '${mark.above ? '^' : ''}\\${_lilyDynamic(mark.level)}';
+  }
   final dir = mark.above ? '^' : '-';
   final words = text.split(' ').where((w) => w.isNotEmpty).toList();
   bool letters(String w) => RegExp(r'^[pmfrszn]+$').hasMatch(w);
