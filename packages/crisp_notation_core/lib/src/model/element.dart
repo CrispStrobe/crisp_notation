@@ -1589,21 +1589,52 @@ class DynamicMarking {
   /// words keep the space below (MusicXML `placement="above"`).
   final bool above;
 
+  /// The printed wording when it is more than [level] alone — "poco f",
+  /// "sub. p", "f espress.", "sfzp" — or null to print the level. Words that
+  /// spell dynamic letters are set in the dynamics font, the rest in italic;
+  /// [level] is what playback uses (MusicXML `<other-dynamics>`).
+  final String? text;
+
   /// Creates a dynamic marking.
-  const DynamicMarking(this.elementId, this.level, {this.above = false});
+  const DynamicMarking(this.elementId, this.level,
+      {this.above = false, this.text});
+
+  /// The level a dynamic's wording plays at: its last word that names a
+  /// level ("poco f" → f, "f espress." → f), else the last letter of its
+  /// last word made only of dynamic letters ("sfzp" → p). Null when no word
+  /// is a dynamic ("cresc.").
+  static DynamicLevel? levelIn(String text) {
+    final words = text.split(RegExp(r'[\s.,;:()]+'));
+    final levels = DynamicLevel.values.asNameMap();
+    for (final word in words.reversed) {
+      if (levels[word] case final level?) return level;
+    }
+    for (final word in words.reversed) {
+      if (word.isNotEmpty && RegExp(r'^[pmfrszn]+$').hasMatch(word)) {
+        return switch (word[word.length - 1]) {
+          'p' => DynamicLevel.p,
+          'f' => DynamicLevel.f,
+          'z' => DynamicLevel.sfz,
+          _ => null,
+        };
+      }
+    }
+    return null;
+  }
 
   @override
   bool operator ==(Object other) =>
       other is DynamicMarking &&
       other.elementId == elementId &&
       other.level == level &&
-      other.above == above;
+      other.above == above &&
+      other.text == text;
 
   @override
-  int get hashCode => Object.hash(elementId, level, above);
+  int get hashCode => Object.hash(elementId, level, above, text);
 
   @override
-  String toString() => 'DynamicMarking($elementId: ${level.name})';
+  String toString() => 'DynamicMarking($elementId: ${text ?? level.name})';
 }
 
 /// Direction of a [Hairpin].

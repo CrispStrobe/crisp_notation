@@ -887,7 +887,7 @@ class _PartReader {
   final _graceSlurStarts = <String>[];
 
   /// Dynamics waiting for a visible event in their voice, possibly next bar.
-  final _pendingDynamics = <(DynamicLevel, bool, String?)>[];
+  final _pendingDynamics = <(DynamicLevel, bool, String?, String?)>[];
   static final _dynamicLevels = DynamicLevel.values.asNameMap();
 
   /// Stated beams (`<beam number="1">`): the groups read so far, and per voice
@@ -1134,7 +1134,8 @@ class _PartReader {
     }
     for (var k = 0; k < _dynamics.length; k++) {
       final d = _dynamics[k];
-      _dynamics[k] = DynamicMarking(to(d.elementId), d.level);
+      _dynamics[k] = DynamicMarking(to(d.elementId), d.level,
+          above: d.above, text: d.text);
     }
     for (var k = 0; k < _hairpins.length; k++) {
       final h = _hairpins[k];
@@ -1897,7 +1898,20 @@ class _PartReader {
                   level,
                   placement == 'above',
                   directionVoice,
+                  null,
                 ));
+              } else if (mark.name == 'other-dynamics') {
+                // "poco f", "sfzp": printed as written, played at the level
+                // its words name. Words that name none are not a dynamic.
+                final text = mark.text.trim();
+                if (DynamicMarking.levelIn(text) case final level?) {
+                  _pendingDynamics.add((
+                    level,
+                    placement == 'above',
+                    directionVoice,
+                    text,
+                  ));
+                }
               }
             }
           }
@@ -2272,9 +2286,10 @@ class _PartReader {
               return true;
             });
             _pendingDynamics.removeWhere((pending) {
-              final (level, above, voice) = pending;
+              final (level, above, voice, text) = pending;
               if (voice != null && voice != writtenVoice) return false;
-              _dynamics.add(DynamicMarking(id, level, above: above));
+              _dynamics
+                  .add(DynamicMarking(id, level, above: above, text: text));
               return true;
             });
             if (pendingChords.isNotEmpty) {

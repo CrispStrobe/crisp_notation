@@ -110,6 +110,10 @@ rest moves to the next note in the voice. Hairpin signs enclose
 the notes in the wedge's range, through any intervening rests.
 MusicXML round trips preserve multiple supported dynamics at one anchor,
 including each mark's order and placement above or below the staff.
+A worded dynamic (`DynamicMarking.text`: "poco f", "sfzp") prints its
+dynamic letters in the music font and its other words in italic, and plays
+at `level`. MusicXML carries it as `<other-dynamics>` and MEI as `<dynam>`
+text; other formats keep the level only.
 A dynamic direction with a voice label waits for the next visible
 note or rest in that voice. Export writes the voice of the anchor.
 A voiced wedge starts at the next note in its named voice and ends on

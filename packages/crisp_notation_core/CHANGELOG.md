@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Keep worded dynamics ("poco f", "sub. p", "sfzp") as
+  `DynamicMarking.text`: drawn with italic words beside the dynamic glyphs,
+  read and written as MusicXML `<other-dynamics>` and MEI `<dynam>` text,
+  both of which were dropped on import.
+- Keep a dynamic's placement above the staff through MusicXML chord
+  merging.
 - Play ABC parts in the header's `P:` order (`P:AABB`, `P:(AB)2C`) through
   `Score.sectionOrder` and `Measure.sectionLabel`, read and written by the
   ABC codec.

@@ -1489,7 +1489,8 @@ String _curvedir(Slur slur) => switch (slur.placement) {
 
 String _dynamicControl(DynamicMarking mark, String prefix) {
   final place = mark.above ? ' place="above"' : '';
-  return '<dynam startid="#$prefix${mark.elementId}"$place>${mark.level.name}</dynam>';
+  final text = _escape(mark.text ?? mark.level.name);
+  return '<dynam startid="#$prefix${mark.elementId}"$place>$text</dynam>';
 }
 
 String _hairpinControl(Hairpin wedge, String prefix) {

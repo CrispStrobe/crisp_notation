@@ -2067,9 +2067,13 @@ class _MeiReader {
 
   void _bindExpression(XmlNode control, String id) {
     if (control.name == 'dynam') {
-      if (_dynamicLevels[control.text.trim()] case final level?) {
-        _dynamics.add(DynamicMarking(id, level,
-            above: control.attributes['place'] == 'above'));
+      final above = control.attributes['place'] == 'above';
+      final text = control.deepText.trim();
+      if (_dynamicLevels[text] case final level?) {
+        _dynamics.add(DynamicMarking(id, level, above: above));
+      } else if (DynamicMarking.levelIn(text) case final level?) {
+        // "poco f", "sfzp": kept as written, played at the level it names.
+        _dynamics.add(DynamicMarking(id, level, above: above, text: text));
       }
       return;
     }

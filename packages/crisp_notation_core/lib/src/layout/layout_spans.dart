@@ -459,27 +459,46 @@ extension _Spans on _LayoutBuilder {
       // A dynamic may sit on a rest: LilyPond writes a Dynamics line as
       // spacer rests (`s4\p`), and such marks were never drawn at all.
       final info = _tieInfos[index];
-      final glyph = SmuflGlyph.dynamicGlyph(marking.level);
-      final box = meta.bBoxOf(glyph);
+      final pieces = _dynamicPieces(marking);
+      final width = pieces.last.$3 + pieces.last.$4;
+      // The letters' vertical metrics: the first glyph's, else an f's.
+      final box = meta.bBoxOf(
+          pieces.map((p) => p.$1).nonNulls.firstOrNull ?? 'dynamicForte');
       final centerX = (info.left + info.right) / 2;
       final r = runOf(index);
       // Dynamics glyphs sit on their text baseline; center their ink.
-      final left = centerX - box.width / 2;
+      final left = centerX - width / 2;
       final double baseline;
       if (marking.above && r == null) {
         // Over the staff (a vocal line's dynamics leave the space below to
         // the words): its letters' bottom clear of everything under them.
-        final ink =
-            _skylineTop(left, left + box.width, skipBarlines: true) ?? 0.0;
+        final ink = _skylineTop(left, left + width, skipBarlines: true) ?? 0.0;
         baseline = min(-1.5, ink - 0.5) + box.swY;
       } else {
         baseline = (r == null
-                ? lineFor([info], xL: left, xR: left + box.width)
+                ? lineFor([info], xL: left, xR: left + width)
                 : runLine[r]) +
             0.6;
       }
-      _addGlyph(glyph, left - box.swX, baseline, elementId: marking.elementId);
-      dynamicSpan[index] = (left, left + box.width);
+      for (final (glyph, word, offset, pieceWidth) in pieces) {
+        if (glyph != null) {
+          _addGlyph(glyph, left + offset - meta.bBoxOf(glyph).swX, baseline,
+              elementId: marking.elementId);
+        } else {
+          _primitives.add(TextPrimitive(
+              word, Point(left + offset + pieceWidth / 2, baseline),
+              size: _dynamicWordSize,
+              italic: true,
+              elementId: marking.elementId));
+          _expand(
+              marking.elementId,
+              left + offset,
+              baseline - _dynamicWordSize * 0.7,
+              left + offset + pieceWidth,
+              baseline + 0.2);
+        }
+      }
+      dynamicSpan[index] = (left, left + width);
     }
 
     // A degenerate (start == end) or dangling hairpin was skipped above
@@ -516,6 +535,59 @@ extension _Spans on _LayoutBuilder {
       _addLine(Point(tipX, midY), Point(openX, midY - halfOpening), thickness);
       _addLine(Point(tipX, midY), Point(openX, midY + halfOpening), thickness);
     }
+  }
+
+  /// The em size of the italic words of a dynamic ("poco", "sub.").
+  static const _dynamicWordSize = 1.5;
+
+  /// [marking] as the pieces it is drawn from, left to right: a dynamics
+  /// glyph, or an italic word, each with its x offset from the mark's left
+  /// edge and its width. A level alone is one glyph; [DynamicMarking.text]
+  /// sets each word that spells dynamic letters ("sfz", "fp") in glyphs.
+  List<(String?, String, double, double)> _dynamicPieces(
+      DynamicMarking marking) {
+    final text = marking.text;
+    final words = text == null
+        ? [marking.level.name]
+        : text.split(' ').where((w) => w.isNotEmpty).toList();
+    final levels = DynamicLevel.values.asNameMap();
+    const letters = {
+      'p': 'dynamicPiano',
+      'm': 'dynamicMezzo',
+      'f': 'dynamicForte',
+      'r': 'dynamicRinforzando',
+      's': 'dynamicSforzando',
+      'z': 'dynamicZ',
+      'n': 'dynamicNiente',
+    };
+    final pieces = <(String?, String, double, double)>[];
+    var x = 0.0;
+    for (final word in words) {
+      if (pieces.isNotEmpty) x += 0.4; // a word space
+      final glyphs = switch (levels[word]) {
+        final level? => [SmuflGlyph.dynamicGlyph(level)],
+        null when word.split('').every(letters.containsKey) => [
+            for (final c in word.split('')) letters[c]!,
+          ],
+        _ => null,
+      };
+      if (glyphs == null) {
+        final w = 2 * _textHalf(word, _dynamicWordSize);
+        pieces.add((null, word, x, w));
+        x += w;
+        continue;
+      }
+      for (final glyph in glyphs) {
+        final w = meta.bBoxOf(glyph).width;
+        pieces.add((glyph, word, x, w));
+        x += w;
+      }
+    }
+    if (pieces.isEmpty) {
+      final glyph = SmuflGlyph.dynamicGlyph(marking.level);
+      pieces.add((glyph, '', 0, meta.bBoxOf(glyph).width));
+    }
+    return pieces;
   }
 
   /// v0.7.2: sustain-pedal marks — "Ped." under the start note and a release

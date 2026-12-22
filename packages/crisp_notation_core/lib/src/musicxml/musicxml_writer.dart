@@ -1266,8 +1266,12 @@ class _PartWriter {
       if (id != null) {
         for (final marking in _dynamicsById[id] ?? const <DynamicMarking>[]) {
           final placement = marking.above ? ' placement="above"' : '';
+          final mark = switch (marking.text) {
+            final text? => '<other-dynamics>${_escape(text)}</other-dynamics>',
+            null => '<${marking.level.name}/>',
+          };
           out.writeln('      <direction$placement><direction-type><dynamics>'
-              '<${marking.level.name}/></dynamics></direction-type>'
+              '$mark</dynamics></direction-type>'
               '<voice>$voice</voice></direction>');
         }
         // ⚠️ `number` is REQUIRED to tell adjacent wedges apart. The reader
