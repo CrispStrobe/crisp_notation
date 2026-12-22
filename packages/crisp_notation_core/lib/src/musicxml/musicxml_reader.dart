@@ -29,8 +29,8 @@ import '../theory/time_signature.dart';
 import '../theory/transposition.dart';
 import 'xml_reader.dart';
 
-/// Parses a `score-partwise` MusicXML document into a single-staff
-/// [Score], reading part [partIndex] (default: the first part).
+/// Parses a `score-partwise` (or `score-timewise`) MusicXML document into a
+/// single-staff [Score], reading part [partIndex] (default: the first part).
 ///
 /// With [inheritGlobalDirections] (the default), a part other than the first
 /// also takes the score-wide tempo from the TOP part: its opening tempo, its
@@ -41,7 +41,7 @@ import 'xml_reader.dart';
 /// Throws [FormatException] on documents this subset cannot represent.
 Score scoreFromMusicXml(String xml,
     {int partIndex = 0, bool inheritGlobalDirections = true}) {
-  final root = parseXml(xml);
+  final root = _partwise(parseXml(xml));
   final parts = _partsOf(root);
   if (partIndex < 0 || partIndex >= parts.length) {
     throw FormatException('Part $partIndex not found (${parts.length} parts)');
@@ -277,10 +277,10 @@ String? _creditText(XmlNode root, {required String justify}) {
   return lines.join('\n');
 }
 
-/// Parses a `score-partwise` document into a [GrandStaff]: either the
-/// first part's staves 1+2, or the first two parts.
+/// Parses a `score-partwise` (or `score-timewise`) document into a
+/// [GrandStaff]: either the first part's staves 1+2, or the first two parts.
 GrandStaff grandStaffFromMusicXml(String xml) {
-  final root = parseXml(xml);
+  final root = _partwise(parseXml(xml));
   final parts = _partsOf(root);
   final firstStaves = int.tryParse(
     _firstAttributes(parts.first)?.childText('staves') ?? '1',
@@ -347,16 +347,17 @@ List<CrossStaffChord> _crossStaffChords(
   return out;
 }
 
-/// Parses a `score-partwise` document into a [StaffSystem] — every part, and
-/// every staff of a multi-staff part, becomes one aligned staff. Multi-staff
-/// parts (e.g. piano) are joined by a brace; `<part-group>`s in the
-/// `<part-list>` (with a `bracket`/`brace`/`square`/`line` group-symbol)
-/// become the corresponding [StaffBracket]s. Element ids are given disjoint
-/// spaces per staff so they stay unique across the system.
+/// Parses a `score-partwise` (or `score-timewise`) document into a
+/// [StaffSystem] — every part, and every staff of a multi-staff part, becomes
+/// one aligned staff. Multi-staff parts (e.g. piano) are joined by a brace;
+/// `<part-group>`s in the `<part-list>` (with a `bracket`/`brace`/`square`/
+/// `line` group-symbol) become the corresponding [StaffBracket]s. Element ids
+/// are given disjoint spaces per staff so they stay unique across the
+/// system.
 ///
 /// Throws [FormatException] on documents this subset cannot represent.
 StaffSystem staffSystemFromMusicXml(String xml) {
-  final root = parseXml(xml);
+  final root = _partwise(parseXml(xml));
   final parts = _partsOf(root);
 
   final staves = <Score>[];
@@ -673,6 +674,34 @@ List<BarlineGroup> _partGroupBarlines(
       if (partSpan[i] > 1 && !covered(i))
         BarlineGroup(partStart[i], partStart[i] + partSpan[i] - 1),
   ]..sort((a, b) => a.first.compareTo(b.first));
+}
+
+/// [root] as a `score-partwise` document. A `score-timewise` one — each
+/// `<measure>` holding a `<part>` per instrument — is pivoted so every part
+/// holds its measures; the measure's attributes (number, implicit, width)
+/// move to each part's copy. Its other children (work, part-list, credits)
+/// stay as they are.
+XmlNode _partwise(XmlNode root) {
+  if (root.name != 'score-timewise') return root;
+  final ids = <String>[];
+  final measuresOf = <String, List<XmlNode>>{};
+  for (final measure in root.childrenNamed('measure')) {
+    for (final part in measure.childrenNamed('part')) {
+      final id = part.attributes['id'] ?? '';
+      if (!measuresOf.containsKey(id)) ids.add(id);
+      (measuresOf[id] ??= []).add(
+          XmlNode('measure', measure.attributes, part.children, part.text));
+    }
+  }
+  return XmlNode(
+      'score-partwise',
+      root.attributes,
+      [
+        for (final node in root.children)
+          if (node.name != 'measure') node,
+        for (final id in ids) XmlNode('part', {'id': id}, measuresOf[id]!, ''),
+      ],
+      root.text);
 }
 
 List<XmlNode> _partsOf(XmlNode root) {

@@ -20,7 +20,7 @@ with their voices; MIDI sustain pedals in and out and hairpins as velocity
 ramps; braille harmony, tempos and hairpins aligned; custom tab tunings in
 the CLI; sections repeated more than twice (`Measure.repeatTimes`, MusicXML,
 MuseScore, LilyPond); Forte numbers for all 50 hexachord classes;
-feathered beams in MusicXML. See the core `CHANGELOG.md` *Unreleased*
+feathered beams and `score-timewise` documents in MusicXML. See the core `CHANGELOG.md` *Unreleased*
 section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

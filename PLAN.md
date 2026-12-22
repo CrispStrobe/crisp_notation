@@ -68,8 +68,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **B1 MusicXML layout data** — read `<defaults>` `<page-layout>` /
   `<system-layout>` / `<staff-layout>` / `<scaling>` into `PageMetrics` and
   layout settings; write them back. `[mid]`
-- **B2 `score-timewise` MusicXML** — pivot measure-first files into the
-  partwise reader. `[cheap]`
 - **B3 Beam shape in MEI** — feathered beams (`<beam form="acc|rit">`) and
   forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
   all and the reader to keep them; MusicXML has fans only, no slant.
