@@ -149,4 +149,86 @@ void main() {
       expect(scoreFromMei(mei).dynamics.single.text, isNull);
     });
   });
+  group('MuseScore', () {
+    /// One measure of four quarters with [dynamic] before the second chord.
+    String mscx(String dynamic) => '''<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.20">
+  <Score>
+    <Division>480</Division>
+    <Staff id="1">
+      <Measure>
+        <voice>
+          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>quarter</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+          $dynamic
+          <Chord><durationType>quarter</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+          <Chord><durationType>quarter</durationType><Note><pitch>76</pitch><tpc>18</tpc></Note></Chord>
+          <Chord><durationType>quarter</durationType><Note><pitch>77</pitch><tpc>13</tpc></Note></Chord>
+        </voice>
+      </Measure>
+    </Staff>
+  </Score>
+</museScore>
+''';
+
+    test('writes other-dynamics with the words and reads them back', () {
+      const mark = DynamicMarking('e1', DynamicLevel.f, text: 'poco f');
+      final out = scoreToMscx(withDynamics([mark]));
+      expect(
+          out,
+          contains('<Dynamic><subtype>other-dynamics</subtype>'
+              '<text>poco <sym>dynamicForte</sym></text></Dynamic>'));
+      final back = scoreFromMscx(out).dynamics.single;
+      expect(back.level, DynamicLevel.f);
+      expect(back.text, 'poco f');
+    });
+
+    test('sets letters as symbols and escapes the words', () {
+      for (final mark in const [
+        DynamicMarking('e2', DynamicLevel.p, text: 'sfzp'),
+        DynamicMarking('e0', DynamicLevel.p, text: 'sub. p'),
+        DynamicMarking('e3', DynamicLevel.f, text: 'f <espr.>'),
+      ]) {
+        final back = scoreFromMscx(scoreToMscx(withDynamics([mark])));
+        expect(back.dynamics.single.text, mark.text);
+        expect(back.dynamics.single.level, mark.level);
+      }
+    });
+
+    test('reads MuseScore 4 formatted text', () {
+      final score = scoreFromMscx(mscx('<Dynamic><subtype>other-dynamics'
+          '</subtype><text><i>più </i><sym>dynamicFF</sym></text></Dynamic>'));
+      final mark = score.dynamics.single;
+      expect(mark.level, DynamicLevel.ff);
+      expect(mark.text, 'più ff');
+    });
+
+    test('keeps words added to a known subtype', () {
+      final score = scoreFromMscx(mscx('<Dynamic><subtype>p</subtype>'
+          '<text><i>sub.</i> <sym>dynamicPiano</sym></text></Dynamic>'));
+      expect(score.dynamics.single.level, DynamicLevel.p);
+      expect(score.dynamics.single.text, 'sub. p');
+    });
+
+    test('a known subtype spelled in symbols stays a plain level', () {
+      final score = scoreFromMscx(mscx('<Dynamic><subtype>mf</subtype>'
+          '<text><sym>dynamicMezzo</sym><sym>dynamicForte</sym></text>'
+          '</Dynamic>'));
+      expect(score.dynamics.single.level, DynamicLevel.mf);
+      expect(score.dynamics.single.text, isNull);
+    });
+
+    test('words naming no level are not a dynamic', () {
+      final score = scoreFromMscx(mscx('<Dynamic><subtype>other-dynamics'
+          '</subtype><text>cresc.</text></Dynamic>'));
+      expect(score.dynamics, isEmpty);
+    });
+
+    test('a bare level is written as before', () {
+      final out = scoreToMscx(
+          withDynamics([const DynamicMarking('e0', DynamicLevel.mp)]));
+      expect(out, contains('<Dynamic><subtype>mp</subtype></Dynamic>'));
+      expect(scoreFromMscx(out).dynamics.single.text, isNull);
+    });
+  });
 }

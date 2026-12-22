@@ -1143,7 +1143,7 @@ class _StaffReader {
 
       var pendingGraceStyle = GraceStyle.acciaccatura;
       // A <Dynamic> applies to the next principal chord.
-      String? pendingDynamic;
+      DynamicMarking? pendingDynamic;
       // (isStart, type) of a voice-level hairpin spanner awaiting its chord.
       // ⚠️ A LIST, not one slot. A note that ENDS one hairpin and STARTS the
       // next — an ordinary `<` then `>` phrase — carries two `<Spanner>`
@@ -1316,10 +1316,8 @@ class _StaffReader {
             locationShift = Fraction.zero;
             _collectLyrics(node, chord.id);
             if (pendingDynamic != null && chord.id != null) {
-              final level = _dynamicLevels[pendingDynamic];
-              if (level != null) {
-                _dynamics.add(DynamicMarking(chord.id!, level));
-              }
+              _dynamics.add(DynamicMarking(chord.id!, pendingDynamic.level,
+                  text: pendingDynamic.text));
               pendingDynamic = null;
             }
             // Slurs are tracked in every voice (each <voice> is a contiguous
@@ -1528,7 +1526,7 @@ class _StaffReader {
                   hidden: t.hidden));
             }
           case 'Dynamic':
-            pendingDynamic = node.childText('subtype');
+            pendingDynamic = _dynamicOf(node);
           default:
             break; // Beam, Spanner, StaffText, …: ignored
         }
@@ -1756,6 +1754,94 @@ class _StaffReader {
 
   static final _dynamicLevels = {
     for (final l in DynamicLevel.values) l.name: l
+  };
+
+  /// A `<Dynamic>` as a marking with no anchor yet, or null when it names
+  /// no level. Its `<text>`, when it says more than the subtype — "poco f"
+  /// under `<subtype>other-dynamics</subtype>`, or words added to an `f` —
+  /// is kept as [DynamicMarking.text]; the level is the subtype's, else the
+  /// one the words name.
+  static DynamicMarking? _dynamicOf(XmlNode node) {
+    final subtype = node.childText('subtype')?.trim();
+    final textNode = node.child('text');
+    final words = textNode == null ? '' : _dynamicWords(textNode);
+    final level = _dynamicLevels[subtype] ??
+        (words.isEmpty ? null : DynamicMarking.levelIn(words));
+    if (level == null) return null;
+    final text = words.isEmpty || words == subtype ? null : words;
+    return DynamicMarking('', level, text: text);
+  }
+
+  /// A dynamic's `<text>` as plain words: `<sym>dynamicForte</sym>` as its
+  /// letters, formatting tags (`<i>`, `<font …/>`) dropped, spaces folded.
+  /// The reader trims an element's own text (`<i>poco </i>`), so a word and
+  /// a run of symbols are kept a space apart.
+  static String _dynamicWords(XmlNode text) {
+    final out = StringBuffer();
+    bool? lastWasSym;
+    void add(String piece, {required bool sym}) {
+      if (piece.isEmpty) return;
+      final s = out.toString();
+      if (lastWasSym != null &&
+          lastWasSym != sym &&
+          !s.endsWith(' ') &&
+          !piece.startsWith(RegExp(r'\s'))) {
+        out.write(' ');
+      }
+      out.write(piece);
+      lastWasSym = sym;
+    }
+
+    void walk(XmlNode node) {
+      for (final part in node.content) {
+        if (part is String) {
+          add(part, sym: false);
+        } else if (part is XmlNode) {
+          if (part.name == 'sym') {
+            add(_dynamicSymbolLetters[part.text.trim()] ?? '', sym: true);
+          } else {
+            walk(part);
+          }
+        }
+      }
+    }
+
+    walk(text);
+    return out.toString().trim().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  /// The letters of the SMuFL dynamics glyphs MuseScore writes as `<sym>`.
+  static const _dynamicSymbolLetters = {
+    'dynamicPiano': 'p',
+    'dynamicMezzo': 'm',
+    'dynamicForte': 'f',
+    'dynamicRinforzando': 'r',
+    'dynamicSforzando': 's',
+    'dynamicZ': 'z',
+    'dynamicNiente': 'n',
+    'dynamicPPPPPP': 'pppppp',
+    'dynamicPPPPP': 'ppppp',
+    'dynamicPPPP': 'pppp',
+    'dynamicPPP': 'ppp',
+    'dynamicPP': 'pp',
+    'dynamicMP': 'mp',
+    'dynamicMF': 'mf',
+    'dynamicPF': 'pf',
+    'dynamicFF': 'ff',
+    'dynamicFFF': 'fff',
+    'dynamicFFFF': 'ffff',
+    'dynamicFFFFF': 'fffff',
+    'dynamicFFFFFF': 'ffffff',
+    'dynamicFortePiano': 'fp',
+    'dynamicForzando': 'fz',
+    'dynamicSforzando1': 'sf',
+    'dynamicSforzandoPiano': 'sfp',
+    'dynamicSforzandoPianissimo': 'sfpp',
+    'dynamicSforzato': 'sfz',
+    'dynamicSforzatoPiano': 'sfzp',
+    'dynamicSforzatoFF': 'sffz',
+    'dynamicRinforzando1': 'rf',
+    'dynamicRinforzando2': 'rfz',
   };
 
   static const _ornamentMap = {

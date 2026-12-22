@@ -33,6 +33,10 @@
   both of which were dropped on import.
 - Keep a dynamic's placement above the staff through MusicXML chord
   merging.
+- Read and write worded dynamics in MuseScore: a `<Dynamic>` with
+  `<subtype>other-dynamics</subtype>` and its `<text>` (dynamic letters as
+  `<sym>` glyphs), and words added to a known subtype, were read as the
+  bare level or dropped.
 - Play ABC parts in the header's `P:` order (`P:AABB`, `P:(AB)2C`) through
   `Score.sectionOrder` and `Measure.sectionLabel`, read and written by the
   ABC codec.

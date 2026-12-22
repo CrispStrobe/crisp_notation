@@ -317,6 +317,34 @@ List<NoteDuration> _spaceDurations(Fraction gap) {
   return out;
 }
 
+/// [mark] as a `<Dynamic>`: its level as the subtype, or — for worded
+/// dynamics ("poco f") — `other-dynamics` with the words as `<text>`, each
+/// word of dynamic letters in `<sym>` glyphs as MuseScore sets them.
+String _dynamicElement(DynamicMarking mark) {
+  final text = mark.text;
+  if (text == null) {
+    return '<Dynamic><subtype>${mark.level.name}</subtype></Dynamic>';
+  }
+  const letters = {
+    'p': 'dynamicPiano',
+    'm': 'dynamicMezzo',
+    'f': 'dynamicForte',
+    'r': 'dynamicRinforzando',
+    's': 'dynamicSforzando',
+    'z': 'dynamicZ',
+    'n': 'dynamicNiente',
+  };
+  final words = [
+    for (final word in text.split(' '))
+      if (word.isNotEmpty && word.split('').every(letters.containsKey))
+        [for (final c in word.split('')) '<sym>${letters[c]}</sym>'].join()
+      else
+        _escape(word),
+  ];
+  return '<Dynamic><subtype>other-dynamics</subtype>'
+      '<text>${words.join(' ')}</text></Dynamic>';
+}
+
 String _escape(String text) => text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -400,9 +428,9 @@ class _MscxWriter {
   };
   final Map<String, String> _trillNext = {};
   final Map<String, String> _trillPrev = {};
-  // A note's dynamic word (pp…fff, sf…) by note id.
-  late final Map<String, String> _dynamicsById = {
-    for (final d in score.dynamics) d.elementId: d.level.name
+  // A note's dynamic by note id.
+  late final Map<String, DynamicMarking> _dynamicsById = {
+    for (final d in score.dynamics) d.elementId: d
   };
 
   /// Melisma length in MuseScore ticks, by "noteId#verse".
@@ -926,9 +954,8 @@ class _MscxWriter {
         }
         // A dynamic is a voice element placed just before its note.
         final did = element.id;
-        if (did != null && _dynamicsById.containsKey(did)) {
-          out.writeln('          <Dynamic><subtype>${_dynamicsById[did]}'
-              '</subtype></Dynamic>');
+        if (_dynamicsById[did] case final dynamic?) {
+          out.writeln('          ${_dynamicElement(dynamic)}');
         }
         // ⚠️ Voice-level spanners are SIBLINGS of `<Chord>`/`<Rest>` in real
         // MuseScore, not children. Writing them inside the element produced
