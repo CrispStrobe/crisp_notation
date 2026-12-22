@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read and write ABC quarter-tone accidentals (`^/`, `_/`, `^3/2`, `_3/2`)
+  as microtonal pitches, carried through the bar like other accidentals.
 - Read `score-timewise` MusicXML by pivoting it to the partwise layout.
 - Read and write feathered beams as MusicXML `<beam fan>`. MusicXML
   keeps the direction only, so the counts come back as one to four beams.

@@ -1,0 +1,84 @@
+// The tail of ABC 2.1 toward abcjs parity: microtones, spacers and invisible
+// rests, the invisible bar, redefinable symbols and macros, emphasis.
+
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+import 'package:test/test.dart';
+
+List<NoteElement> _notesOf(Score s) => [
+      for (final m in s.measures)
+        for (final e in m.elements)
+          if (e is NoteElement) e,
+    ];
+
+Score _abc(String body, {String header = ''}) =>
+    scoreFromAbc('X:1\nT:t\nM:4/4\nL:1/4\n${header}K:C\n$body\n');
+
+void main() {
+  group('microtones', () {
+    test('^/ _/ ^3/2 _3/2 read as quarter-tone accidentals', () {
+      final notes = _notesOf(_abc('^/c _/d ^3/2e _3/2f |'));
+      expect([
+        for (final n in notes) n.pitches.single.microtone
+      ], [
+        MicrotonalAccidental.halfSharp,
+        MicrotonalAccidental.halfFlat,
+        MicrotonalAccidental.sesquiSharp,
+        MicrotonalAccidental.sesquiFlat,
+      ]);
+      // The microtone fully describes the alteration.
+      expect(notes.every((n) => n.pitches.single.alter == 0), isTrue);
+      expect(notes.first.pitches.single.step, Step.c);
+      expect(notes.first.pitches.single.octave, 5);
+      expect(notes.first.duration, const NoteDuration(DurationBase.quarter));
+    });
+
+    test('^1/2 is the long form of ^/', () {
+      final note = _notesOf(_abc('^1/2c z3 |')).single;
+      expect(note.pitches.single.microtone, MicrotonalAccidental.halfSharp);
+    });
+
+    test('a microtone carries through the bar, not past the barline', () {
+      final notes = _notesOf(_abc('^/c c =c c | c z3 |'));
+      expect([
+        for (final n in notes) n.pitches.single.microtone
+      ], [
+        MicrotonalAccidental.halfSharp,
+        MicrotonalAccidental.halfSharp,
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    test('a microtone in a chord and a grace note', () {
+      final notes = _notesOf(_abc('{_/B}[C^/E] z3 |'));
+      expect(notes.first.graceNotes.single.microtone,
+          MicrotonalAccidental.halfFlat);
+      expect(
+          notes.first.pitches.last.microtone, MicrotonalAccidental.halfSharp);
+      expect(notes.first.pitches.first.microtone, isNull);
+    });
+
+    test('round-trips through the writer', () {
+      final score = _abc('^/c c _3/2B ^c | _/D [^3/2E=G] {^/A}G2 |');
+      final abc = scoreToAbc(score);
+      expect(abc, contains('^/c'));
+      expect(abc, contains('_3/2B'));
+      expect(abc, contains('^3/2E'));
+      final back = scoreFromAbc(abc);
+      List<Pitch> pitches(Score s) => [
+            for (final n in _notesOf(s)) ...[...n.graceNotes, ...n.pitches]
+          ];
+      expect(pitches(back), pitches(score));
+    });
+
+    test('the writer restates a semitone sign after a microtone', () {
+      // ^/c then ^c in one bar: the second is a different pitch, so its sign
+      // must be written even though both are "sharp" in spirit.
+      final score = _abc('^/c ^c c z |');
+      final back = scoreFromAbc(scoreToAbc(score));
+      expect([for (final n in _notesOf(back)) n.pitches.single],
+          [for (final n in _notesOf(score)) n.pitches.single]);
+    });
+  });
+}

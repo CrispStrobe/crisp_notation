@@ -259,7 +259,7 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
           i: slices.length - 1,
     };
 
-    final acc = <String, int>{}; // measure accidental state, by letter
+    final acc = <String, int>{}; // accidental state in cents, by letter
     for (var i = 0; i < measure.elements.length; i++) {
       final element = measure.elements[i];
       final slices = tempoSlices[i] ??
@@ -610,22 +610,38 @@ String _noteToken(Pitch pitch, Map<String, int> acc, KeySignature key) {
   final keyAlter =
       key.alteredSteps.contains(pitch.step) ? (key.fifths >= 0 ? 1 : -1) : 0;
   // The running accidental carries only to the same pitch in the same octave
-  // (ABC 2.1); the key signature still applies per letter.
+  // (ABC 2.1); the key signature still applies per letter. Both are kept in
+  // cents from the natural note, so a quarter-tone carries like a sharp.
   final accKey = '$letter${pitch.octave}';
-  final effective = acc[accKey] ?? keyAlter;
+  final effective = acc[accKey] ?? keyAlter * 100;
+  final cents = _accidentalCents(pitch);
   var prefix = '';
-  if (pitch.alter != effective) {
-    prefix = switch (pitch.alter) {
-      2 => '^^',
-      1 => '^',
-      0 => '=',
-      -1 => '_',
-      _ => '__',
-    };
-    acc[accKey] = pitch.alter;
+  if (cents != effective) {
+    prefix = _accidentalPrefix(pitch);
+    acc[accKey] = cents;
   }
   return '$prefix${_octaveLetter(pitch)}';
 }
+
+/// [pitch]'s alteration in cents from its natural note: a semitone sign is
+/// 100, a quarter-tone 50 (the reader keeps the same running state).
+int _accidentalCents(Pitch pitch) => pitch.alter * 100 + pitch.centsOffset;
+
+/// The explicit ABC accidental for [pitch], including the ABC 2.1 microtone
+/// forms `^/` `_/` (quarter-tone) and `^3/2` `_3/2` (three quarter-tones).
+String _accidentalPrefix(Pitch pitch) => switch (pitch.microtone) {
+      MicrotonalAccidental.halfSharp => '^/',
+      MicrotonalAccidental.halfFlat => '_/',
+      MicrotonalAccidental.sesquiSharp => '^3/2',
+      MicrotonalAccidental.sesquiFlat => '_3/2',
+      null => switch (pitch.alter) {
+          2 => '^^',
+          1 => '^',
+          0 => '=',
+          -1 => '_',
+          _ => '__',
+        },
+    };
 
 /// The pitch as a bare octave letter with an always-explicit accidental
 /// (for grace notes).
@@ -637,14 +653,8 @@ String _noteToken(Pitch pitch, Map<String, int> acc, KeySignature key) {
 /// [acc] untouched meant the writer thought the C was still natural and emitted
 /// no natural sign, so the pitch changed on read-back.
 String _bareNote(Pitch pitch, Map<String, int> acc) {
-  final prefix = switch (pitch.alter) {
-    2 => '^^',
-    1 => '^',
-    0 => '=',
-    -1 => '_',
-    _ => '__',
-  };
-  acc['${_letter(pitch.step)}${pitch.octave}'] = pitch.alter;
+  final prefix = _accidentalPrefix(pitch);
+  acc['${_letter(pitch.step)}${pitch.octave}'] = _accidentalCents(pitch);
   return '$prefix${_octaveLetter(pitch)}';
 }
 

@@ -3,7 +3,8 @@
 /// ABC is a plain-text music format widespread for folk and traditional tunes.
 /// This reads a broad slice of ABC 2.1 into a crisp_notation [Score] (pure Dart,
 /// web-safe): the `M`/`L`/`K` header, then a tune body of pitched notes
-/// (accidentals from the key + in-measure state, octave marks, `L`-relative and
+/// (accidentals from the key + in-measure state, quarter-tone microtones
+/// `^/`/`_3/2`, octave marks, `L`-relative and
 /// fractional lengths), rests, chords, broken rhythm (`>`/`<`), ties, tuplets,
 /// slurs, grace notes (incl. `{/…}`), decorations (`!…!` and shorthand
 /// `. ~ H T M P u v` → articulations / ornaments / dynamics / bowing), navigation
@@ -671,6 +672,8 @@ class _AbcBody {
   Ornament? _pendingOrnament;
   DynamicLevel? _pendingDynamic;
   final List<DynamicMarking> dynamics = [];
+
+  /// Running accidentals in the bar, keyed by letter + octave, in cents.
   final Map<String, int> _measureAccidentals = {};
 
   // Broken rhythm: multiply the next note's duration by this, once.
@@ -1384,14 +1387,39 @@ class _AbcBody {
   Pitch? _readPitch({Iterable<Pitch> incomingTies = const []}) {
     var alter = 0;
     var explicit = false;
+    var signs = 0;
     while (_pos < src.length && '^_='.contains(src[_pos])) {
       explicit = true;
+      signs++;
       alter += switch (src[_pos]) {
         '^' => 1,
         '_' => -1,
         _ => -alter,
       };
       _pos++;
+    }
+    // ABC 2.1 §4.3 microtones: a single `^`/`_` followed by a fraction of a
+    // semitone — `^/` (= `^1/2`) a quarter-tone sharp, `_3/2` three
+    // quarter-tones flat. No note letter can follow an accidental's digits
+    // otherwise, so the fraction is unambiguous.
+    MicrotonalAccidental? microtone;
+    if (signs == 1 && alter != 0) {
+      final fraction = RegExp(r'(\d*)/(\d*)').matchAsPrefix(src, _pos);
+      if (fraction != null) {
+        _pos = fraction.end;
+        final num = int.tryParse(fraction[1]!) ?? 1;
+        final den = int.tryParse(fraction[2]!) ?? 2;
+        // Only the quarter-tone steps the model holds; any other fraction
+        // keeps the plain semitone sign rather than inventing a tuning.
+        microtone = switch ((num * 2 == den, num * 2 == den * 3, alter > 0)) {
+          (true, _, true) => MicrotonalAccidental.halfSharp,
+          (true, _, false) => MicrotonalAccidental.halfFlat,
+          (_, true, true) => MicrotonalAccidental.sesquiSharp,
+          (_, true, false) => MicrotonalAccidental.sesquiFlat,
+          _ => null,
+        };
+        if (microtone != null) alter = 0;
+      }
     }
     if (_pos >= src.length) return null;
     final letter = src[_pos];
@@ -1413,17 +1441,29 @@ class _AbcBody {
     // does not sharpen a later `c,`.
     final accKey = '$upper$octave';
     if (explicit) {
-      _measureAccidentals[accKey] = alter;
+      _measureAccidentals[accKey] = _centsOf(alter, microtone);
     } else {
       // An accidental on a tied pitch continues across the barline for that
       // pitch alone. It does not set the accidental for the rest of the bar.
       final tied = incomingTies
           .where((p) => p.step == step && p.octave == octave)
           .firstOrNull;
-      alter = tied?.alter ?? _measureAccidentals[accKey] ?? _keyAlter(step);
+      final cents = tied != null
+          ? _centsOf(tied.alter, tied.microtone)
+          : _measureAccidentals[accKey] ?? _keyAlter(step) * 100;
+      microtone = MicrotonalAccidental.values
+          .where((m) => m.cents == cents)
+          .firstOrNull;
+      alter = microtone == null ? cents ~/ 100 : 0;
     }
-    return Pitch(step, alter: alter, octave: octave);
+    return Pitch(step, alter: alter, octave: octave, microtone: microtone);
   }
+
+  /// The running accidental state of a pitch, in cents from its natural note
+  /// (a semitone sign is 100, a quarter-tone 50), so a microtone carries
+  /// through the bar like any other accidental.
+  static int _centsOf(int alter, MicrotonalAccidental? microtone) =>
+      alter * 100 + (microtone?.cents ?? 0);
 
   int _keyAlter(Step step) {
     if (!key.alteredSteps.contains(step)) return 0;
