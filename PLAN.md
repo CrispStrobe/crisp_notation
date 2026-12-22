@@ -70,8 +70,10 @@ maintainer decision · `[blocked]` on something outside this repo.
   layout settings; write them back. `[mid]`
 - **B2 `score-timewise` MusicXML** — pivot measure-first files into the
   partwise reader. `[cheap]`
-- **B3 Feathered beams and forced beam slants in a codec** — carried by no
-  codec today; MusicXML `<beam fan>` and MEI `@fan`/`@slope`. `[cheap]`
+- **B3 Beam shape in MEI** — feathered beams (`<beam form="acc|rit">`) and
+  forced slants (`@slope`) need the MEI writer to emit `<beam>` groups at
+  all and the reader to keep them; MusicXML has fans only, no slant.
+  `[mid]`
 - **B4 Repeat tail** — repeat re-expansion after a D.C./D.S. return, and a
   volta that is also an inner repeat start. LilyPond and MEI export of
   `Measure.repeatTimes`. `[mid]`

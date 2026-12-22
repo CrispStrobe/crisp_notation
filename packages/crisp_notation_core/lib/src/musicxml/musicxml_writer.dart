@@ -731,11 +731,12 @@ class _PartWriter {
 
   /// Each note's primary `<beam>` value when the score states its beams:
   /// `begin`, `continue` or `end` along every stated group (and every beam
-  /// over a barline), so a reader beams the same notes. Notes of no group
-  /// carry none.
+  /// over a barline), so a reader beams the same notes. A feathered beam is
+  /// written whether or not the score states its other beams. Notes of no
+  /// group carry none.
   late final Map<String, String> _beamOf = () {
     final beamOf = <String, String>{};
-    if (!score.beamsExplicit) return beamOf;
+    if (!score.beamsExplicit && score.featheredBeams.isEmpty) return beamOf;
     final orderOf = <String, (int, int)>{}; // id → (voice, position)
     final byVoice = <List<String>>[[], [], [], []];
     for (final measure in score.measures) {
@@ -749,8 +750,11 @@ class _PartWriter {
       }
     }
     for (final (startId, endId) in [
-      for (final span in score.beamSpans) (span.startId, span.endId),
-      for (final beam in score.crossMeasureBeams) (beam.startId, beam.endId),
+      if (score.beamsExplicit) ...[
+        for (final span in score.beamSpans) (span.startId, span.endId),
+        for (final beam in score.crossMeasureBeams) (beam.startId, beam.endId),
+      ],
+      for (final fan in score.featheredBeams) (fan.startId, fan.endId),
     ]) {
       final start = orderOf[startId], end = orderOf[endId];
       if (start == null || end == null || start.$1 != end.$1) continue;
@@ -763,6 +767,13 @@ class _PartWriter {
     }
     return beamOf;
   }();
+
+  /// The `fan` of each feathered beam's first note: `accel` when its beams
+  /// spread out, `rit` when they close in. MusicXML keeps only the direction.
+  late final Map<String, String> _fanOf = {
+    for (final fan in score.featheredBeams)
+      fan.startId: fan.endBeams > fan.beginBeams ? 'accel' : 'rit',
+  };
 
   late final Map<String, List<Lyric>> _lyricsById = () {
     final map = <String, List<Lyric>>{};
@@ -1439,7 +1450,11 @@ class _PartWriter {
           final head = _noteheadName(element.noteheadForPitch(p));
           if (head != null) out.write('<notehead>$head</notehead>');
           if (_beamOf[id] case final beam? when p == 0) {
-            out.write('<beam number="1">$beam</beam>');
+            final fan = switch (_fanOf[id]) {
+              final f? when beam == 'begin' => ' fan="$f"',
+              _ => '',
+            };
+            out.write('<beam number="1"$fan>$beam</beam>');
           }
           final technicalMarks = [
             ..._fingeringTags(element.fingeringsForPitch(p)),

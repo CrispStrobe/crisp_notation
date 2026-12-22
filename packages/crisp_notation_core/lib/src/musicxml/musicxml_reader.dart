@@ -868,13 +868,27 @@ class _PartReader {
   final _openBeam = <int, (String, int, String, int)>{};
   var _statesBeams = false;
 
+  /// Feathered beams (`<beam fan="accel">` / `"rit"` on a group's first
+  /// note), and per voice the fan of the stretch still open.
+  final _featheredBeams = <FeatheredBeam>[];
+  final _openFan = <int, String>{};
+
   /// Ends [voice]'s open beam stretch. One reaching back over a barline is a
   /// [CrossMeasureBeam] (voice 1 only, which is where layout draws those).
   void _closeBeam(int voice) {
     final open = _openBeam.remove(voice);
+    final fan = _openFan.remove(voice);
     if (open == null) return;
     final (first, firstBar, last, lastBar) = open;
     if (first == last) return;
+    if (fan != null && firstBar == lastBar) {
+      // MusicXML states only the direction; the counts are the model's
+      // default fan, one beam to four.
+      _featheredBeams.add(fan == 'accel'
+          ? FeatheredBeam(first, last)
+          : FeatheredBeam(first, last, beginBeams: 4, endBeams: 1));
+      return;
+    }
     if (firstBar == lastBar) {
       _beamSpans.add(BeamSpan(first, last));
     } else if (voice == 0) {
@@ -888,20 +902,22 @@ class _PartReader {
   /// note of the voice that carries no beam.
   void _readBeam(XmlNode note, String id, int voice) {
     final beams = note.childrenNamed('beam');
-    if (beams.isNotEmpty) _statesBeams = true;
     // The primary beam, else the first one stated: a Dolet export for
     // Sibelius can open a group with only its secondary beams.
-    final primary = (beams
-                .where((b) => (b.attributes['number'] ?? '1') == '1')
-                .firstOrNull ??
-            beams.firstOrNull)
-        ?.text
-        .trim();
+    final primaryNode = beams
+            .where((b) => (b.attributes['number'] ?? '1') == '1')
+            .firstOrNull ??
+        beams.firstOrNull;
+    final primary = primaryNode?.text.trim();
     final bar = _measures.length;
     switch (primary) {
       case 'begin':
         _closeBeam(voice);
         _openBeam[voice] = (id, bar, id, bar);
+        if (primaryNode!.attributes['fan'] case final f?
+            when f == 'accel' || f == 'rit') {
+          _openFan[voice] = f;
+        }
       case 'continue' || 'end':
         final open = _openBeam[voice];
         _openBeam[voice] =
@@ -911,6 +927,11 @@ class _PartReader {
         // No beam (or only a hook): the voice's open stretch ends before it.
         _closeBeam(voice);
     }
+    // A feathered group alone does not mean the part states its beams: an
+    // exporter that leaves beaming to the reader still writes the fan.
+    final inFan = _openFan.containsKey(voice) ||
+        (primary == 'end' && _featheredBeams.lastOrNull?.endId == id);
+    if (beams.isNotEmpty && !inFan) _statesBeams = true;
   }
 
   /// The ending (volta) number still open after the last bar read: an
@@ -1228,6 +1249,7 @@ class _PartReader {
       beamSpans: _beamSpans,
       crossMeasureBeams: _crossBeams,
       beamsExplicit: _statesBeams,
+      featheredBeams: _featheredBeams,
       trillExtensions: _trillExtensions,
       pedals: _pedals,
       jazzMarks: _jazzMarks,

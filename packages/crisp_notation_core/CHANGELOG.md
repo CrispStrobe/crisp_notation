@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read and write feathered beams as MusicXML `<beam fan>`. MusicXML
+  keeps the direction only, so the counts come back as one to four beams.
 - Name hexachords by their Forte numbers (`6-1` … `6-Z50`) in
   `forteNumber`, which returned null for every six-note set.
 - Play a repeated section more than twice with `Measure.repeatTimes`,

@@ -109,4 +109,45 @@ void main() {
       expect(up.featheredBeams, const [FeatheredBeam('e0', 'e7')]);
     });
   });
+
+  group('MusicXML', () {
+    test('writes the fan on the group and leaves other notes to the reader',
+        () {
+      final xml = scoreToMusicXml(feathered([
+        const FeatheredBeam('e0', 'e3'),
+      ]));
+      expect(xml, contains('<beam number="1" fan="accel">begin</beam>'));
+      expect('<beam '.allMatches(xml).length, 4);
+    });
+
+    test('reads accel and rit fans back as feathered beams', () {
+      const beams = [
+        FeatheredBeam('e0', 'e3'),
+        FeatheredBeam('e4', 'e7', beginBeams: 4, endBeams: 1),
+      ];
+      final back = scoreFromMusicXml(scoreToMusicXml(feathered(beams)));
+      expect(back.featheredBeams, beams);
+      // The fan alone does not switch the part to stated beaming.
+      expect(back.beamsExplicit, isFalse);
+    });
+
+    test('keeps only the direction of other beam counts', () {
+      final back = scoreFromMusicXml(scoreToMusicXml(feathered([
+        const FeatheredBeam('e0', 'e3', beginBeams: 2, endBeams: 3),
+      ])));
+      expect(back.featheredBeams, [const FeatheredBeam('e0', 'e3')]);
+    });
+
+    test('a fan inside a part that states its beams', () {
+      final base = feathered([const FeatheredBeam('e0', 'e3')]);
+      final score = base.copyWith(
+        beamsExplicit: true,
+        beamSpans: [const BeamSpan('e4', 'e7')],
+      );
+      final back = scoreFromMusicXml(scoreToMusicXml(score));
+      expect(back.featheredBeams, [const FeatheredBeam('e0', 'e3')]);
+      expect(back.beamsExplicit, isTrue);
+      expect(back.beamSpans, [const BeamSpan('e4', 'e7')]);
+    });
+  });
 }
