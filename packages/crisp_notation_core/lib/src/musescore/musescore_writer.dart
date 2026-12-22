@@ -681,7 +681,9 @@ class _MscxWriter {
     out.writeln('      <Measure$len>');
     // Repeats are Measure-level flags in mscx.
     if (measure.startRepeat) out.writeln('        <startRepeat/>');
-    if (measure.endRepeat) out.writeln('        <endRepeat>2</endRepeat>');
+    if (measure.endRepeat) {
+      out.writeln('        <endRepeat>${measure.repeatTimes ?? 2}</endRepeat>');
+    }
     // Navigation rides a Measure-level <Marker>; @subtype carries the model's
     // own name so every variant (incl. the compound al-fine/al-coda forms)
     // round-trips (the simple segno/coda/fine subtypes match mscx's own).

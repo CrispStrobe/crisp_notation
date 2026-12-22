@@ -260,6 +260,13 @@ class Measure {
   /// Whether an end-repeat barline (`:|`) closes this measure.
   final bool endRepeat;
 
+  /// How many times the section closed by this bar's [endRepeat] is played
+  /// in all, when more than the usual twice ("play 3 times": MusicXML
+  /// `<repeat times="3">`, LilyPond `\repeat volta 3`), or null for the
+  /// default. Endings that name later passes can raise the count further;
+  /// see `playbackTimeline`.
+  final int? repeatTimes;
+
   /// Volta (ending) number drawn as a bracket over this measure, or null.
   /// For an ending taken on several passes ("1, 2.") it is the first of
   /// [voltaNumbers].
@@ -335,6 +342,7 @@ class Measure {
     this.inlineTempos = const [],
     this.startRepeat = false,
     this.endRepeat = false,
+    this.repeatTimes,
     this.volta,
     this.voltaNumbers = const [],
     this.voltaText,
@@ -347,6 +355,8 @@ class Measure {
     this.pickup = false,
     this.actualDuration,
   })  : assert(volta == null || volta >= 1, 'volta must be >= 1'),
+        assert(repeatTimes == null || repeatTimes >= 2,
+            'repeatTimes must be >= 2'),
         assert(multiRest == null || multiRest >= 2, 'multiRest must be >= 2'),
         // Its rest may stay as an anchor for marks; it must hold no notes,
         // which the readers ensure (a const constructor cannot check that).
@@ -376,6 +386,7 @@ class Measure {
     List<InlineTempoChange>? inlineTempos,
     bool? startRepeat,
     bool? endRepeat,
+    int? repeatTimes,
     int? volta,
     List<int>? voltaNumbers,
     String? voltaText,
@@ -402,6 +413,7 @@ class Measure {
         inlineTempos: inlineTempos ?? this.inlineTempos,
         startRepeat: startRepeat ?? this.startRepeat,
         endRepeat: endRepeat ?? this.endRepeat,
+        repeatTimes: repeatTimes ?? this.repeatTimes,
         volta: volta ?? this.volta,
         voltaNumbers: voltaNumbers ?? this.voltaNumbers,
         voltaText: voltaText ?? this.voltaText,
@@ -535,6 +547,7 @@ class Measure {
       listEquals(other.inlineTempos, inlineTempos) &&
       other.startRepeat == startRepeat &&
       other.endRepeat == endRepeat &&
+      other.repeatTimes == repeatTimes &&
       other.volta == volta &&
       listEquals(other.voltaNumbers, voltaNumbers) &&
       other.voltaText == voltaText &&
@@ -560,7 +573,7 @@ class Measure {
       timeChange,
       Object.hash(tempoChange, Object.hashAll(inlineTempos)),
       startRepeat,
-      endRepeat,
+      Object.hash(endRepeat, repeatTimes),
       Object.hash(
         volta,
         Object.hashAll(voltaNumbers),

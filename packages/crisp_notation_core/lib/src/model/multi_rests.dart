@@ -95,6 +95,7 @@ extension MultiRests on Score {
           voltaContinued: first.voltaContinued,
           multiRest: count,
           endRepeat: last.endRepeat,
+          repeatTimes: last.repeatTimes,
           barline: last.barline,
         ));
       }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Play a repeated section more than twice with `Measure.repeatTimes`,
+  read and written as MusicXML `<repeat times>` and MuseScore
+  `<endRepeat>`, and read from LilyPond `\repeat volta N`.
 - Preserve per-pitch string assignments through MusicXML and use them
   when rendering tablature with the selected tuning.
 - Import and export MusicXML chord frames with fret positions, fingering,

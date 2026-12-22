@@ -72,10 +72,9 @@ maintainer decision · `[blocked]` on something outside this repo.
   partwise reader. `[cheap]`
 - **B3 Feathered beams and forced beam slants in a codec** — carried by no
   codec today; MusicXML `<beam fan>` and MEI `@fan`/`@slope`. `[cheap]`
-- **B4 Repeat-count model** — `:|` with `times="3"` (MusicXML `<repeat
-  times>`, LilyPond `\repeat volta 3`, MEI) in the model and
-  `playbackTimeline`; plus repeat re-expansion after a D.C./D.S. return and
-  a volta that is also an inner repeat start. `[mid]`
+- **B4 Repeat tail** — repeat re-expansion after a D.C./D.S. return, and a
+  volta that is also an inner repeat start. LilyPond and MEI export of
+  `Measure.repeatTimes`. `[mid]`
 - **B5 ABC tail** — spacer `y`; invisible rest `x` (imports visible);
   invisible bar `[|]`; microtones `^/` `_/` `^3/2` → `Pitch.microtone`;
   `U:` redefinable symbols, `m:` macros, `W:` unaligned words; `P:AABB`

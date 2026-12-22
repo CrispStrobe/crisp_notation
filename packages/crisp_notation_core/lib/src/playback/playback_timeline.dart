@@ -519,15 +519,18 @@ class _RepeatFrame {
   int get pass => _passes - jumpsLeft;
 }
 
-/// How many times the repeat whose body starts at [start] is played: twice,
-/// or as often as the highest pass its endings name — an ending marked
-/// "1., 2." followed by "3." plays the body three times.
+/// How many times the repeat whose body starts at [start] is played: the
+/// closing bar's [Measure.repeatTimes] (twice by default), or as often as
+/// the highest pass its endings name — an ending marked "1., 2." followed by
+/// "3." plays the body three times.
 int _repeatPasses(List<Measure> measures, int start) {
   var end = start;
   while (end < measures.length && !measures[end].endRepeat) {
     end++;
   }
-  if (end >= measures.length || measures[end].volta == null) return 2;
+  if (end >= measures.length) return 2;
+  final times = measures[end].repeatTimes ?? 2;
+  if (measures[end].volta == null) return times;
   // The run of endings around that `:|`: back to its first ending, then on
   // through the later ones (which may close with `:|` of their own).
   var first = end;
@@ -540,7 +543,7 @@ int _repeatPasses(List<Measure> measures, int start) {
       !measures[last + 1].startRepeat) {
     last++;
   }
-  var passes = 2;
+  var passes = times;
   for (var k = first; k <= last; k++) {
     for (final pass in measures[k].voltaPasses) {
       passes = max(passes, pass);

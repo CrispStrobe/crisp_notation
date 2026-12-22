@@ -1621,6 +1621,10 @@ class _LilyPondReader {
   /// [multiPartFromLilyPond] hands this to staves that never state it.
   (TimeSignature, Fraction)? _leadingPickup;
   bool _pendingEndRepeat = false;
+
+  /// The play count of the `\repeat volta` closing at [_pendingEndRepeat],
+  /// when more than twice.
+  int? _pendingRepeatTimes;
   bool _pendingStartRepeat = false;
   bool _startRepeatHere = false;
 
@@ -2783,7 +2787,11 @@ class _LilyPondReader {
               _pendingStartRepeat = true; // mid-bar: the nearest barline
             }
             _processNodes([body]);
-            if (alts.isEmpty) _pendingEndRepeat = true;
+            if (alts.isEmpty) {
+              _pendingEndRepeat = true;
+              // Endings carry the count themselves; a bare body needs it.
+              if (count > 2) _pendingRepeatTimes = count;
+            }
             final endings = _alternativeEndings(count, alts, statedPasses);
             for (var k = 0; k < alts.length; k++) {
               _closeIfFull();
@@ -4657,6 +4665,7 @@ class _LilyPondReader {
       inlineClefs: List.from(_pendingInlineClefs),
       barline: _pendingBarline ?? BarlineStyle.normal,
       endRepeat: _pendingEndRepeat,
+      repeatTimes: _pendingEndRepeat ? _pendingRepeatTimes : null,
       startRepeat: _startRepeatHere,
       pickup: _pendingPickup,
     ));
@@ -4667,6 +4676,7 @@ class _LilyPondReader {
     _pendingInlineClefs.clear();
     _pendingBarline = null;
     _pendingEndRepeat = false;
+    _pendingRepeatTimes = null;
     _pendingPickup = false;
     _startRepeatHere = _pendingStartRepeat;
     _pendingStartRepeat = false;

@@ -80,6 +80,7 @@ extension PartialStaves on MultiPartScore {
           inlineTempos: m.inlineTempos,
           startRepeat: m.startRepeat,
           endRepeat: m.endRepeat,
+          repeatTimes: m.repeatTimes,
           volta: m.volta,
           voltaNumbers: m.voltaNumbers,
           voltaText: m.voltaText,

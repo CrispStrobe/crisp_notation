@@ -977,6 +977,7 @@ Score _slice(
         inlineTempos: measure.inlineTempos,
         startRepeat: measure.startRepeat,
         endRepeat: measure.endRepeat,
+        repeatTimes: measure.repeatTimes,
         volta: measure.volta,
         voltaNumbers: measure.voltaNumbers,
         voltaText: measure.voltaText,

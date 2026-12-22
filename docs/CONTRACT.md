@@ -461,7 +461,11 @@ CrispEmbed engine to recognize the image first. See the [OMR guide](OMR.md).
 
 `playbackTimeline` emits note and rest events with an element ID, start,
 duration, and measure. The timeline expands repeat passes and navigation by
-default. Set `expandRepeats: false` for document order. Use
+default. A section closed by an end repeat plays twice, or
+`Measure.repeatTimes` times when set; endings that name a later pass raise
+the count further. MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
+LilyPond `\repeat volta N` carry the count; LilyPond and MEI export do not.
+Set `expandRepeats: false` for document order. Use
 `playbackSchedule` to obtain the timeline and a tempo map with the same
 measure visits. The map applies `Measure.tempoChange` at each barline and
 `Measure.inlineTempos` at their offsets in whole notes from the start of

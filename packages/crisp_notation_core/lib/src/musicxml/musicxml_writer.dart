@@ -1128,8 +1128,12 @@ class _PartWriter {
       out.writeln(barRest);
     }
     if (measure.endRepeat) {
+      final times = switch (measure.repeatTimes) {
+        final n? => ' times="$n"',
+        null => '',
+      };
       out.writeln('      <barline location="right">'
-          '$voltaStop<repeat direction="backward"/></barline>');
+          '$voltaStop<repeat direction="backward"$times/></barline>');
     } else {
       final barStyle = switch (measure.barline) {
         BarlineStyle.normal => null,

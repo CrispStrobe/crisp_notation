@@ -1584,6 +1584,12 @@ class _StaffReader {
       pickup: pickup,
       startRepeat: measureNode.child('startRepeat') != null,
       endRepeat: measureNode.child('endRepeat') != null,
+      // `<endRepeat>3</endRepeat>`: the section's total play count.
+      repeatTimes: switch (
+          int.tryParse(measureNode.child('endRepeat')?.text.trim() ?? '')) {
+        final n? when n > 2 => n,
+        _ => null,
+      },
       barline: _mscxBarlineOf(measureNode),
       navigation:
           _navMarks[measureNode.child('Marker')?.childText('subtype') ?? ''],

@@ -129,6 +129,7 @@ Score _withGlobalDirections(
         inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
+        repeatTimes: m.repeatTimes,
         volta: m.volta,
         voltaNumbers: m.voltaNumbers,
         voltaText: m.voltaText,
@@ -1053,6 +1054,7 @@ class _PartReader {
         inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: last.endRepeat,
+        repeatTimes: last.repeatTimes,
         volta: m.volta,
         voltaNumbers: m.voltaNumbers,
         voltaText: m.voltaText,
@@ -1121,6 +1123,7 @@ class _PartReader {
         inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
+        repeatTimes: m.repeatTimes,
         volta: m.volta,
         voltaNumbers: m.voltaNumbers,
         voltaText: m.voltaText,
@@ -1147,6 +1150,7 @@ class _PartReader {
         inlineTempos: m.inlineTempos,
         startRepeat: m.startRepeat,
         endRepeat: m.endRepeat,
+        repeatTimes: m.repeatTimes,
         volta: m.volta,
         voltaNumbers: m.voltaNumbers,
         voltaText: m.voltaText,
@@ -1417,6 +1421,7 @@ class _PartReader {
     final inlineTempos = <Fraction, Tempo>{};
     var startRepeat = false;
     var endRepeat = false;
+    int? repeatTimes;
     var barline = BarlineStyle.normal;
     // A bar inside an ending opened earlier carries its number too, unless
     // it opens a new repeated section.
@@ -1769,6 +1774,9 @@ class _PartReader {
               startRepeat = true;
             } else if (repeat.attributes['direction'] == 'backward') {
               endRepeat = true;
+              // `times` counts every play of the section; 2 is the default.
+              final times = int.tryParse(repeat.attributes['times'] ?? '');
+              if (times != null && times > 2) repeatTimes = times;
             }
           }
           final ending = node.child('ending');
@@ -2409,6 +2417,7 @@ class _PartReader {
         ],
         startRepeat: startRepeat,
         endRepeat: endRepeat,
+        repeatTimes: repeatTimes,
         volta: volta,
         voltaNumbers: volta == null ? const [] : voltaNumbers,
         voltaText: volta == null ? null : voltaText,
