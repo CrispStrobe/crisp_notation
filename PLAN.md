@@ -55,9 +55,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **A4 Page spacers and text frames** (2.5 tail) — extra vertical space
   between given systems and free text blocks between systems (the title
   block exists; arbitrary frames do not). `[mid]`
-- **A5 Measure-number overrides** (2.7 tail) — per-measure number override
-  and section reset (e.g. restart at 1 after a double bar); feed MusicXML
-  `<measure number>` text and MEI `@n`. `[cheap]`
+- **A5 Measure numbers in MuseScore** — `<noOffset>`/`<irregular>` into
+  `Measure.number`. `[cheap]`
 - **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
   alignment across staves when multi-voice staves carry accidentals. `[mid]`
 - **A7 Vendor a second SMuFL `.otf`** (1.3 tail) — ~1 MB asset; licensing is
@@ -115,7 +114,12 @@ maintainer decision · `[blocked]` on something outside this repo.
 Confirmed defects with a located cause. Anything unverified belongs in a
 lane above, not here.
 
-None open.
+- **System-start bar numbers ignore pickups and `Measure.number`.** They
+  are drawn as `system.firstMeasure + 1` in `svg_export.dart`,
+  `pdf_export.dart`, `png_export.dart`, `multi_system_view.dart`,
+  `multi_part_view.dart` and `interactive_grand_staff_view.dart`, not from
+  `Score.barNumberAt`, so after a pickup every system's number is one too
+  high. (Verified by reading those six sites, 2026-12-22.)
 
 ---
 
