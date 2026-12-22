@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Read and write ABC lyric verses: `w:` lines straight after one another are
+  successive verses (as abcjs and abcm2ps read them), and the writer
+  writes one per verse. Every `w:` line flowed into verse 1, and only verse
+  1 was written.
 - Read and write Humdrum barline styles: heavy (`=!`), heavy-light
   (`=!|`), dotted (`="`), short (`='`) and tick (`` =` ``); kern wrote them
   as plain bars. Humdrum has no dashed barline.

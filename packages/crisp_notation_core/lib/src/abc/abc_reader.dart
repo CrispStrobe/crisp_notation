@@ -147,7 +147,9 @@ class _Tune {
   final Map<String, KeySignature> voiceKeys;
   final Map<String, TimeSignature?> voiceMeters;
   final Map<String, StringBuffer> bodies;
-  final Map<String, List<String>> lyrics;
+
+  /// Each voice's `w:` lines with the verse they sing.
+  final Map<String, List<(int, String)>> lyrics;
 
   /// Per-voice `s:` symbol lines (decorations / chord symbols aligned to notes).
   final Map<String, List<String>> symbols;
@@ -303,7 +305,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   final voiceKeys = <String, KeySignature>{};
   final voiceMeters = <String, TimeSignature?>{};
   final bodies = <String, StringBuffer>{};
-  final lyrics = <String, List<String>>{};
+  final lyrics = <String, List<(int, String)>>{};
   final symbols = <String, List<String>>{};
   // `U:` symbol definitions from the header, and `m:` macros in force.
   final userSymbols = <String, String>{};
@@ -321,7 +323,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     for (final value in bodyUserSymbols) {
       bodies[id]!.write('[U:$value]');
     }
-    lyrics[id] = <String>[];
+    lyrics[id] = <(int, String)>[];
     symbols[id] = <String>[];
     if (leadingTempo.isNotEmpty) {
       bodies[id]!.write(leadingTempo);
@@ -355,11 +357,17 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   //
   // `scoreFromAbc` is documented as reading a tune, so it reads the FIRST one.
   var xSeen = -1;
+  String? lyricVoice; // the voice of the `w:` line just read, if any
+  var lyricVerse = 0;
   for (final raw in abc.split('\n')) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('%')) continue;
     final isField =
         line.length >= 2 && line[1] == ':' && _isFieldLetter(line[0]);
+    // `w:` lines straight after one another under the same music are its
+    // successive verses (ABC 2.1, as abcjs and abcm2ps read them); anything
+    // else between them starts again at verse 1.
+    if (!(isField && line[0] == 'w')) lyricVoice = null;
     if (isField && line[0] == 'X') {
       xSeen++;
       if (xSeen > tune) break; // the tune after the wanted one starts here
@@ -417,7 +425,10 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     if (isField) {
       final value = _stripComment(line.substring(2)).trim();
       if (line[0] == 'w') {
-        lyrics[active()]!.add(value);
+        final voice = active();
+        lyricVerse = lyricVoice == voice ? lyricVerse + 1 : 1;
+        lyricVoice = voice;
+        lyrics[voice]!.add((lyricVerse, value));
       } else if (line[0] == 'W') {
         // ⚠️ `W:` is NOT `w:`. Lowercase aligns syllables to notes; UPPERCASE
         // is the words as a block, printed after the tune and deliberately
@@ -2036,9 +2047,20 @@ List<Measure> _mergeDecorations(
   ];
 }
 
-List<Lyric> _alignLyrics(List<String> lines, List<String> noteOrder) {
+List<Lyric> _alignLyrics(List<(int, String)> lines, List<String> noteOrder) {
+  final verses = {for (final (v, _) in lines) v}.toList()..sort();
+  return [
+    for (final verse in verses)
+      ..._alignVerse([
+        for (final (v, line) in lines)
+          if (v == verse) line,
+      ], noteOrder, verse),
+  ];
+}
+
+List<Lyric> _alignVerse(List<String> lines, List<String> noteOrder, int verse) {
   if (lines.isEmpty) return const [];
-  // Flatten every w: line into a stream of syllable tokens.
+  // Flatten the verse's w: lines into a stream of syllable tokens.
   final tokens = <String>[];
   for (final line in lines) {
     for (final t in _splitSyllables(line)) {
@@ -2073,7 +2095,7 @@ List<Lyric> _alignLyrics(List<String> lines, List<String> noteOrder) {
     final text =
         _unescapeSyllable(hyphen ? tok.substring(0, tok.length - 1) : tok);
     if (text.isEmpty) continue;
-    lyrics.add(Lyric(id, text, hyphenToNext: hyphen));
+    lyrics.add(Lyric(id, text, hyphenToNext: hyphen, verse: verse));
   }
   return lyrics;
 }

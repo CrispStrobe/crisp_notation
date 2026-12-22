@@ -4,7 +4,7 @@
 /// [scoreFromAbc]. Emits the `M`/`L`/`K` header then a body with pitched notes
 /// (accidental, octave marks, `L`-relative length), rests, chords, ties,
 /// tuplets, slurs, grace notes, staccato, `"C"` chord symbols and bar lines
-/// (repeats, double/final). A single lyric verse is written as a `w:` line.
+/// (repeats, double/final). Each lyric verse is written as a `w:` line.
 /// Because both codecs funnel through the one [Score] model, a score
 /// round-trips through ABC for the data ABC can represent.
 library;
@@ -449,11 +449,14 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
   // an unsung note. The previous positional join of only the present lyrics
   // shifted every syllable after a gap onto the wrong note on reopen (a lyric on
   // notes 1 and 3 wrote `w:la la`, which the reader aligned to notes 1 and 2).
-  final byId = {
-    for (final l in score.lyrics)
-      if (l.verse == 1) l.elementId: l,
-  };
-  if (byId.isNotEmpty) {
+  // One `w:` line per verse, verse 1 first: consecutive `w:` lines are
+  // successive verses.
+  final verses = {for (final l in score.lyrics) l.verse}.toList()..sort();
+  for (final verse in verses) {
+    final byId = {
+      for (final l in score.lyrics)
+        if (l.verse == verse) l.elementId: l,
+    };
     final tokens = <String>[];
     for (final (m, measure) in score.measures.indexed) {
       for (final (i, e) in measure.elements.indexed) {
@@ -492,7 +495,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
     while (tokens.isNotEmpty && tokens.last == '*') {
       tokens.removeLast(); // trailing skips are noise
     }
-    if (tokens.isNotEmpty) b.writeln('w:${tokens.join(' ')}');
+    // An empty verse still takes its line, so later verses keep their number.
+    b.writeln(tokens.isEmpty ? 'w:*' : 'w:${tokens.join(' ')}');
   }
 }
 
