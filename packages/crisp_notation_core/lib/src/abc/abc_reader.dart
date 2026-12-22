@@ -1027,11 +1027,16 @@ class _AbcBody {
     final t = src.substring(start, _pos);
     final endRepeat = t.replaceAll('[', '').startsWith(':');
     final startRepeat = t.endsWith(':');
-    var style = t.contains(']')
-        ? BarlineStyle.finalBar
-        : (t.replaceAll(RegExp('[:\\[]'), '') == '||'
-            ? BarlineStyle.doubleBar
-            : BarlineStyle.normal);
+    // `[|]` is ABC 2.1's invisible bar: a measure boundary with nothing
+    // drawn. Read as thick-thin brackets it became a final bar line.
+    final invisible = t == '[|]';
+    var style = invisible
+        ? BarlineStyle.none
+        : t.contains(']')
+            ? BarlineStyle.finalBar
+            : (t.replaceAll(RegExp('[:\\[]'), '') == '||'
+                ? BarlineStyle.doubleBar
+                : BarlineStyle.normal);
     if (_nextBarDotted && style == BarlineStyle.normal) {
       style = BarlineStyle.dotted;
     }
@@ -1039,7 +1044,7 @@ class _AbcBody {
     _closeMeasure(style, endRepeat: endRepeat);
     _nextStartRepeat = startRepeat;
     noteOrder.add('|');
-    _closeOpenVolta(plain: t == '|', endRepeat: endRepeat);
+    _closeOpenVolta(plain: t == '|' || invisible, endRepeat: endRepeat);
     // A variant ending may follow the bar directly ("|1", ":|2", `|["Fine"`).
     // Only after a bar line is `["` an ending; a line break may come between.
     var at = _pos;
@@ -1124,7 +1129,11 @@ class _AbcBody {
     }
     final empty = _recs.isEmpty && _overlayRecs.isEmpty;
     if (empty && measures.isEmpty) return;
-    if (empty && !endRepeat && style == BarlineStyle.normal) return;
+    if (empty &&
+        !endRepeat &&
+        (style == BarlineStyle.normal || style == BarlineStyle.none)) {
+      return;
+    }
     // Voice 1 is the first overlay (or the live recs if there was no `&`);
     // voices 2–4 follow. The model holds up to four voices per measure.
     final voices = [..._overlayRecs, _recs];

@@ -447,6 +447,7 @@ String _barlineToken(Measure measure) => measure.endRepeat
         BarlineStyle.doubleBar => '||',
         BarlineStyle.finalBar => '|]',
         BarlineStyle.dotted => '.|',
+        BarlineStyle.none => '[|]',
         _ => '|',
       };
 

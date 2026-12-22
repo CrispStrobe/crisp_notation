@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read and write the ABC invisible bar line `[|]`, which was read as a final
+  bar line.
 - Skip ABC `y` spacers (with an optional width) without leaving an element,
   and test that `x` imports and exports as a hidden rest.
 - Read and write ABC quarter-tone accidentals (`^/`, `_/`, `^3/2`, `_3/2`)

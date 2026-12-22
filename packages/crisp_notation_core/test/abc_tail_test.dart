@@ -114,4 +114,29 @@ void main() {
           [true, false, false, true]);
     });
   });
+
+  group('invisible bar [|]', () {
+    test('divides the measures and draws nothing', () {
+      final score = _abc('C D E F [|] G A B c |]');
+      expect(score.measures, hasLength(2));
+      expect(score.measures[0].barline, BarlineStyle.none);
+      expect(score.measures[0].elements, hasLength(4));
+      // The closing `|]` is still a final bar line, and `[|]` is not one.
+      expect(score.measures[1].barline, BarlineStyle.finalBar);
+    });
+
+    test('a chord right after it is still a chord', () {
+      final score = _abc('C4 [|][CEG]4 |');
+      expect(score.measures, hasLength(2));
+      expect(_notesOf(score).last.pitches, hasLength(3));
+    });
+
+    test('round-trips through the writer', () {
+      final score = _abc('C4 [|] D4 | E4 |]');
+      final abc = scoreToAbc(score);
+      expect(abc, contains('[|]'));
+      expect([for (final m in scoreFromAbc(abc).measures) m.barline],
+          [for (final m in score.measures) m.barline]);
+    });
+  });
 }
