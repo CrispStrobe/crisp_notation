@@ -20,8 +20,9 @@ import 'gabc_reader.dart' show scoreFromGabc;
 /// its word. Bars are divided by `(:)`, the last closed by `(::)`.
 ///
 /// GABC has no rests or chords: rests are left out, and a chord keeps its
-/// first pitch. Throws a [FormatException] when a bar spans more than the
-/// thirteen letters any clef offers.
+/// first pitch. Throws a [FormatException] when a bar does not fit the
+/// thirteen letters of any clef: wider than a 13th, or below A3 (the c4
+/// clef's `a`) or above A6 (the f1 clef's `m`).
 String scoreToGabc(Score score, {String? name}) {
   final lyricOf = {for (final lyric in score.lyrics) lyric.elementId: lyric};
   final bars = [
@@ -40,7 +41,8 @@ String scoreToGabc(Score score, {String? name}) {
   _Clef clefFor(Iterable<NoteElement> notes) =>
       _clefs.firstWhere((clef) => fits(clef, notes),
           orElse: () => throw const FormatException(
-              'GABC: a bar spans more than the letters a–m'));
+              'GABC: a bar does not fit the letters a–m of any clef '
+              '(the range is A3–A6, at most a 13th within a bar)'));
 
   final whole = _clefs.where((c) => fits(c, bars.expand((b) => b)));
   final out = StringBuffer()
