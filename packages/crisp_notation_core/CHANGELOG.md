@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep ABC `W:` words that appear in the tune header, not only in the body.
 - Read and write the ABC invisible bar line `[|]`, which was read as a final
   bar line.
 - Skip ABC `y` spacers (with an optional width) without leaving an element,

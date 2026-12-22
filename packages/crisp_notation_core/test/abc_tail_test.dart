@@ -139,4 +139,20 @@ void main() {
           [for (final m in score.measures) m.barline]);
     });
   });
+
+  group('W: unaligned words', () {
+    // Body `W:` lines were already kept as ScoreMetadata.words (see
+    // abc_header_and_words_test.dart); ABC 2.1 also allows them in the header.
+    test('a header W: is kept, in order with the body ones', () {
+      final score =
+          _abc('C D E F |\nW:second verse', header: 'W:first verse\n');
+      expect(score.metadata.words, ['first verse', 'second verse']);
+      expect(score.lyrics, isEmpty);
+    });
+
+    test('header words round-trip through the writer', () {
+      final score = _abc('C D E F |', header: 'W:only verse\n');
+      expect(scoreFromAbc(scoreToAbc(score)).metadata.words, ['only verse']);
+    });
+  });
 }

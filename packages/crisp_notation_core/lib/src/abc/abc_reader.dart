@@ -359,6 +359,10 @@ _Tune _collectTune(String abc, {int tune = 0}) {
           title ??= value.isEmpty ? null : value;
         case 'C':
           composer ??= value.isEmpty ? null : value;
+        case 'W':
+          // ABC 2.1 allows `W:` in the header too (the field table marks it
+          // header and body); only body `W:` lines were kept.
+          unalignedWords.add(value);
         case 'Q':
           final parsed = parseAbcTempo(value);
           tempoMark = parsed.tempo;
