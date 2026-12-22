@@ -5,8 +5,8 @@
 //
 // A count above two needs a format that can say it: MusicXML (`times`),
 // MuseScore (`<endRepeat>`), LilyPond (`\repeat volta N`) and Humdrum (the
-// section listed N times in `*>[…]`). MEI and ABC are checked on
-// twice-played sections only.
+// section listed N times in `*>[…]`) and ABC (`|::` … `::|`, a colon per
+// pass). MEI is checked on twice-played sections only.
 
 import 'dart:math';
 
@@ -51,7 +51,7 @@ void main() {
     'LilyPond': (scoreToLilyPond, (x) => scoreFromLilyPond(x), true),
     'MEI': (scoreToMei, (x) => scoreFromMei(x), false),
     'kern': (scoreToKern, (x) => scoreFromKern(x), true),
-    'ABC': (scoreToAbc, (x) => scoreFromAbc(x), false),
+    'ABC': (scoreToAbc, (x) => scoreFromAbc(x), true),
   };
   for (final MapEntry(key: name, value: (write, read, counts))
       in codecs.entries) {

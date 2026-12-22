@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Read and write ABC repeat counts (`|::` … `::|`, a colon per pass, per
+  ABC 2.1 §4.8) and the thick-thin bar line `[|`; `::|` used to read as a
+  stray colon and `:|`, and `[|` as a plain bar.
 - Write LilyPond figured bass in `\figuremode` spelling (`6+`, `7-`, `6!`,
   `_+`, `6\\`) and read it back: the writer copied `#`/`b`/`n` into the
   block, which LilyPond does not accept, and the reader's lexer took `-`,

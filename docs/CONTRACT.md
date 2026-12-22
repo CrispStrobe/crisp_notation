@@ -500,7 +500,8 @@ default. A section closed by an end repeat plays twice, or
 the count further. MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
 LilyPond `\repeat volta N` carry the count (LilyPond export writes a counted
 section without endings that way), and Humdrum lists the section that many
-times in its expansion list (`*>[A,A,A,B]`); MEI and ABC export do not.
+times in its expansion list (`*>[A,A,A,B]`), and ABC writes a colon per
+pass (`|::` … `::|`, ABC 2.1 §4.8); MEI export does not.
 After a D.C. or D.S. return, repeats are not taken again and only the last
 ending of each set of endings plays, unless `Score.repeatsOnReturn` (or the
 `repeatsOnReturn:` argument) asks for the repeats again ("D.C. con rip.",

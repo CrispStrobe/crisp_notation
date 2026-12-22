@@ -47,4 +47,12 @@ void main() {
     final late = system.staves[1].measures.first.elements.first as NoteElement;
     expect(late.ornament, Ornament.trill);
   });
+
+  test('[| is a thick-thin bar line', () {
+    final score = tune('CDEF[|GABc|]');
+    expect(score.measures.first.barline, BarlineStyle.reverseFinal);
+    expect(scoreToAbc(score), contains('[|'));
+    expect(scoreFromAbc(scoreToAbc(score)).measures.first.barline,
+        BarlineStyle.reverseFinal);
+  });
 }

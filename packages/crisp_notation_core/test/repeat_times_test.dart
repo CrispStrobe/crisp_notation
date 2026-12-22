@@ -133,4 +133,20 @@ void main() {
     );
     expect(scoreToKern(score), isNot(contains('*>[')));
   });
+
+  test('ABC spells a counted section with a colon per pass', () {
+    final abc = scoreToAbc(threeTimes());
+    expect(abc, contains('|::'));
+    expect(abc, contains('::|'));
+    final back = scoreFromAbc(abc);
+    expect(back.measures[1].repeatTimes, 3);
+    expect(orderOf(back).length, orderOf(threeTimes()).length);
+    // Four passes take three colons.
+    expect(
+        scoreFromAbc('X:1\nM:4/4\nL:1/4\nK:C\n|:CDEF:::|G4|]\n')
+            .measures
+            .first
+            .repeatTimes,
+        4);
+  });
 }

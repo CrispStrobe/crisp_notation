@@ -977,7 +977,14 @@ class _AbcBody {
     _closeMeasure(BarlineStyle.normal, endRepeat: false);
   }
 
-  bool _atRepeatBar() => _pos + 1 < src.length && src[_pos + 1] == '|'; // ":|"
+  /// A run of colons ending in a bar: `:|`, or `::|` for three passes.
+  bool _atRepeatBar() {
+    var i = _pos;
+    while (i < src.length && src[i] == ':') {
+      i++;
+    }
+    return i < src.length && src[i] == '|';
+  }
 
   bool _atLeftBar() => src[_pos] == '[' && _peekIsBar(); // "[|"
 
@@ -1308,18 +1315,28 @@ class _AbcBody {
     // `[|]` is ABC 2.1's invisible bar: a measure boundary with nothing
     // drawn. Read as thick-thin brackets it became a final bar line.
     final invisible = t == '[|]';
+    // `[|` is ABC 2.1's thick-thin double bar line.
     var style = invisible
         ? BarlineStyle.none
         : t.contains(']')
             ? BarlineStyle.finalBar
-            : (t.replaceAll(RegExp('[:\\[]'), '') == '||'
-                ? BarlineStyle.doubleBar
-                : BarlineStyle.normal);
+            : t.startsWith('[')
+                ? BarlineStyle.reverseFinal
+                : (t.replaceAll(RegExp('[:\\[]'), '') == '||'
+                    ? BarlineStyle.doubleBar
+                    : BarlineStyle.normal);
     if (_nextBarDotted && style == BarlineStyle.normal) {
       style = BarlineStyle.dotted;
     }
     _nextBarDotted = false;
     _closeMeasure(style, endRepeat: endRepeat);
+    // ABC 2.1: `::|` ends a section played three times; each further colon
+    // adds a pass.
+    final colons = RegExp(r'^\[?(:+)').firstMatch(t)?[1]!.length ?? 0;
+    if (endRepeat && colons > 1 && measures.isNotEmpty) {
+      measures[measures.length - 1] =
+          measures.last.copyWith(repeatTimes: colons + 1);
+    }
     _nextStartRepeat = startRepeat;
     noteOrder.add('|');
     _closeOpenVolta(plain: t == '|' || invisible, endRepeat: endRepeat);

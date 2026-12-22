@@ -225,7 +225,12 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
     if (measure.sectionLabel case final label?) {
       body.write('[P:${label.replaceAll(']', '')}]');
     }
-    if (measure.startRepeat) body.write('|:');
+    if (measure.startRepeat) {
+      // As many colons as the section's closing `:|` (`|::` … `::|`).
+      final close = score.measures.skip(m).where((x) => x.endRepeat);
+      final times = close.isEmpty ? 2 : (close.first.repeatTimes ?? 2);
+      body.write('|${':' * (times - 1)}');
+    }
     // An ending: `[1,2` names its passes, `["text"` carries a label. The
     // reader runs an ending on over plain bars only up to a `:|`, so it is
     // stated once when a `:|` closes it and restated on each bar otherwise.
@@ -494,10 +499,12 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
 String _tempoToken(Tempo tempo) => '[Q:${abcTempoField(tempo)}]';
 
 String _barlineToken(Measure measure) => measure.endRepeat
-    ? ':|'
+    // ABC 2.1: one colon per pass beyond the first (`::|` plays it 3 times).
+    ? '${':' * ((measure.repeatTimes ?? 2) - 1)}|'
     : switch (measure.barline) {
         BarlineStyle.doubleBar => '||',
         BarlineStyle.finalBar => '|]',
+        BarlineStyle.reverseFinal => '[|',
         BarlineStyle.dotted => '.|',
         BarlineStyle.none => '[|]',
         _ => '|',
