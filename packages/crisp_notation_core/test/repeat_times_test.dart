@@ -101,4 +101,20 @@ void main() {
     ]);
     expect(orderOf(score), ['e0', 'e1', 'e0', 'e1', 'e0', 'e1', 'e0', 'e2']);
   });
+
+  test(r'LilyPond writes a counted section as \repeat volta N', () {
+    final ly = scoreToLilyPond(threeTimes());
+    expect(ly, contains(r'\repeat volta 3 {'));
+    final back = scoreFromLilyPond(ly);
+    expect(back.measures[1].repeatTimes, 3);
+    expect(orderOf(back).length, orderOf(threeTimes()).length);
+  });
+
+  test('LilyPond keeps barlines for a twice-played section', () {
+    final score = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: '!repeat a4:w | b4:w !endrepeat | c4:w',
+    );
+    expect(scoreToLilyPond(score), isNot(contains(r'\repeat volta')));
+  });
 }

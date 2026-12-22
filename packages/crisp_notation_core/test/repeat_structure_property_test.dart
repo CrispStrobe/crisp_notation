@@ -1,0 +1,65 @@
+// Repeat structure survives every codec: random bars with a repeated section
+// (sometimes with first/second endings, sometimes played three times) and a
+// closing D.C. must PLAY the same after a round trip — the same number of
+// notes at the same onsets.
+//
+// A count above two needs a format that can say it: MusicXML (`times`),
+// MuseScore (`<endRepeat>`) and LilyPond (`\repeat volta N`). The others are
+// checked on twice-played sections only.
+
+import 'dart:math';
+
+import 'package:crisp_notation_core/crisp_notation_core.dart';
+import 'package:test/test.dart';
+
+Score _generate(Random r, {required bool counted}) {
+  final bars = 4 + r.nextInt(6);
+  final base = Score.simple(
+    timeSignature: TimeSignature.fourFour,
+    notes:
+        [for (var i = 0; i < bars; i++) 'c${4 + r.nextInt(2)}:w'].join(' | '),
+  );
+  final ms = [...base.measures];
+  final start = r.nextInt(bars - 2);
+  final end = start + 1 + r.nextInt(min(3, bars - start - 1));
+  final times = counted && r.nextInt(3) == 0 ? 3 : null;
+  ms[start] = ms[start].copyWith(startRepeat: true);
+  if (r.nextBool() && end + 1 < bars) {
+    ms[end] = ms[end].copyWith(volta: 1, endRepeat: true, repeatTimes: times);
+    ms[end + 1] = ms[end + 1].copyWith(volta: 2);
+  } else {
+    ms[end] = ms[end].copyWith(endRepeat: true, repeatTimes: times);
+  }
+  final last = bars - 1;
+  if (r.nextInt(3) == 0 && ms[last].volta == null && !ms[last].endRepeat) {
+    ms[last] = ms[last].copyWith(navigation: NavigationMark.daCapo);
+  }
+  return base.copyWith(measures: ms);
+}
+
+List<String> _played(Score s) => [
+      for (final n in playbackTimeline(s))
+        if (!n.isRest) '${n.start}',
+    ];
+
+void main() {
+  final codecs =
+      <String, (String Function(Score), Score Function(String), bool)>{
+    'MusicXML': (scoreToMusicXml, (x) => scoreFromMusicXml(x), true),
+    'MuseScore': (scoreToMscx, (x) => scoreFromMscx(x), true),
+    'LilyPond': (scoreToLilyPond, (x) => scoreFromLilyPond(x), true),
+    'MEI': (scoreToMei, (x) => scoreFromMei(x), false),
+    'kern': (scoreToKern, (x) => scoreFromKern(x), false),
+    'ABC': (scoreToAbc, (x) => scoreFromAbc(x), false),
+  };
+  for (final MapEntry(key: name, value: (write, read, counts))
+      in codecs.entries) {
+    test('$name plays repeats, endings and D.C. as written', () {
+      for (var seed = 0; seed < 200; seed++) {
+        final score = _generate(Random(seed), counted: counts);
+        expect(_played(read(write(score))), _played(score),
+            reason: 'seed $seed');
+      }
+    });
+  }
+}

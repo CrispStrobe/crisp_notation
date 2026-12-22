@@ -439,8 +439,16 @@ String _staffBlock(Score score, {String? nameOverride}) {
     body.write('${_tempoMusic(tempo)} ');
   }
 
+  // A section played more than twice is written `\repeat volta N { … }`,
+  // the one spelling that carries the count: start bar → (end bar, count).
+  // Only a plain one — an explicit start, no endings in or after it, no repeat
+  // starting straight after — so the barline spelling covers the rest.
+  final counted = _countedRepeats(score.measures);
+  final countedEnds = {for (final (end, _) in counted.values) end};
   // A repeat opening the very first bar has no preceding barline to ride on.
-  if (score.measures.isNotEmpty && score.measures.first.startRepeat) {
+  if (score.measures.isNotEmpty &&
+      score.measures.first.startRepeat &&
+      !counted.containsKey(0)) {
     body.write('\\bar ".|:" ');
   }
   var openVolta = false;
@@ -451,6 +459,9 @@ String _staffBlock(Score score, {String? nameOverride}) {
       : Fraction(score.timeSignature!.beats, score.timeSignature!.beatUnit);
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
+    if (counted[m] case (_, final times)) {
+      body.write('\\repeat volta $times { ');
+    }
     if (measure.timeChange != null) {
       runningLength =
           Fraction(measure.timeChange!.beats, measure.timeChange!.beatUnit);
@@ -630,9 +641,10 @@ String _staffBlock(Score score, {String? nameOverride}) {
     // `startRepeat`/`endRepeat` was lost on export while the reader happily
     // read `\repeat volta`. A repeat that ENDS here and one that STARTS the
     // next bar combine into a single `:|.|:`.
-    final endsRepeat = measure.endRepeat;
-    final startsNext =
-        m + 1 < score.measures.length && score.measures[m + 1].startRepeat;
+    final endsRepeat = measure.endRepeat && !countedEnds.contains(m);
+    final startsNext = m + 1 < score.measures.length &&
+        score.measures[m + 1].startRepeat &&
+        !counted.containsKey(m + 1);
     final bar = endsRepeat && startsNext
         ? ':|.|:'
         : endsRepeat
@@ -647,6 +659,9 @@ String _staffBlock(Score score, {String? nameOverride}) {
       if (label != null) body.write('\\mark "$label" ');
     }
     if (bar != null) body.write('\\bar "$bar" ');
+    // The section closes before its last barcheck, so the reader ends the
+    // repeat on this bar rather than the next.
+    if (countedEnds.contains(m)) body.write('} ');
     body.write('| ');
   }
 
@@ -1096,3 +1111,27 @@ const Map<NoteheadShape, String?> _lyHead = {
   NoteheadShape.slash: 'slash',
   NoteheadShape.circleX: 'xcircle',
 };
+
+/// The sections of [measures] played more than twice that `\repeat volta`
+/// can hold: start bar → (end bar, play count).
+Map<int, (int, int)> _countedRepeats(List<Measure> measures) {
+  final out = <int, (int, int)>{};
+  for (var end = 0; end < measures.length; end++) {
+    final times = measures[end].repeatTimes;
+    if (!measures[end].endRepeat || times == null) continue;
+    var start = end;
+    while (start >= 0 && !measures[start].startRepeat) {
+      if (start < end && measures[start].endRepeat) break;
+      start--;
+    }
+    if (start < 0 || !measures[start].startRepeat) continue;
+    final plain = [
+      for (var k = start; k <= end; k++) measures[k],
+    ].every((m) => m.volta == null);
+    final after = end + 1 < measures.length ? measures[end + 1] : null;
+    if (plain && after?.volta == null && !(after?.startRepeat ?? false)) {
+      out[start] = (end, times);
+    }
+  }
+  return out;
+}

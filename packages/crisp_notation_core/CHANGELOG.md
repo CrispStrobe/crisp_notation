@@ -28,6 +28,8 @@
 
 ### Changes
 
+- Write a section played more than twice to LilyPond as
+  `\repeat volta N { … }`, so the count survives the round trip.
 - Write a bar's further voices in braille as full-measure in-accord parts
   (`⠣⠜`); only voice 1 was written before.
 - MEI keeps beam groups. The writer wraps each stated `BeamSpan` (when

@@ -62,13 +62,16 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B1 tail** — use `PageSetup`'s system/staff distances in
-  `layoutPages`/`layoutMultiPartPages`; MEI `<scoreDef>` page attributes
-  (`@page.height`, `@vu.height`, …) into `PageSetup`. `[cheap]`
+- **B1 tail** — MEI `<scoreDef>` page attributes into `PageSetup`. (The
+  file's system/staff distances are not fed to `layoutPages`: its gaps are
+  ink-to-ink and packed by `minSystemGap`, so a staff-line distance has no
+  clean equivalent.) `[cheap]`
 - **B3 tail** — MEI `@beam="i|m|t"` note attributes; `@form="mixed"`.
   `[cheap]`
-- **B4 Repeat tail** — a volta that is also an inner repeat start;
-  LilyPond and MEI export of `Measure.repeatTimes`. `[mid]`
+- **B4 Repeat tail** — a volta that is also an inner repeat start; repeat
+  counts in MEI/Humdrum/ABC (no native form; Humdrum expansion lists
+  `*>[A,A,A]` could carry one), and in LilyPond for a counted section with
+  endings (`\repeat volta N … \alternative`). `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
   `[cheap]`
 - **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
