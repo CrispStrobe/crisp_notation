@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Read and write Humdrum barline styles: heavy (`=!`), heavy-light
+  (`=!|`), dotted (`="`), short (`='`) and tick (`` =` ``); kern wrote them
+  as plain bars. Humdrum has no dashed barline.
 - Read and write ABC repeat counts (`|::` … `::|`, a colon per pass, per
   ABC 2.1 §4.8) and the thick-thin bar line `[|`; `::|` used to read as a
   stray colon and `:|`, and `[|` as a plain bar.

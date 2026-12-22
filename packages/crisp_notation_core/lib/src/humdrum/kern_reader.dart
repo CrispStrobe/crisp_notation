@@ -562,9 +562,14 @@ class _KernReader {
         final style = endRep || token.contains('|:')
             ? BarlineStyle.normal
             : switch (token.replaceAll(RegExp(r'[0-9]'), '')) {
-                '==' => BarlineStyle.finalBar,
+                '==' || '==|!' => BarlineStyle.finalBar,
                 '=||' => BarlineStyle.doubleBar,
                 '=-' => BarlineStyle.none,
+                '=!' => BarlineStyle.heavy,
+                '=!|' => BarlineStyle.reverseFinal,
+                '="' => BarlineStyle.dotted,
+                "='" => BarlineStyle.short,
+                '=`' => BarlineStyle.tick,
                 _ => BarlineStyle.normal,
               };
         if (_current.isNotEmpty || _extraVoices.any((v) => v.isNotEmpty)) {

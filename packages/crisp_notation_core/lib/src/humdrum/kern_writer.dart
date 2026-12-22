@@ -1052,10 +1052,19 @@ String _kernPitch(Pitch pitch, bool? showAccidental) {
 /// The model's barline styles as kern tokens. Only the three Humdrum actually
 /// spells get one; the rest fall back to a plain `=` rather than inventing a
 /// token no other tool would read.
+/// Humdrum barline signifiers (https://www.humdrum.org/rep/barlines/): `!`
+/// heavy, `"` dotted, `'` a partial (mid-staff) bar, `` ` `` a tick across
+/// the top, `-` none; `!|` combines a heavy and a light line. Humdrum has no
+/// dashed barline.
 const Map<BarlineStyle, String?> _kernBarline = {
   BarlineStyle.doubleBar: '=||',
   BarlineStyle.finalBar: '==',
   BarlineStyle.none: '=-',
+  BarlineStyle.heavy: '=!',
+  BarlineStyle.reverseFinal: '=!|',
+  BarlineStyle.dotted: '="',
+  BarlineStyle.short: "='",
+  BarlineStyle.tick: '=`',
 };
 
 /// The token closing the last measure.
