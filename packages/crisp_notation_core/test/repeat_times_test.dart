@@ -117,4 +117,20 @@ void main() {
     );
     expect(scoreToLilyPond(score), isNot(contains(r'\repeat volta')));
   });
+
+  test('Humdrum lists a counted section that many times', () {
+    final kern = scoreToKern(threeTimes());
+    expect(kern, contains('*>[A,A,A,B]'));
+    final back = scoreFromKern(kern);
+    expect(back.measures[1].repeatTimes, 3);
+    expect(orderOf(back).length, orderOf(threeTimes()).length);
+  });
+
+  test('Humdrum without a count writes no expansion list', () {
+    final score = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: '!repeat a4:w | b4:w !endrepeat | c4:w',
+    );
+    expect(scoreToKern(score), isNot(contains('*>[')));
+  });
 }

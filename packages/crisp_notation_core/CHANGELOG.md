@@ -28,6 +28,8 @@
 
 ### Changes
 
+- Carry repeat counts through Humdrum: a section played N times is listed N
+  times running in the expansion list (`*>[A,A,A,B]`), and read back.
 - Read and write Humdrum spans: hairpins in the `**dynam` spine (`<`/`>`
   … `[`/`]`), ottavas (`*8va`/`*8ba` … `*X8va`/`*X8ba`), pedals (`*ped`,
   `*Xped`) and glissandos (`H` … `h`); kern dropped all of them. A score

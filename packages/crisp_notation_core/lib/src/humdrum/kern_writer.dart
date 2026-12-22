@@ -303,12 +303,33 @@ String scoreToKern(Score score) {
 /// ending is taken on several passes (`[A,A1,A,A1,A,A2]`).
 ({Map<int, String> labels, String? expansion}) _kernSections(
     List<Measure> measures) {
-  if (!measures.any((m) => m.volta != null)) {
-    return (labels: const {}, expansion: null);
-  }
   String letter(int i) => i < 26
       ? String.fromCharCode(65 + i)
       : '${String.fromCharCode(65 + i % 26)}${"'" * (i ~/ 26)}';
+  if (!measures.any((m) => m.volta != null)) {
+    // No endings: sections are needed only to say a repeat is played more
+    // than twice, by listing it that many times (`[A,A,A,B]`).
+    if (!measures.any((m) => m.endRepeat && (m.repeatTimes ?? 2) > 2)) {
+      return (labels: const {}, expansion: null);
+    }
+    final labels = <int, String>{};
+    final order = <String>[];
+    for (var m = 0; m < measures.length; m++) {
+      final opens =
+          m == 0 || measures[m].startRepeat || measures[m - 1].endRepeat;
+      if (opens) labels[m] = letter(labels.length);
+      final label = labels.values.last;
+      final last = m + 1 == measures.length ||
+          measures[m + 1].startRepeat ||
+          measures[m].endRepeat;
+      if (last) {
+        final times =
+            measures[m].endRepeat ? (measures[m].repeatTimes ?? 2) : 1;
+        order.addAll(List.filled(times, label));
+      }
+    }
+    return (labels: labels, expansion: '*>[${order.join(',')}]');
+  }
   final labels = <int, String>{};
   // The sections in order: a plain one, or one ending with its passes.
   final sections = <(String, List<int>?)>[];

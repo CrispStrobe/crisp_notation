@@ -297,6 +297,20 @@ class _KernReader {
   // The document's expansion list (`*>[A,A1,A,A2]`), section labels in the
   // order they are played; null when it has none.
   List<String>? _expansion;
+
+  // The section label (not an ending) the bars are in, for repeat counts.
+  String? _plainSection;
+
+  /// The most times [label] is played in a row in the expansion list.
+  int _longestRun(String label) {
+    var best = 0, run = 0;
+    for (final s in _expansion ?? const <String>[]) {
+      run = s == label ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
   // A section label naming an ending: an optional section letter (with any
   // primes), then the ending's number.
   static final _endingLabel = RegExp(r"^([A-Z]?'*)(\d+)$");
@@ -559,6 +573,17 @@ class _KernReader {
           _measures[_measures.length - 1] =
               _measures.last.copyWith(endRepeat: true);
         }
+        // A section the expansion list plays more than twice running
+        // (`[A,A,A,B]`) is a repeat with that count.
+        if (endRep && _measures.isNotEmpty) {
+          if (_plainSection case final label?) {
+            final times = _longestRun(label);
+            if (times > 2) {
+              _measures[_measures.length - 1] =
+                  _measures.last.copyWith(repeatTimes: times);
+            }
+          }
+        }
         _pendingTempos.clear();
         _pendingStartRepeat = token.contains('|:');
       } else if (token.startsWith('*>[')) {
@@ -577,6 +602,7 @@ class _KernReader {
         final ending = _endingLabel.firstMatch(label);
         if (ending == null) {
           _sectionVolta = null;
+          _plainSection = label;
         } else {
           final base = ending[1]!;
           var passes = _expansionPasses(label, base);
