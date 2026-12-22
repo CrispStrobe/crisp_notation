@@ -5487,6 +5487,14 @@ class _LilyPondReader {
     final accStr = (m[2] ?? '').toLowerCase();
     final marks = m[3] ?? '';
 
+    // A quarter tone: `cih`/`ceh`, `cisih`/`ceseh` (English `cqs`, `ctqf`).
+    if (_quarterTones[accStr] case final microtone?) {
+      final step = Step.values.byName(stepStr == 'h' ? 'b' : stepStr);
+      final ups = "'".allMatches(marks).length;
+      final downs = ','.allMatches(marks).length;
+      return Pitch(step, octave: 3 + ups - downs, microtone: microtone);
+    }
+
     var alter = 0;
     switch (language) {
       case LyNoteLanguage.deutsch:
@@ -5519,12 +5527,13 @@ class _LilyPondReader {
 
   /// The accidental pattern differs per language, so the note pattern does too.
   RegExp get _pitchPattern => switch (language) {
-        LyNoteLanguage.deutsch =>
-          RegExp(r"^([a-h])(ississ|essess|isis|eses|iss|ess|is|es|s)?([',]*)$"),
+        LyNoteLanguage.deutsch => RegExp(
+            r'^([a-h])(ississ|essess|isis|eses|isih|eseh|iss|ess|is|es|ih|eh|s)?'
+            r"([',]*)$"),
         LyNoteLanguage.english =>
-          RegExp(r"^([a-g])(ss|ff|s|f|sharp|flat)?([',]*)$"),
+          RegExp(r"^([a-g])(tqs|tqf|ss|ff|qs|qf|s|f|sharp|flat)?([',]*)$"),
         LyNoteLanguage.nederlands =>
-          RegExp(r"^([a-g])(isis|eses|is|es)?([',]*)$"),
+          RegExp(r"^([a-g])(isis|eses|isih|eseh|is|es|ih|eh)?([',]*)$"),
         LyNoteLanguage.solfege => RegExp(
             r"^(do|ré|re|mi|fa|sol|la|si)(dd|bb|ss|kk|x|d|b|s|k)?([',]*)$"),
       };
@@ -5562,6 +5571,18 @@ class _LilyPondReader {
         'eses' || 'essess' => -2,
         _ => 0,
       };
+
+  /// The quarter-tone suffixes, Dutch/German and English.
+  static const _quarterTones = {
+    'ih': MicrotonalAccidental.halfSharp,
+    'qs': MicrotonalAccidental.halfSharp,
+    'eh': MicrotonalAccidental.halfFlat,
+    'qf': MicrotonalAccidental.halfFlat,
+    'isih': MicrotonalAccidental.sesquiSharp,
+    'tqs': MicrotonalAccidental.sesquiSharp,
+    'eseh': MicrotonalAccidental.sesquiFlat,
+    'tqf': MicrotonalAccidental.sesquiFlat,
+  };
 
   static int _englishSuffix(String acc) => switch (acc) {
         's' || 'sharp' => 1,

@@ -1070,7 +1070,15 @@ String _pitch(Pitch pitch) {
   const accid = {1: 'is', 2: 'isis', -1: 'es', -2: 'eses', 0: ''};
   final marks =
       pitch.octave >= 3 ? "'" * (pitch.octave - 3) : ',' * (3 - pitch.octave);
-  return '${pitch.step.name}${accid[pitch.alter]}$marks';
+  // A quarter tone has its own suffix (`cih`, `ceh`, `cisih`, `ceseh`).
+  final suffix = switch (pitch.microtone) {
+    MicrotonalAccidental.halfSharp => 'ih',
+    MicrotonalAccidental.halfFlat => 'eh',
+    MicrotonalAccidental.sesquiSharp => 'isih',
+    MicrotonalAccidental.sesquiFlat => 'eseh',
+    null => accid[pitch.alter],
+  };
+  return '${pitch.step.name}$suffix$marks';
 }
 
 /// A whole-note fraction as a single LilyPond duration, or null if it is not

@@ -35,7 +35,8 @@ Haydn turn, vertical turn) drawn and round-tripped; MIDI pitch bends read
 back as cents; MuseScore `<noOffset>`/`<irregular>` bar numbering;
 diatonic modes and scale brightness; MEI beam groups (`<beam>`, fans, slopes,
 `<beamSpan>`); braille full-measure in-accord; LilyPond `\repeat volta N` export
-and a repeat-structure property test over every codec. See
+and a repeat-structure property test over every codec; dynamics above the
+staff kept in MuseScore and LilyPond; LilyPond quarter tones. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

@@ -91,8 +91,8 @@ maintainer decision · `[blocked]` on something outside this repo.
   on the notation staff, thumb position in MEI; goldens for the new marks
   (on the Mac). `[cheap]`
 - **C4 tail** — microtones (quarter tones and `Pitch.cents`) in MEI
-  (`@accid` `su`/`sd`…, `@glyph.name`), MuseScore and LilyPond (`ih`/`eh`
-  note names, `\markup` signs): all three drop them today. `[cheap]`
+  (`@accid` `su`/`sd`…, `@glyph.name`) and MuseScore, which drop them; in
+  LilyPond `Pitch.cents` and own signs (`\markup`). `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
   engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
   transcribing chant to modern notation.

@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Read and write LilyPond quarter tones (`cih`, `ceh`, `cisih`, `ceseh`;
+  English `cqs`, `cqf`, `ctqs`, `ctqf`), which were dropped as unknown
+  names and written as naturals.
 - Keep a dynamic's placement above the staff through MuseScore
   (`<placement>above</placement>`) and LilyPond (`^\f`); both put it back
   below.

@@ -576,7 +576,8 @@ class LilyPondParser {
 
   static final _noteRe = RegExp(
     r'^([a-h]|do|ré|re|mi|fa|sol|la|si)'
-    r'(ississ|essess|isis|eses|sharp|flat|ses|sas|iss|ess|is|es|dd|bb|ss|ff|kk|'
+    r'(ississ|essess|isis|eses|isih|eseh|sharp|flat|ses|sas|iss|ess|tqs|tqf|'
+    r'is|es|ih|eh|qs|qf|dd|bb|ss|ff|kk|'
     r"x|d|b|s|f|k)?([',]*)"
     r'([!?]?)(\d+)?(\.*)(\*\d+(?:/\d+)?)?(:(?:8|16|32|64|128))?$',
   );
