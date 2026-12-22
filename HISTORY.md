@@ -27,7 +27,8 @@ last ending plays after a D.C./D.S. return; ABC `P:` part order in playback;
 worded dynamics ("poco f") in the model, layout, MusicXML and MEI; bars
 that state their own number (`Measure.number`, MusicXML and MEI); repeats
 on a D.C./D.S. return when asked ("con rip."); fine microtones (`Pitch.cents`,
-Sagittal/HEJI signs, MusicXML, MIDI pitch bends). See
+Sagittal/HEJI signs, MusicXML, MIDI pitch bends); worded dynamics in
+MuseScore and LilyPond. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

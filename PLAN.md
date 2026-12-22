@@ -79,9 +79,10 @@ maintainer decision · `[blocked]` on something outside this repo.
   multi-staff). `[cheap]` each
 - **B6 Braille tail** — in-accord (multi-voice) measures, multi-staff
   (grand staff / parts) output, line and page format rules. `[mid]`
-- **B7 Worded dynamics tail** — `DynamicMarking.text` in MuseScore
-  (`other-dynamics`), LilyPond (`\markup` dynamics) and ABC; a golden and
-  gallery scene for it. `[cheap]`
+- **B7 Worded dynamics tail** — a golden and gallery scene (on the Mac);
+  check a written `.mscx` with `other-dynamics` opens in MuseScore. ABC has
+  no worded dynamics (a `"_poco"!f!` reading would change existing tunes).
+  `[cheap]`
 - **B8 LilyPond oracle last file** — the one of 433 still disagreeing; most
   of the residue historically was oracle artefacts. `[cheap]`
 - **B9 GABC writer** — chant out (the reader exists). `[mid]`
