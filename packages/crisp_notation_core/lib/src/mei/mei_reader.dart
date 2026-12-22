@@ -52,6 +52,21 @@ const _durBases = {
   '1024': DurationBase.oneThousandTwentyFourth,
 };
 
+/// Quarter-tone `@accid`/`@accid.ges` values: a natural, sharp or flat raised
+/// (`u`) or lowered (`d`) by a quarter tone, and the Stein-Zimmermann signs.
+const _accidMicrotones = {
+  'nu': MicrotonalAccidental.halfSharp,
+  'sd': MicrotonalAccidental.halfSharp,
+  '1qs': MicrotonalAccidental.halfSharp,
+  'nd': MicrotonalAccidental.halfFlat,
+  'fu': MicrotonalAccidental.halfFlat,
+  '1qf': MicrotonalAccidental.halfFlat,
+  'su': MicrotonalAccidental.sesquiSharp,
+  '3qs': MicrotonalAccidental.sesquiSharp,
+  'fd': MicrotonalAccidental.sesquiFlat,
+  '3qf': MicrotonalAccidental.sesquiFlat,
+};
+
 const _accidAlters = {
   'x': 2,
   'ss': 2,
@@ -2419,7 +2434,11 @@ class _MeiReader {
     return NoteElement(
       pitches: [pitch],
       duration: duration,
-      showAccidental: note.attributes.containsKey('accid') ? true : null,
+      // A quarter tone's sign always shows; only an ordinary one is forced.
+      showAccidental: note.attributes.containsKey('accid') &&
+              !_accidMicrotones.containsKey(note.attributes['accid'])
+          ? true
+          : null,
       tieToNext: _isTieStart(note.attributes['tie']),
       articulations: _articsWithBreath(note),
       ornament: _ornaments[note.attributes['xml:id']],
@@ -2575,6 +2594,9 @@ class _MeiReader {
     final step = Step.values.asNameMap()[note.attributes['pname']] ?? Step.c;
     final oct = int.tryParse(note.attributes['oct'] ?? '4') ?? 4;
     final accid = note.attributes['accid.ges'] ?? note.attributes['accid'];
+    if (_accidMicrotones[accid] case final microtone?) {
+      return Pitch(step, octave: oct, microtone: microtone);
+    }
     final alter = accid == null ? 0 : (_accidAlters[accid] ?? 0);
     return Pitch(step, alter: alter, octave: oct);
   }

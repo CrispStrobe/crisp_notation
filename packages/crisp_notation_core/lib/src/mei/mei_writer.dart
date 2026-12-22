@@ -1487,6 +1487,19 @@ String _articAttrs(Set<Articulation> articulations) {
 }
 
 String _pitchAttrs(Pitch pitch, bool? showAccidental) {
+  // A quarter tone sounds as a natural/sharp/flat raised or lowered by a
+  // quarter (`nu`, `nd`, `su`, `fd`) and is always written, with the
+  // Stein-Zimmermann sign it is drawn with.
+  if (pitch.microtone case final microtone?) {
+    final (ges, written) = switch (microtone) {
+      MicrotonalAccidental.halfSharp => ('nu', '1qs'),
+      MicrotonalAccidental.halfFlat => ('nd', '1qf'),
+      MicrotonalAccidental.sesquiSharp => ('su', '3qs'),
+      MicrotonalAccidental.sesquiFlat => ('fd', '3qf'),
+    };
+    return 'pname="${pitch.step.name}" oct="${pitch.octave}" '
+        'accid.ges="$ges" accid="$written"';
+  }
   final accidGes =
       pitch.alter == 0 ? '' : ' accid.ges="${_accidCodes[pitch.alter]}"';
   final accid =

@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Read and write MEI quarter tones: `@accid.ges` `nu`/`nd`/`su`/`fd` (and
+  `sd`/`fu`) with the Stein-Zimmermann `@accid` signs `1qs`/`1qf`/`3qs`/`3qf`;
+  they read as naturals before.
 - Read and write LilyPond quarter tones (`cih`, `ceh`, `cisih`, `ceseh`;
   English `cqs`, `cqf`, `ctqs`, `ctqf`), which were dropped as unknown
   names and written as naturals.
