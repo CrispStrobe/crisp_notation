@@ -1,6 +1,6 @@
 // Repeat structure survives every codec: random bars with a repeated section
-// (sometimes with first/second endings, sometimes played three times) and a
-// closing D.C. must PLAY the same after a round trip — the same number of
+// (sometimes with first/second endings, the second sometimes opening a repeat
+// of its own, sometimes played three times) and a closing D.C. must PLAY the same after a round trip — the same number of
 // notes at the same onsets.
 //
 // A count above two needs a format that can say it: MusicXML (`times`),
@@ -29,6 +29,12 @@ Score _generate(Random r, {required bool counted, bool endings = true}) {
   if (r.nextBool() && end + 1 < bars && (endings || times == null)) {
     ms[end] = ms[end].copyWith(volta: 1, endRepeat: true, repeatTimes: times);
     ms[end + 1] = ms[end + 1].copyWith(volta: 2);
+    // Sometimes the second ending opens a repeat of its own.
+    if (r.nextInt(3) == 0 && end + 2 < bars) {
+      final close = end + 1 + r.nextInt(min(2, bars - end - 2));
+      ms[end + 1] = ms[end + 1].copyWith(startRepeat: true);
+      ms[close] = ms[close].copyWith(endRepeat: true);
+    }
   } else {
     ms[end] = ms[end].copyWith(endRepeat: true, repeatTimes: times);
   }

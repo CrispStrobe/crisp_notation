@@ -28,6 +28,9 @@
 
 ### Changes
 
+- A second ending that opens a repeat of its own (`|:[2 … :|`) plays on the
+  second pass and then repeats (playback skipped it), and ABC no longer
+  stretches that ending to the inner repeat's `:|`.
 - Keep ABC lyric groups on their own notes and preserve skipped verse numbers
   when writing lyrics.
 - Keep bar-number lookup linear across a score.

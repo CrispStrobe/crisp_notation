@@ -722,11 +722,6 @@ List<int> _navExpandedOrder(List<Measure> measures,
     // return takes its repeats; otherwise the score plays straight through.
     final expanding = !navReturned || repeatsOnReturn;
     if (expanding) {
-      // Open a repeat frame on its start barline (but not when we have just
-      // jumped back to it — the frame is already open).
-      if (measure.startRepeat && (repeats.isEmpty || repeats.last.start != i)) {
-        repeats.add(_RepeatFrame(i, passes: _repeatPasses(measures, i)));
-      }
       // Play has moved past the final ending of an exhausted repeat: that
       // repeat is over, so its pass number must not select later voltas.
       while (repeats.isNotEmpty &&
@@ -735,16 +730,27 @@ List<int> _navExpandedOrder(List<Measure> measures,
           i > repeats.last.end!) {
         repeats.removeLast();
       }
-      // A volta bracket is played only on its own pass of the enclosing repeat.
-      final pass = repeats.isEmpty ? 1 : repeats.last.pass;
+      // A volta bracket is played only on its own pass of the enclosing repeat
+      // — not of a repeat the bracket itself opens (`[2 |: … :|`).
+      final enclosing = repeats.isNotEmpty && repeats.last.start == i
+          ? repeats.length - 2
+          : repeats.length - 1;
+      final pass = enclosing < 0 ? 1 : repeats[enclosing].pass;
       final volta = measure.volta;
       if (volta != null && !measure.voltaPasses.contains(pass)) {
         i++;
         continue;
       }
       // The final ending of a volta-bracketed repeat closes that section.
-      if (volta != null && repeats.isNotEmpty && repeats.last.jumpsLeft == 0) {
+      if (volta != null &&
+          enclosing >= 0 &&
+          repeats[enclosing].jumpsLeft == 0) {
         sectionStart = i + 1;
+      }
+      // Open a repeat frame on its start barline (but not when we have just
+      // jumped back to it — the frame is already open).
+      if (measure.startRepeat && (repeats.isEmpty || repeats.last.start != i)) {
+        repeats.add(_RepeatFrame(i, passes: _repeatPasses(measures, i)));
       }
     } else if (measure.volta != null && !_isFinalEnding(measures, i)) {
       // On the return the earlier endings are passed over.

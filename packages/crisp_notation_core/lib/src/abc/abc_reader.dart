@@ -1382,11 +1382,13 @@ class _AbcBody {
   /// An ending runs on over plain `|` bar lines: a first ending closed by
   /// `:|` two bars later covers both bars, and is skipped on the last pass as
   /// a whole. Any other bar line ends it where it stands — so a last ending
-  /// followed by plain bars covers just its own bar unless restated.
+  /// followed by plain bars covers just its own bar unless restated. An ending
+  /// that opens a repeat of its own (`|:[2`) is not run on by that repeat's
+  /// `:|`, which closes the inner repeat rather than the ending.
   void _closeOpenVolta({required bool plain, required bool endRepeat}) {
     final ending = _openVolta;
     if (ending == null) return;
-    if (endRepeat) {
+    if (endRepeat && !measures[_openVoltaFrom].startRepeat) {
       for (var i = _openVoltaFrom + 1; i < measures.length; i++) {
         measures[i] = measures[i].copyWith(
           volta: ending.passes.first,

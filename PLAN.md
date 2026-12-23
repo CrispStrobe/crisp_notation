@@ -62,10 +62,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B4 Repeat tail** — a volta that is also an inner repeat start. (A
-  counted repeat with endings already round-trips in MEI, Humdrum and
-  LilyPond when the endings name their passes, e.g. `1., 2.` and `3.`;
-  only a count the ending numbers do not account for is lost.) `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
   `[cheap]`
 - **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
