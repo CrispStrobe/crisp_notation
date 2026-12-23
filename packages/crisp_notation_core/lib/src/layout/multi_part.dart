@@ -44,6 +44,11 @@ class MultiPartScore {
   /// on systems where they have any (see [StaffSystem.partialStaves]).
   final Set<int> partialParts;
 
+  /// Indices of CUTAWAY parts: drawn only over the bars where they have
+  /// notes, and only on systems where they have any (see
+  /// [StaffSystem.cutawayStaves]).
+  final Set<int> cutawayParts;
+
   /// Indices of parts drawn at cue size: an ossia from [withOssia] (see
   /// [StaffSystem.cueStaves]).
   final Set<int> cueParts;
@@ -72,6 +77,7 @@ class MultiPartScore {
     this.brackets = const [],
     this.barlineGroups = const [],
     this.partialParts = const {},
+    this.cutawayParts = const {},
     this.cueParts = const {},
     this.systemBreaks = const {},
     this.pageBreaks = const {},
@@ -98,6 +104,7 @@ class MultiPartScore {
                       BarlineGroup(i, i)
                   ],
         partialParts: system.partialStaves,
+        cutawayParts: system.cutawayStaves,
         cueParts: system.cueStaves,
         systemBreaks: system.systemBreaks,
         pageBreaks: system.pageBreaks,
@@ -121,6 +128,7 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialStaves: partialParts,
+        cutawayStaves: cutawayParts,
         cueStaves: cueParts,
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
@@ -134,6 +142,7 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialParts: partialParts,
+        cutawayParts: cutawayParts,
         cueParts: cueParts,
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
@@ -150,6 +159,7 @@ class MultiPartScore {
       listEquals(other.barlineGroups, barlineGroups) &&
       other.partialParts.length == partialParts.length &&
       other.partialParts.containsAll(partialParts) &&
+      setEquals(other.cutawayParts, cutawayParts) &&
       other.cueParts.length == cueParts.length &&
       other.cueParts.containsAll(cueParts) &&
       other.systemBreaks.length == systemBreaks.length &&
@@ -166,6 +176,7 @@ class MultiPartScore {
       Object.hashAll(brackets),
       Object.hashAll(barlineGroups),
       Object.hashAll(partialParts.toList()..sort()),
+      Object.hashAllUnordered(cutawayParts),
       Object.hashAllUnordered(cueParts),
       Object.hashAllUnordered(systemBreaks),
       Object.hashAllUnordered(pageBreaks),

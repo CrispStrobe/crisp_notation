@@ -153,6 +153,7 @@ extension PartialStaves on MultiPartScore {
       brackets: withLower.brackets,
       barlineGroups: withLower.barlineGroups,
       partialParts: withLower.partialParts,
+      cutawayParts: withLower.cutawayParts,
       cueParts: withLower.cueParts,
       systemBreaks: withLower.systemBreaks,
       pageBreaks: withLower.pageBreaks,
@@ -191,6 +192,9 @@ extension PartialStaves on MultiPartScore {
       partialParts: {
         for (final p in partialParts) p >= at ? p + 1 : p,
         at,
+      },
+      cutawayParts: {
+        for (final p in cutawayParts) p >= at ? p + 1 : p,
       },
       cueParts: {
         for (final p in cueParts) p >= at ? p + 1 : p,

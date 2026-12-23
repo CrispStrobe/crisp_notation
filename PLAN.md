@@ -50,8 +50,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   differ in total duration, so barlines do not line up. Needs its own
   barline engine beside the shared `measureWidths`. `[deep]` **Deferred**
   (owner, 2026-12-22).
-- **A2 Empty-bar removal / cutaway staves** (2.3 tail) — hide an empty
-  stretch of one staff mid-system. `[mid]`
 - **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
   alignment across staves when multi-voice staves carry accidentals. `[mid]`
 
@@ -71,6 +69,10 @@ maintainer decision · `[blocked]` on something outside this repo.
   `[cheap]`
 - **B8 LilyPond oracle last file** — the one of 433 still disagreeing; most
   of the residue historically was oracle artefacts. `[cheap]`
+- **B11 Frames in the codecs** — MuseScore's mid-score `<VBox>` (movement
+  titles, in 608 of 1,474 corpus files) and `<Spacer>` could read into
+  `MultiPartScore.textFrames` / `spacers`, but the MuseScore reader returns a
+  `StaffSystem`, which has neither yet. `[mid]`
 - **B10 `.ptb` (PowerTab) import** — `[blocked]` on a freely-licensed corpus.
 
 ### C. Model & theory

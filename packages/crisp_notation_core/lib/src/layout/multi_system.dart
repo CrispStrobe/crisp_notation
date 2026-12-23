@@ -759,13 +759,12 @@ StaffSystemSystems layoutStaffSystemSystems(
   // parts silent throughout the range are dropped — except on the first system
   // and unless every part is silent (a blank system keeps them all).
   List<int> visibleFor(int start, int end) {
-    // A partial staff (ossia, divisi) appears only where it has notes, on
-    // every system including the first.
+    // A partial staff (ossia, divisi) or a cutaway one appears only where
+    // it has notes, on every system including the first.
+    final clipped = document.clippedStaves;
     final all = [
       for (var i = 0; i < parts.length; i++)
-        if (!document.partialStaves.contains(i) ||
-            !_isSilentRange(parts[i], start, end))
-          i,
+        if (!clipped.contains(i) || !_isSilentRange(parts[i], start, end)) i,
     ];
     if (all.isEmpty) all.add(0);
     if (!hideEmptyStaves || start == 0) return all;
@@ -809,6 +808,10 @@ StaffSystemSystems layoutStaffSystemSystems(
       partialStaves: {
         for (var p = 0; p < visible.length; p++)
           if (document.partialStaves.contains(visible[p])) p,
+      },
+      cutawayStaves: {
+        for (var p = 0; p < visible.length; p++)
+          if (document.cutawayStaves.contains(visible[p])) p,
       },
       cueStaves: {
         for (var p = 0; p < visible.length; p++)

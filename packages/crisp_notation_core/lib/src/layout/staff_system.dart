@@ -129,6 +129,15 @@ class StaffSystem {
   /// systemic barlines.
   final Set<int> partialStaves;
 
+  /// Indices of CUTAWAY staves: full parts drawn, like a partial staff,
+  /// only over the bars where they have notes, and only on systems where
+  /// they have any. Unlike a partial staff they keep their brackets.
+  final Set<int> cutawayStaves;
+
+  /// The staves drawn only where they have notes: [partialStaves] and
+  /// [cutawayStaves].
+  Set<int> get clippedStaves => {...partialStaves, ...cutawayStaves};
+
   /// Indices of staves drawn at cue size, [cueStaffScale] of a staff space:
   /// an ossia. Their notes still stand in the columns of the staves around
   /// them; their bottom line sits where a full staff's would.
@@ -147,6 +156,7 @@ class StaffSystem {
     this.systemBreaks = const {},
     this.pageBreaks = const {},
     this.partialStaves = const {},
+    this.cutawayStaves = const {},
     this.cueStaves = const {},
     this.crossStaffChords = const [],
   }) : assert(staves.length > 0, 'a system needs at least one staff');
@@ -171,6 +181,7 @@ class StaffSystem {
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
         partialStaves: partialStaves,
+        cutawayStaves: cutawayStaves,
         cueStaves: cueStaves,
         crossStaffChords: crossStaffChords,
       );
@@ -185,6 +196,7 @@ class StaffSystem {
       _setEquals(other.systemBreaks, systemBreaks) &&
       _setEquals(other.pageBreaks, pageBreaks) &&
       _setEquals(other.partialStaves, partialStaves) &&
+      _setEquals(other.cutawayStaves, cutawayStaves) &&
       _setEquals(other.cueStaves, cueStaves) &&
       _listEquals(other.crossStaffChords, crossStaffChords);
 
@@ -197,6 +209,7 @@ class StaffSystem {
       Object.hashAllUnordered(systemBreaks),
       Object.hashAllUnordered(pageBreaks),
       Object.hashAll(partialStaves),
+      Object.hashAllUnordered(cutawayStaves),
       Object.hashAllUnordered(cueStaves),
       Object.hashAll(crossStaffChords));
 
@@ -353,12 +366,13 @@ class StaffSystemLayout {
   double get width => staves.first.width;
 
   /// The system's opening line at x = 0, which joins its full staves (a
-  /// partial staff, which opens with bars of its own, stands apart), or
-  /// null when fewer than two staves are full.
+  /// partial or cutaway staff, which opens with bars of its own, stands
+  /// apart), or null when fewer than two staves are full.
   ({double top, double bottom})? get openingLine {
+    final clipped = source.clippedStaves;
     final full = [
       for (var i = 0; i < staves.length; i++)
-        if (!source.partialStaves.contains(i)) i,
+        if (!clipped.contains(i)) i,
     ];
     if (full.length < 2) return null;
     return (top: staffTop(full.first), bottom: staffTop(full.last) + 4);
@@ -419,12 +433,13 @@ class StaffSystemLayout {
   /// are split around it, and it draws its own barlines over its own bars.
   List<BarlineSpan> get barlineSpans {
     final out = <BarlineSpan>[];
+    final clipped = source.clippedStaves;
     for (final group in source.effectiveBarlineGroups) {
       if (group.first >= staves.length) continue;
       final last = math.min(group.last, staves.length - 1);
       int? runStart;
       for (var i = group.first; i <= last + 1; i++) {
-        final solid = i <= last && !source.partialStaves.contains(i);
+        final solid = i <= last && !clipped.contains(i);
         if (solid) {
           runStart ??= i;
         } else if (runStart != null) {
@@ -447,7 +462,8 @@ class StaffSystemLayout {
   List<double> get barlineXs {
     final xs = <double>{0.0};
     var full = 0;
-    while (full < staves.length - 1 && source.partialStaves.contains(full)) {
+    final clipped = source.clippedStaves;
+    while (full < staves.length - 1 && clipped.contains(full)) {
       full++;
     }
     for (final line in staves[full].primitives.whereType<LinePrimitive>()) {
@@ -519,8 +535,8 @@ StaffSystemLayout layoutStaffSystem(
     system = _withEmptyStavesHidden(system);
   }
   // A partial staff with nothing to show on this system is not drawn at all.
-  if (system.partialStaves.isNotEmpty) {
-    system = _withEmptyStavesHidden(system, only: system.partialStaves);
+  if (system.clippedStaves.isNotEmpty) {
+    system = _withEmptyStavesHidden(system, only: system.clippedStaves);
   }
   const engine = LayoutEngine();
   // The natural pass carries the same [spacingStretch] as the final pass, so
@@ -565,7 +581,7 @@ StaffSystemLayout layoutStaffSystem(
   // Metronome marks go over the system's top (full) staff only.
   var tempoStaff = 0;
   while (tempoStaff < system.staves.length - 1 &&
-      system.partialStaves.contains(tempoStaff)) {
+      system.clippedStaves.contains(tempoStaff)) {
     tempoStaff++;
   }
   final prefixes = alignedPrefixes(natural);
@@ -702,7 +718,7 @@ StaffSystemLayout layoutStaffSystem(
     );
   }
 
-  for (final i in system.partialStaves) {
+  for (final i in system.clippedStaves) {
     if (i < staves.length) {
       staves[i] = _clippedToActiveBars(staves[i], system.staves[i],
           lineTop: system.cueStaves.contains(i) ? 4 * (1 - cueStaffScale) : 0);
@@ -750,8 +766,13 @@ ScoreLayout _clippedToActiveBars(ScoreLayout layout, Score staff,
         ? 0.0
         : bars.lastWhere((x) => x <= regions[first].startX + 1e-6,
             orElse: () => regions[first].startX);
-    final right = bars.firstWhere((x) => x >= regions[last].endX - 1e-6,
-        orElse: () => regions[last].endX);
+    // A double, final or repeat barline is two lines: the run ends at the
+    // last of them.
+    final closing = [
+      for (final x in bars)
+        if (x >= regions[last].endX - 1e-6 && x <= regions[last].endX + 1) x,
+    ];
+    final right = closing.isEmpty ? regions[last].endX : closing.last;
     runs.add((left, right));
   }
   // A run that starts mid-system opens like a staff: the clef and key
@@ -897,6 +918,10 @@ StaffSystem _withEmptyStavesHidden(StaffSystem system, {Set<int>? only}) {
     partialStaves: {
       for (var p = 0; p < visible.length; p++)
         if (system.partialStaves.contains(visible[p])) p,
+    },
+    cutawayStaves: {
+      for (var p = 0; p < visible.length; p++)
+        if (system.cutawayStaves.contains(visible[p])) p,
     },
     cueStaves: {
       for (var p = 0; p < visible.length; p++)

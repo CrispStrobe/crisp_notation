@@ -257,6 +257,70 @@ void main() {
     });
   });
 
+  group('a cutaway staff', () {
+    // The cello rests in bars 3-4 (a whole rest each).
+    Measure rest(int b) => Measure([
+          RestElement(NoteDuration.whole, id: 'r$b'),
+        ]);
+    final cello = part('vc');
+    final cut = MultiPartScore(
+      [
+        part('vn'),
+        cello.copyWith(measures: [
+          for (var b = 0; b < 6; b++)
+            b == 2 || b == 3 ? rest(b) : cello.measures[b],
+        ]),
+      ],
+      brackets: const [StaffBracket(0, 1)],
+      cutawayParts: const {1},
+    );
+
+    test('drops its lines over the bars where it rests', () {
+      final l = layoutStaffSystem(cut.toStaffSystem(), settings);
+      final staff = l.staves[1];
+      final r = staff.measureRegions;
+      final lines = staffLines(staff);
+      expect(lines, hasLength(10), reason: 'two runs, five lines each');
+      // No line crosses the middle of either silent bar.
+      for (final m in [r[2], r[3]]) {
+        final mid = (m.startX + m.endX) / 2;
+        expect(lines.where((l) => l.from.x < mid && l.to.x > mid), isEmpty);
+      }
+      // The second run opens with its clef again.
+      final clefs = staff.primitives
+          .whereType<GlyphPrimitive>()
+          .where((g) => g.smuflName == 'fClef' || g.smuflName == 'gClef');
+      expect(clefs, hasLength(2));
+      expect(staff.regions.map((x) => x.elementId), isNot(contains('r2')));
+    });
+
+    test('keeps its bracket, but not the systemic barlines', () {
+      final l = layoutStaffSystem(cut.toStaffSystem(), settings);
+      expect(l.source.brackets.single, const StaffBracket(0, 1));
+      expect(l.barlineSpans.single.group, const BarlineGroup(0, 0));
+      expect(l.openingLine, isNull);
+    });
+
+    test('vanishes from a system where it has nothing', () {
+      final silent = MultiPartScore(
+        [
+          part('vn'),
+          part('vc').copyWith(measures: [for (var b = 0; b < 6; b++) rest(b)]),
+        ],
+        cutawayParts: const {1},
+      );
+      final l = layoutStaffSystem(silent.toStaffSystem(), settings);
+      expect(l.staves, hasLength(1));
+    });
+
+    test('is kept by the document builders', () {
+      expect(cut.atConcertPitch().cutawayParts, {1});
+      final ossia = cut.withOssia(0, 0, [bar('o', 0)]);
+      expect(ossia.cutawayParts, {2});
+      expect(MultiPartScore.fromStaffSystem(cut.toStaffSystem()), cut);
+    });
+  });
+
   test('a document without partial staves lays out as before', () {
     final a = layoutStaffSystem(doc.toStaffSystem(), settings);
     expect(a.staves.map(staffLines).map((l) => l.length), [5, 5]);

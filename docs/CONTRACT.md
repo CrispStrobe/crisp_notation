@@ -30,7 +30,8 @@ layout caching stay valid.
 
 Use `linkedPart` and `withLinkedPart` to edit one part while carrying
 score-wide measure structure across the other parts. Use `withOssia` or
-`withDivisi` for staves that appear only where they have music; an ossia is
+`withDivisi` for staves that appear only where they have music, and
+`cutawayParts` to draw whole parts that way (a cutaway score); an ossia is
 drawn at cue size (`cueParts`, `StaffSystem.cueStaves`, `cueStaffScale` of a
 staff space, its bottom line where a full staff's would be, and
 `StaffSystemLayout.staffPositionY` maps its lines). When a system

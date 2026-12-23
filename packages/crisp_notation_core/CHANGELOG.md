@@ -30,6 +30,11 @@
 
 ### Changes
 
+- Cutaway staves: `MultiPartScore.cutawayParts` / `StaffSystem.cutawayStaves`
+  draw a part only over the bars where it has notes (re-entering with its
+  clef and key) and drop it from systems where it has none, keeping its
+  brackets. A clipped staff now keeps both lines of its closing double or
+  final barline.
 - Page spacers and text frames: `MultiPartScore.spacers` (extra room above
   a system) and `MultiPartScore.textFrames` (a `TextFrame` of free text),
   each keyed by the bar whose system they stand above; `layoutPages` takes
