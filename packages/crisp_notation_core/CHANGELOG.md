@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Read and write MEI repeat counts: a repeat played more than twice is its
+  own `<section>`, listed once per pass in `<expansion plist>` (when the
+  score has no endings). MEI export dropped the count.
 - LilyPond chord mode keeps the quality and bass of a chord held with a word
   duration: `fis\breve:sus2` lexes as `fis\breve` and `:sus2`, and the second
   half was dropped, so every two-bar chord read back as a major triad.

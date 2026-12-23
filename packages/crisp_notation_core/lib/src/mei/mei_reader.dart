@@ -753,6 +753,10 @@ class _MeiReader {
     // <ending>s in document order. Reading only the first section dropped every
     // later verse (e.g. a 4-section chorale kept only 4 of 18 measures).
     final measures = <Measure>[];
+    // `<expansion plist>`: a repeated section listed N times in a row is a
+    // repeat played N times, the one count MEI's repeat barlines cannot give.
+    final sectionEnds = <String, int>{};
+    List<String>? plist;
     // An <ending n="…"> wrapping measures marks them as that volta; carry it
     // down to the measures it contains. `@n` names the passes ("1", "1-3"),
     // `@label` the printed label (its numbers stand in for a missing `@n`),
@@ -777,7 +781,18 @@ class _MeiReader {
             final m = _readMeasure(child, measures.length);
             measures.add(ending == null ? m : ending(m));
           case 'section':
+            final from = measures.length;
             collect(child, ending);
+            if (child.attributes['xml:id'] case final id?
+                when measures.length > from) {
+              sectionEnds[id] = measures.length - 1;
+            }
+          case 'expansion':
+            plist ??= child.attributes['plist']
+                ?.split(RegExp(r'\s+'))
+                .where((ref) => ref.isNotEmpty)
+                .map((ref) => ref.replaceFirst('#', ''))
+                .toList();
           case 'ending':
             final label = child.attributes['label'];
             var passes = voltaNumbersIn(child.attributes['n'] ?? '');
@@ -801,6 +816,18 @@ class _MeiReader {
     }
 
     collect(score, null);
+    if (plist case final order?) {
+      for (final MapEntry(key: id, value: last) in sectionEnds.entries) {
+        var best = 0, run = 0;
+        for (final ref in order) {
+          run = ref == id ? run + 1 : 0;
+          if (run > best) best = run;
+        }
+        if (best > 2 && measures[last].endRepeat) {
+          measures[last] = measures[last].copyWith(repeatTimes: best);
+        }
+      }
+    }
     for (final (control, resolvedId) in _expressionControls) {
       final sourceId = control.attributes['startid']?.replaceFirst('#', '');
       final id = resolvedId ?? _xmlIdToId[sourceId];

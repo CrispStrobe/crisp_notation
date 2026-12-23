@@ -4,16 +4,17 @@
 // notes at the same onsets.
 //
 // A count above two needs a format that can say it: MusicXML (`times`),
-// MuseScore (`<endRepeat>`), LilyPond (`\repeat volta N`) and Humdrum (the
-// section listed N times in `*>[…]`) and ABC (`|::` … `::|`, a colon per
-// pass). MEI is checked on twice-played sections only.
+// MuseScore (`<endRepeat>`), LilyPond (`\repeat volta N`), Humdrum (the
+// section listed N times in `*>[…]`), ABC (`|::` … `::|`, a colon per pass)
+// and MEI (the section listed N times in `<expansion plist>`, written only
+// when there are no endings).
 
 import 'dart:math';
 
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
 
-Score _generate(Random r, {required bool counted}) {
+Score _generate(Random r, {required bool counted, bool endings = true}) {
   final bars = 4 + r.nextInt(6);
   final base = Score.simple(
     timeSignature: TimeSignature.fourFour,
@@ -25,7 +26,7 @@ Score _generate(Random r, {required bool counted}) {
   final end = start + 1 + r.nextInt(min(3, bars - start - 1));
   final times = counted && r.nextInt(3) == 0 ? 3 : null;
   ms[start] = ms[start].copyWith(startRepeat: true);
-  if (r.nextBool() && end + 1 < bars) {
+  if (r.nextBool() && end + 1 < bars && (endings || times == null)) {
     ms[end] = ms[end].copyWith(volta: 1, endRepeat: true, repeatTimes: times);
     ms[end + 1] = ms[end + 1].copyWith(volta: 2);
   } else {
@@ -53,11 +54,11 @@ void main() {
     'kern': (scoreToKern, (x) => scoreFromKern(x), true),
     'ABC': (scoreToAbc, (x) => scoreFromAbc(x), true),
   };
-  for (final MapEntry(key: name, value: (write, read, counts))
+  for (final MapEntry(key: name, value: (write, read, endings))
       in codecs.entries) {
     test('$name plays repeats, endings and D.C. as written', () {
       for (var seed = 0; seed < 200; seed++) {
-        final score = _generate(Random(seed), counted: counts);
+        final score = _generate(Random(seed), counted: true, endings: endings);
         expect(_played(read(write(score))), _played(score),
             reason: 'seed $seed');
       }

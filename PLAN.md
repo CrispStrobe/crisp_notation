@@ -69,9 +69,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 - **B3 tail** — MEI `@beam="i|m|t"` note attributes; `@form="mixed"`.
   `[cheap]`
 - **B4 Repeat tail** — a volta that is also an inner repeat start; repeat
-  counts in MEI (no native form; `<expansion>` could), in Humdrum with
-  endings, and in LilyPond for a counted section with
-  endings (`\repeat volta N … \alternative`). `[mid]`
+  counts with endings in MEI and Humdrum, and in LilyPond for a counted
+  section with endings (`\repeat volta N … \alternative`). `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
   `[cheap]`
 - **B11 Humdrum spans tail** — spans in multi-voice kern (the split-spine

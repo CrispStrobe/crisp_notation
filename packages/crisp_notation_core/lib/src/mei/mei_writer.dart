@@ -127,6 +127,8 @@ String scoreToMei(Score score, {String title = 'Music'}) {
   out.write(diagrams.table);
   out.writeln('    </scoreDef>');
   out.writeln('    <section>');
+  final sections = _repeatSections(score.measures);
+  if (sections.expansion case final e?) out.writeln(e);
 
   // Lyrics are `<verse>/<syl>` children of their note, keyed by note id and
   // ordered by verse so stacked verses stay in reading order.
@@ -143,6 +145,9 @@ String scoreToMei(Score score, {String title = 'Music'}) {
   final harmony = _harmonyControls([score], score.measures.length);
   var meter = score.timeSignature;
   for (var m = 0; m < score.measures.length; m++) {
+    if (sections.opens[m] case final id?) {
+      out.writeln('      <section xml:id="$id">');
+    }
     // A volta (1st/2nd ending) is an <ending n="…"> wrapping its measure(s).
     if (voltaStartsAt(score.measures, m)) {
       out.writeln(_endingTag(score.measures, m));
@@ -158,6 +163,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
         '${harmony[m] ?? ''}${diagrams.controls[m] ?? ''}',
         spans);
     if (voltaEndsAt(score.measures, m)) out.writeln('      </ending>');
+    if (sections.closes.contains(m)) out.writeln('      </section>');
   }
 
   out
@@ -271,6 +277,8 @@ String multiPartToMei(MultiPartScore multiPart,
     ..write(diagrams.table)
     ..writeln('    </scoreDef>')
     ..writeln('    <section>');
+  final sections = _repeatSections(lead.measures);
+  if (sections.expansion case final e?) out.writeln(e);
 
   final lyricMaps = [for (final part in parts) _lyricsByIdOf(part)];
   final measureCount =
@@ -292,6 +300,9 @@ String multiPartToMei(MultiPartScore multiPart,
     meter = master?.timeChange ?? meter;
     final endingOpens = master != null && voltaStartsAt(lead.measures, m);
     final endingCloses = master != null && voltaEndsAt(lead.measures, m);
+    if (sections.opens[m] case final id?) {
+      out.writeln('      <section xml:id="$id">');
+    }
     if (endingOpens) out.writeln(_endingTag(lead.measures, m));
     final metcon = (master?.pickup ?? false) ? ' metcon="false"' : '';
     final number = lead.barNumberAt(m) ?? 0;
@@ -373,6 +384,7 @@ String multiPartToMei(MultiPartScore multiPart,
     if (controls.isNotEmpty) out.writeln('        $controls');
     out.writeln('      </measure>');
     if (endingCloses) out.writeln('      </ending>');
+    if (sections.closes.contains(m)) out.writeln('      </section>');
   }
 
   out
@@ -1505,6 +1517,39 @@ String _pitchAttrs(Pitch pitch, bool? showAccidental) {
   final accid =
       showAccidental == true ? ' accid="${_accidCodes[pitch.alter]}"' : '';
   return 'pname="${pitch.step.name}" oct="${pitch.octave}"$accidGes$accid';
+}
+
+/// Sections that let `<expansion>` say a repeat is played more than twice,
+/// by listing it that many times (`plist="#r1 #r1 #r1 #r2"`): MEI's repeat
+/// barlines alone cannot count. Only written when a repeat has a count and
+/// there are no endings, as in Humdrum; [opens] maps a bar to the section it
+/// opens and [closes] holds each section's last bar.
+({Map<int, String> opens, Set<int> closes, String? expansion}) _repeatSections(
+    List<Measure> measures) {
+  if (measures.any((m) => m.volta != null) ||
+      !measures.any((m) => m.endRepeat && (m.repeatTimes ?? 2) > 2)) {
+    return (opens: const {}, closes: const {}, expansion: null);
+  }
+  final opens = <int, String>{};
+  final closes = <int>{};
+  final order = <String>[];
+  for (var m = 0; m < measures.length; m++) {
+    if (m == 0 || measures[m].startRepeat || measures[m - 1].endRepeat) {
+      opens[m] = 'r${opens.length + 1}';
+    }
+    if (m + 1 == measures.length ||
+        measures[m + 1].startRepeat ||
+        measures[m].endRepeat) {
+      closes.add(m);
+      final times = measures[m].endRepeat ? (measures[m].repeatTimes ?? 2) : 1;
+      order.addAll(List.filled(times, '#${opens.values.last}'));
+    }
+  }
+  return (
+    opens: opens,
+    closes: closes,
+    expansion: '      <expansion plist="${order.join(' ')}"/>',
+  );
 }
 
 /// The `<ending>` opening the ending that starts at bar [m]: `@n` names its
