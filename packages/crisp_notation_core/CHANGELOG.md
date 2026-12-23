@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Humdrum: a mid-bar clef is written beside a `**dynam` (or other parallel)
+  spine, where it was dropped, and one after tuplets reads at the time it
+  is reached (it was timed by the written values, so it came late after
+  `12` triplets).
 - ABC: a bar line straight after another (a line ending `|` and the next
   starting `:|2`, `| ||`, `|] [|`) closes one bar instead of adding an
   empty bar that shifted the endings after it; and a repeat start is

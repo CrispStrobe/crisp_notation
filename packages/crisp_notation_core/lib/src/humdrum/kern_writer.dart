@@ -561,6 +561,10 @@ void _kernWithExtraSpines(List<String> lines, Score score,
       lines.add(across('=!|:', '=!|:'));
     }
     lines.addAll(_marksFor(measure, extraCount, sections.labels[m]));
+    // Mid-bar clefs at their onsets, as on the plain path.
+    final pendingClefs = [...measure.inlineClefs]
+      ..sort((a, b) => a.onset.compareTo(b.onset));
+    var elapsedAt = Fraction.zero;
     for (var i = 0; i < measure.elements.length; i++) {
       final element = measure.elements[i];
       if (element is NoteElement) {
@@ -568,6 +572,12 @@ void _kernWithExtraSpines(List<String> lines, Score score,
           lines.add(dataRow(grace, null));
         }
       }
+      while (
+          pendingClefs.isNotEmpty && !(elapsedAt < pendingClefs.first.onset)) {
+        lines.add(
+            across('*clef${_clefCodes[pendingClefs.removeAt(0).clef]}', '*'));
+      }
+      elapsedAt = elapsedAt + element.duration.toFraction();
       final tok = _token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
           slurEnd: slurEnds[element.id] ?? '',
@@ -584,6 +594,9 @@ void _kernWithExtraSpines(List<String> lines, Score score,
       for (final row in spans.after(element.id)) {
         lines.add(across(row, '*'));
       }
+    }
+    for (final ic in pendingClefs) {
+      lines.add(across('*clef${_clefCodes[ic.clef]}', '*'));
     }
   }
   final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;

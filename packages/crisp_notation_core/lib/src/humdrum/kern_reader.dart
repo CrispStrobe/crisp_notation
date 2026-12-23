@@ -1178,9 +1178,15 @@ class _KernReader {
       // ⚠️ POSITION decides. A `*clef` after data records have already been
       // read is a MID-BAR change at that onset; folding it into the measure's
       // clefChange moved it to the barline and re-clefed the notes before it.
+      // Each record at the time it sounds: a `12` is a triplet eighth.
       var at = Fraction.zero;
-      for (final e in _current) {
-        at = at + e.duration.toFraction();
+      for (var i = 0; i < _current.length; i++) {
+        final ratio = i < _currentRatios.length ? _currentRatios[i] : null;
+        final written = _current[i].duration.toFraction();
+        at = at +
+            (ratio == null
+                ? written
+                : written * Fraction(ratio.normal, ratio.actual));
       }
       if (at > Fraction.zero) {
         _pendingInlineClefs.add(InlineClefChange(at, clef));

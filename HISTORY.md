@@ -44,7 +44,8 @@ accidentals; ABC repeat counts, `[|` and lyric verses; LilyPond chords held for 
 lyrics and harmony in multi-voice scores; the MEI page setup, `@beam` attributes and `<accid>` children with SMuFL
 signs; a seeded codec-matrix property test; second endings that open a
 repeat of their own; ABC bar lines back to back read as one bar and repeat
-starts written onto the bar line before them. See
+starts written onto the bar line before them; Humdrum mid-bar clefs beside
+parallel spines and after tuplets. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
