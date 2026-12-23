@@ -576,7 +576,12 @@ own goldens):**
   even when only some staves have an accidental at that beat. Goldens 75/76/95/96
   re-rendered; `grand_staff_test.dart` asserts it. **§2.9 complete.** (Multi-voice
   staves stay notehead-aligned for diatonic music and degrade gracefully with
-  accidentals — a further refinement if ever needed.)
+  accidentals — a further refinement if ever needed.) *Closed 2026-12-23:*
+  the multi-voice path now sets every voice's accidentals as one block and
+  anchors the heads on the column; a seeded test over two staves of three
+  voices with accidentals and seconds
+  (`multi_voice_column_alignment_test.dart`) finds every staff's normal-side
+  heads in one column.
 
 ---
 

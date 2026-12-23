@@ -50,8 +50,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   differ in total duration, so barlines do not line up. Needs its own
   barline engine beside the shared `measureWidths`. `[deep]` **Deferred**
   (owner, 2026-12-22).
-- **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
-  alignment across staves when multi-voice staves carry accidentals. `[mid]`
 
 ### B. Interchange
 
