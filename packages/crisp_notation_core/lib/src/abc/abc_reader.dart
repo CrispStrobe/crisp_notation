@@ -148,8 +148,8 @@ class _Tune {
   final Map<String, TimeSignature?> voiceMeters;
   final Map<String, StringBuffer> bodies;
 
-  /// Each voice's `w:` lines with the verse they sing.
-  final Map<String, List<(int, String)>> lyrics;
+  /// Each voice's `w:` lines with their verse and body source range.
+  final Map<String, List<(int, int, int, String)>> lyrics;
 
   /// Per-voice `s:` symbol lines (decorations / chord symbols aligned to notes).
   final Map<String, List<String>> symbols;
@@ -214,7 +214,8 @@ class _Tune {
             withVoltaOpenEnds(parser.measures,
                 (last) => !voltaHookedByBarline(parser.measures, last)),
             voiceMeter);
-    final voiceLyrics = _alignLyrics(lyrics[id] ?? const [], parser.noteOrder);
+    final voiceLyrics = _alignLyrics(
+        lyrics[id] ?? const [], parser.noteOrder, parser.noteOffsets);
 
     // The header tempo sits above the first note of the top staff.
     var annotations = parser.annotations;
@@ -305,7 +306,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   final voiceKeys = <String, KeySignature>{};
   final voiceMeters = <String, TimeSignature?>{};
   final bodies = <String, StringBuffer>{};
-  final lyrics = <String, List<(int, String)>>{};
+  final lyrics = <String, List<(int, int, int, String)>>{};
   final symbols = <String, List<String>>{};
   // `U:` symbol definitions from the header, and `m:` macros in force.
   final userSymbols = <String, String>{};
@@ -323,7 +324,7 @@ _Tune _collectTune(String abc, {int tune = 0}) {
     for (final value in bodyUserSymbols) {
       bodies[id]!.write('[U:$value]');
     }
-    lyrics[id] = <(int, String)>[];
+    lyrics[id] = [];
     symbols[id] = <String>[];
     if (leadingTempo.isNotEmpty) {
       bodies[id]!.write(leadingTempo);
@@ -359,6 +360,8 @@ _Tune _collectTune(String abc, {int tune = 0}) {
   var xSeen = -1;
   String? lyricVoice; // the voice of the `w:` line just read, if any
   var lyricVerse = 0;
+  var lyricStart = 0;
+  final lyricEnds = <String, int>{};
   for (final raw in abc.split('\n')) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('%')) continue;
@@ -426,9 +429,15 @@ _Tune _collectTune(String abc, {int tune = 0}) {
       final value = _stripComment(line.substring(2)).trim();
       if (line[0] == 'w') {
         final voice = active();
-        lyricVerse = lyricVoice == voice ? lyricVerse + 1 : 1;
+        if (lyricVoice == voice) {
+          lyricVerse++;
+        } else {
+          lyricVerse = 1;
+          lyricStart = lyricEnds[voice] ?? 0;
+          lyricEnds[voice] = bodies[voice]!.length;
+        }
         lyricVoice = voice;
-        lyrics[voice]!.add((lyricVerse, value));
+        lyrics[voice]!.add((lyricVerse, lyricStart, lyricEnds[voice]!, value));
       } else if (line[0] == 'W') {
         // ⚠️ `W:` is NOT `w:`. Lowercase aligns syllables to notes; UPPERCASE
         // is the words as a block, printed after the tune and deliberately
@@ -834,6 +843,7 @@ class _AbcBody {
   /// Element ids in performance order (for lyric alignment) — with a `|` marker
   /// string for each barline so `w:` bar breaks can be honored.
   final List<String> noteOrder = [];
+  final List<int> noteOffsets = [];
 
   _AbcBody(this.src, this.unit, this.key,
       {String idPrefix = 'e', Map<String, String> userSymbols = const {}})
@@ -1340,6 +1350,7 @@ class _AbcBody {
       style = BarlineStyle.dotted;
     }
     _nextBarDotted = false;
+    final before = measures.length;
     _closeMeasure(style, endRepeat: endRepeat);
     // ABC 2.1: `::|` ends a section played three times; each further colon
     // adds a pass.
@@ -1349,7 +1360,10 @@ class _AbcBody {
           measures.last.copyWith(repeatTimes: colons + 1);
     }
     _nextStartRepeat = startRepeat;
-    noteOrder.add('|');
+    if (measures.length > before) {
+      noteOrder.add('|');
+      noteOffsets.add(start);
+    }
     _closeOpenVolta(plain: t == '|' || invisible, endRepeat: endRepeat);
     // A variant ending may follow the bar directly ("|1", ":|2", `|["Fine"`).
     // Only after a bar line is `["` an ending; a line break may come between.
@@ -1658,7 +1672,10 @@ class _AbcBody {
     // (ABC aligns syllables to notes, not rests). Including rests here would
     // shift every following syllable and attach some to rests. Overlay voices
     // (after a `&`) never take lyrics — only voice 1 does.
-    if (rec.pitches != null && _overlayRecs.isEmpty) noteOrder.add(rec.id);
+    if (rec.pitches != null && _overlayRecs.isEmpty) {
+      noteOrder.add(rec.id);
+      noteOffsets.add(_pos - 1);
+    }
     // Tuplet span accounting: the note counts against every open tuplet,
     // and the ones it completes close, innermost first.
     for (var k = 0; k < _tupletLeft.length; k++) {
@@ -2047,44 +2064,39 @@ List<Measure> _mergeDecorations(
   ];
 }
 
-List<Lyric> _alignLyrics(List<(int, String)> lines, List<String> noteOrder) {
-  final verses = {for (final (v, _) in lines) v}.toList()..sort();
-  return [
-    for (final verse in verses)
-      ..._alignVerse([
-        for (final (v, line) in lines)
-          if (v == verse) line,
-      ], noteOrder, verse),
-  ];
+List<Lyric> _alignLyrics(List<(int, int, int, String)> lines,
+    List<String> noteOrder, List<int> offsets) {
+  final byVerse = <int, List<Lyric>>{};
+  var from = 0;
+  var to = 0;
+  for (final (verse, start, end, text) in lines) {
+    while (from < offsets.length && offsets[from] < start) {
+      from++;
+    }
+    if (to < from) to = from;
+    while (to < offsets.length && offsets[to] < end) {
+      to++;
+    }
+    (byVerse[verse] ??= [])
+        .addAll(_alignVerse(text, noteOrder.getRange(from, to), verse));
+  }
+  final verses = byVerse.keys.toList()..sort();
+  return [for (final verse in verses) ...byVerse[verse]!];
 }
 
-List<Lyric> _alignVerse(List<String> lines, List<String> noteOrder, int verse) {
-  if (lines.isEmpty) return const [];
-  // Flatten the verse's w: lines into a stream of syllable tokens.
-  final tokens = <String>[];
-  for (final line in lines) {
-    for (final t in _splitSyllables(line)) {
-      tokens.add(t);
-    }
-  }
+List<Lyric> _alignVerse(String line, Iterable<String> noteOrder, int verse) {
+  final tokens = _splitSyllables(line).toList();
   final lyrics = <Lyric>[];
   var ti = 0;
   for (final id in noteOrder) {
     if (ti >= tokens.length) break;
     if (id == '|') {
-      // Advance syllables to the next '|' only if the token stream uses them.
-      while (ti < tokens.length && tokens[ti] == '|') {
-        ti++;
-      }
+      if (tokens[ti] == '|') ti++;
       continue;
     }
-    var tok = tokens[ti];
-    while (tok == '|' && ti + 1 < tokens.length) {
-      ti++;
-      tok = tokens[ti];
-    }
-    ti++;
-    if (tok == '*' || tok == '|' || tok.isEmpty) continue; // skip this note
+    if (tokens[ti] == '|') continue; // skip to the next bar
+    final tok = tokens[ti++];
+    if (tok == '*' || tok.isEmpty) continue; // skip this note
     // A trailing `-` is the syllable-break marker only when it is not itself
     // escaped — an odd number of backslashes before it means it is literal.
     var slashes = 0;

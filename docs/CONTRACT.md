@@ -496,8 +496,9 @@ CrispEmbed engine to recognize the image first. See the [OMR guide](OMR.md).
 `playbackTimeline` emits note and rest events with an element ID, start,
 duration, and measure. The timeline expands repeat passes and navigation by
 default. A section closed by an end repeat plays twice, or
-`Measure.repeatTimes` times when set; endings that name a later pass raise
-the count further. MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
+`Measure.repeatTimes` times when set. Nested repeats use their own closing
+bars. Endings that name a later pass raise the count further.
+MusicXML `<repeat times>`, MuseScore `<endRepeat>` and
 LilyPond `\repeat volta N` carry the count (LilyPond export writes a counted
 section without endings that way), and Humdrum lists the section that many
 times in its expansion list (`*>[A,A,A,B]`), as MEI does in

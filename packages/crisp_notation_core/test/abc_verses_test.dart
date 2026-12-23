@@ -24,6 +24,37 @@ void main() {
     expect(s.lyrics, hasLength(8));
   });
 
+  test('a later lyric group starts after the preceding group', () {
+    final score = scoreFromAbc('X:1\nM:4/4\nL:1/4\nK:C\n'
+        'CDEF|\nw:a\nGABc|\nw:b\nw:c\n');
+    final nextBar = score.measures.last.elements.first.id!;
+    expect(score.lyrics, [
+      Lyric(score.measures.first.elements.first.id!, 'a'),
+      Lyric(nextBar, 'b'),
+      Lyric(nextBar, 'c', verse: 2),
+    ]);
+  });
+
+  test('a lyric bar separator skips the remaining notes of that bar', () {
+    final score = scoreFromAbc('X:1\nM:4/4\nL:1/4\nK:C\n'
+        'CDEF|\nGABc|\nw:a | b\n');
+    expect(score.lyrics, [
+      Lyric(score.measures.first.elements.first.id!, 'a'),
+      Lyric(score.measures.last.elements.first.id!, 'b'),
+    ]);
+  });
+
+  test('writing a later verse preserves its number across missing verses', () {
+    final base =
+        Score.simple(timeSignature: TimeSignature.fourFour, notes: 'c5:w');
+    final score = base.copyWith(lyrics: [
+      Lyric(base.measures.single.elements.single.id!, 'three', verse: 3),
+    ]);
+    final abc = scoreToAbc(score);
+    expect(abc, contains('w:*\nw:*\nw:three'));
+    expect(scoreFromAbc(abc).lyrics, score.lyrics);
+  });
+
   test('verses round-trip through the writer', () {
     final base = Score.simple(
         timeSignature: TimeSignature.fourFour, notes: 'c5:q d5 e5 f5');

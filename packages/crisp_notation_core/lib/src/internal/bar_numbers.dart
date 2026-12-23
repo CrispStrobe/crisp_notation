@@ -4,27 +4,24 @@ library;
 
 import '../model/measure.dart';
 
-/// The number a counted (non-pickup) bar placed at [end] of [measures] would
-/// get from the running count alone: one past the last counted bar before it,
-/// a multi-measure rest counting every bar it stands for, and a bar's own
-/// [Measure.number] restarting the count. 1 when no counted bar precedes it.
-int runningBarNumber(List<Measure> measures, int end) {
-  var counted = 0;
-  for (var i = end - 1; i >= 0; i--) {
-    final m = measures[i];
-    if (m.pickup) continue;
-    final span = m.multiRest ?? 1;
-    if (m.number case final n?) return n + counted + span;
-    counted += span;
-  }
-  return counted + 1;
-}
+// Scores treat their measure lists as immutable. Index each list once so
+// writers and system layout do not repeatedly walk the preceding bars.
+final _barNumbers = Expando<List<int?>>('bar numbers');
 
 /// The displayed number of `measures[index]`, or null for a pickup.
-int? barNumberIn(List<Measure> measures, int index) {
-  final m = measures[index];
-  if (m.pickup) return null;
-  return m.number ?? runningBarNumber(measures, index);
+int? barNumberIn(List<Measure> measures, int index) =>
+    (_barNumbers[measures] ??= _indexBarNumbers(measures))[index];
+
+List<int?> _indexBarNumbers(List<Measure> measures) {
+  final numbers = List<int?>.filled(measures.length, null);
+  var next = 1;
+  for (final (index, measure) in measures.indexed) {
+    if (measure.pickup) continue;
+    final number = measure.number ?? next;
+    numbers[index] = number;
+    next = number + (measure.multiRest ?? 1);
+  }
+  return numbers;
 }
 
 /// The bar number a source states as [label] (MusicXML `<measure number>`,

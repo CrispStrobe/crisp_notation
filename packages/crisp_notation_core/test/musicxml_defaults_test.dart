@@ -88,6 +88,18 @@ void main() {
     expect(score.metadata.pageSetup, isNull);
   });
 
+  test('unusable page defaults leave the score readable', () {
+    for (final defaults in [
+      _defaults.replaceFirst('<tenths>40', '<tenths>NaN'),
+      _defaults.replaceFirst('<page-width>1200', '<page-width>Infinity'),
+      _defaults.replaceFirst('<page-width>1200', '<page-width>100'),
+    ]) {
+      final score = scoreFromMusicXml(_document(defaults));
+      expect(score.metadata.pageSetup, isNull);
+      expect(score.measures.single.elements.single, isA<NoteElement>());
+    }
+  });
+
   test('page setup takes part in metadata equality', () {
     const a = ScoreMetadata(
         pageSetup: PageSetup(width: 210, height: 297, staffSpace: 1.75));

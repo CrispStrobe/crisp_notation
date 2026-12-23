@@ -230,9 +230,14 @@ ScoreMetadata _metadataOf(XmlNode root, XmlNode part) {
 /// (the `both` or `odd` margins), `<system-layout>` and `<staff-layout>` the
 /// distances. Null without a scaling or a page size.
 PageSetup? _pageSetupOf(XmlNode? defaults) {
+  double? finiteValue(XmlNode? node, String name) {
+    final value = double.tryParse(node?.childText(name) ?? '');
+    return value != null && value.isFinite ? value : null;
+  }
+
   final scaling = defaults?.child('scaling');
-  final millimetres = double.tryParse(scaling?.childText('millimeters') ?? '');
-  final tenths = double.tryParse(scaling?.childText('tenths') ?? '');
+  final millimetres = finiteValue(scaling, 'millimeters');
+  final tenths = finiteValue(scaling, 'tenths');
   if (millimetres == null ||
       tenths == null ||
       millimetres <= 0 ||
@@ -240,11 +245,17 @@ PageSetup? _pageSetupOf(XmlNode? defaults) {
     return null;
   }
   final mmPerTenth = millimetres / tenths;
-  double? tenthsOf(XmlNode? node, String name) =>
-      double.tryParse(node?.childText(name) ?? '');
+  final staffSpace = mmPerTenth * 10;
+  if (!staffSpace.isFinite || staffSpace <= 0) return null;
+  double? mmValue(XmlNode? node, String name) {
+    final raw = finiteValue(node, name);
+    final value = raw == null ? null : raw * mmPerTenth;
+    return value != null && value.isFinite ? value : null;
+  }
+
   final page = defaults!.child('page-layout');
-  final width = tenthsOf(page, 'page-width');
-  final height = tenthsOf(page, 'page-height');
+  final width = mmValue(page, 'page-width');
+  final height = mmValue(page, 'page-height');
   if (width == null || height == null || width <= 0 || height <= 0) {
     return null;
   }
@@ -253,19 +264,22 @@ PageSetup? _pageSetupOf(XmlNode? defaults) {
       margins.where((m) => m.attributes['type'] == 'both').firstOrNull ??
           margins.where((m) => m.attributes['type'] == 'odd').firstOrNull ??
           margins.firstOrNull;
-  double mm(String name, double fallback) =>
-      (tenthsOf(margin, name) ?? fallback / mmPerTenth) * mmPerTenth;
+  final top = mmValue(margin, 'top-margin') ?? 15;
+  final bottom = mmValue(margin, 'bottom-margin') ?? 15;
+  final left = mmValue(margin, 'left-margin') ?? 15;
+  final right = mmValue(margin, 'right-margin') ?? 15;
+  if (left + right >= width || top + bottom >= height) return null;
   double? spaces(XmlNode? node, String name) =>
-      switch (tenthsOf(node, name)) { final t? => t / 10, null => null };
+      switch (finiteValue(node, name)) { final t? => t / 10, null => null };
   final system = defaults.child('system-layout');
   return PageSetup(
-    width: width * mmPerTenth,
-    height: height * mmPerTenth,
-    staffSpace: mmPerTenth * 10,
-    marginTop: mm('top-margin', 15),
-    marginBottom: mm('bottom-margin', 15),
-    marginLeft: mm('left-margin', 15),
-    marginRight: mm('right-margin', 15),
+    width: width,
+    height: height,
+    staffSpace: staffSpace,
+    marginTop: top,
+    marginBottom: bottom,
+    marginLeft: left,
+    marginRight: right,
     systemDistance: spaces(system, 'system-distance'),
     topSystemDistance: spaces(system, 'top-system-distance'),
     staffDistance: spaces(defaults.child('staff-layout'), 'staff-distance'),

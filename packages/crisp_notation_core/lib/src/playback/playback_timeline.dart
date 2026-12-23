@@ -535,10 +535,17 @@ class _RepeatFrame {
 /// closing bar's [Measure.repeatTimes] (twice by default), or as often as
 /// the highest pass its endings name — an ending marked "1., 2." followed by
 /// "3." plays the body three times.
-int _repeatPasses(List<Measure> measures, int start) {
-  var end = start;
-  while (end < measures.length && !measures[end].endRepeat) {
-    end++;
+int _repeatPasses(List<Measure> measures, int start, {int? closingBar}) {
+  var end = closingBar ?? start;
+  if (closingBar == null) {
+    var nested = 0;
+    for (; end < measures.length; end++) {
+      final measure = measures[end];
+      if (end != start && measure.startRepeat) nested++;
+      if (!measure.endRepeat) continue;
+      if (nested == 0) break;
+      nested--;
+    }
   }
   if (end >= measures.length) return 2;
   final times = measures[end].repeatTimes ?? 2;
@@ -674,9 +681,8 @@ List<int> _performanceOrder(Score score, bool repeatsOnReturn) {
 ///   [repeatsOnReturn] ("D.C. con ripetizione") the return takes its repeats
 ///   and endings again, as on the first time through.
 ///
-/// Throws [ArgumentError] for a D.S. with no segno or an *al Coda* with no
-/// coda target (a malformed score — nothing degrades silently), and
-/// [StateError] if the jumps fail to terminate (a cyclic structure).
+/// Missing navigation targets are ignored. The traversal is bounded for
+/// malformed scores or unusually large repeat counts.
 List<int> _navExpandedOrder(List<Measure> measures,
     {bool repeatsOnReturn = false}) {
   int? indexOf(NavigationMark target) {
@@ -702,7 +708,7 @@ List<int> _navExpandedOrder(List<Measure> measures,
   var navReturned = false; // a D.C./D.S. jump has already fired
   var codaArmed = false; // an al Coda return is waiting for `toCoda`
   var stopAtFine = false; // an al Fine return will stop at `fine`
-  final guardLimit = measures.length * 6 + 100;
+  final guardLimit = max(100000, measures.length * 6 + 100);
   var guard = 0;
 
   while (i < measures.length) {
@@ -773,7 +779,7 @@ List<int> _navExpandedOrder(List<Measure> measures,
       // No open `|:` — this `:|` implies one at the start of its section.
       if (repeats.isEmpty) {
         repeats.add(_RepeatFrame(sectionStart,
-            passes: _repeatPasses(measures, sectionStart)));
+            passes: _repeatPasses(measures, sectionStart, closingBar: i)));
       }
       final frame = repeats.last;
       if (frame.jumpsLeft > 0) {

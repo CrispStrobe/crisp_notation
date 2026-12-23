@@ -1,8 +1,21 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
+
+class _CountingMeasures extends UnmodifiableListView<Measure> {
+  _CountingMeasures(super.source);
+
+  int reads = 0;
+
+  @override
+  Measure operator [](int index) {
+    reads++;
+    return super[index];
+  }
+}
 
 /// A5: a bar can state its own number (`Measure.number`) — a one-off jump in
 /// the count or a section restarting at 1 — and every consumer of
@@ -46,6 +59,18 @@ void main() {
   });
 
   group('Score.barNumberAt', () {
+    test('looking up all numbers visits the measure list at most once', () {
+      final base = numbered(100, {60: 201});
+      final measures = _CountingMeasures(base.measures);
+      final score = base.copyWith(measures: measures);
+      expect(score.barNumberAt(99), 240);
+      expect(barNumbers(score), [
+        ...List.generate(60, (index) => index + 1),
+        ...List.generate(40, (index) => index + 201)
+      ]);
+      expect(measures.reads, lessThanOrEqualTo(measures.length));
+    });
+
     test('a bar that states a number takes it; later bars count on', () {
       expect(barNumbers(numbered(5, {2: 10})), [1, 2, 10, 11, 12]);
     });

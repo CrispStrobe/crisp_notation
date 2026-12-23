@@ -39,6 +39,33 @@ void main() {
     expect(orderOf(score), ['e0', 'e0', 'e0', 'e0', 'e1']);
   });
 
+  test('nested repeats use their own closing bar counts', () {
+    final base = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: '!repeat a4:w | !repeat b4:w !endrepeat | c4:w !endrepeat | d4:w',
+    );
+    final score = base.copyWith(measures: [
+      base.measures[0],
+      base.measures[1].copyWith(repeatTimes: 3),
+      base.measures[2],
+      base.measures[3],
+    ]);
+    expect(orderOf(score),
+        ['e0', 'e1', 'e1', 'e1', 'e2', 'e0', 'e1', 'e1', 'e1', 'e2', 'e3']);
+  });
+
+  test('a counted repeat can exceed six visits per written bar', () {
+    final base = Score.simple(
+      timeSignature: TimeSignature.fourFour,
+      notes: '!repeat a4:w !endrepeat | b4:w',
+    );
+    final score = base.copyWith(measures: [
+      base.measures[0].copyWith(repeatTimes: 120),
+      base.measures[1],
+    ]);
+    expect(orderOf(score), [...List.filled(120, 'e0'), 'e1']);
+  });
+
   test('without repeatTimes a repeat still plays twice', () {
     final score = Score.simple(
       timeSignature: TimeSignature.fourFour,

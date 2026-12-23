@@ -28,6 +28,13 @@
 
 ### Changes
 
+- Keep ABC lyric groups on their own notes and preserve skipped verse numbers
+  when writing lyrics.
+- Keep bar-number lookup linear across a score.
+- Use the matching closing bar's count for nested repeats and allow longer
+  counted sections in playback.
+- Ignore MusicXML page defaults with non-finite sizes or margins that leave
+  no room for music.
 - MEI accidentals as `<accid>` children: a pitch's own SMuFL sign
   (`Pitch.accidentalGlyph`, a Sagittal or HEJI sign) is written and read as
   `<accid glyph.auth="smufl" glyph.name="…">`, and a plain `<accid

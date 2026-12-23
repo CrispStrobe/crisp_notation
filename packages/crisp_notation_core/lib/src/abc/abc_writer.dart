@@ -452,7 +452,13 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
   // One `w:` line per verse, verse 1 first: consecutive `w:` lines are
   // successive verses.
   final verses = {for (final l in score.lyrics) l.verse}.toList()..sort();
+  var nextVerse = 1;
   for (final verse in verses) {
+    while (nextVerse < verse) {
+      b.writeln('w:*');
+      nextVerse++;
+    }
+    nextVerse = verse + 1;
     final byId = {
       for (final l in score.lyrics)
         if (l.verse == verse) l.elementId: l,
