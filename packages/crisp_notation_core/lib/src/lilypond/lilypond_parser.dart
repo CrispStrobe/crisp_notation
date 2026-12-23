@@ -383,6 +383,16 @@ class LilyPondParser {
         list.add(LyWord('\\\\'));
         continue;
       }
+      // A numbered slur after a command (`e4\fermata\=1)`) is the note's,
+      // reassembled from its four tokens as the note's own scripts do.
+      if (t.value == r'\' &&
+          _peek(1).value == '=' &&
+          RegExp(r'^\d+$').hasMatch(_peek(2).value) &&
+          (_peek(3).value == '(' || _peek(3).value == ')') &&
+          _scriptBack(list, '\\=${_peek(2).value}${_peek(3).value}')) {
+        _advance(4);
+        continue;
+      }
       final node = _parseNode();
       if (node case LyWord(value: '~') when _scriptBack(list, '~')) continue;
       // A slur after a command (`e4\fermata)`, `c4\trill(`) is the note's

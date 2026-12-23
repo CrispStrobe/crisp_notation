@@ -18,6 +18,7 @@ void main() {
       r"{ c'4\fermata( d'4 e'4) f'4 }",
       r"{ c'4\trill( d'4 e'4\trill) f'4 }",
       r"{ c'4^\p( d'4 e'4) f'4 }",
+      r"{ c'4\fermata\=1( d'4 e'4\fermata\=1) f'4 }",
     ]) {
       test(src, () {
         final s = scoreFromLilyPond(src);

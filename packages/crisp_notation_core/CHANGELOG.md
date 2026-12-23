@@ -28,8 +28,8 @@
 
 ### Changes
 
-- LilyPond: a slur bracket after a command (`e4\fermata)`, `c4\trill(`)
-  is the note's, where the slur was lost; `instrumentName = #"…"` reads the
+- LilyPond: a slur bracket after a command (`e4\fermata)`, `c4\trill(`,
+  `e4\fermata\=1)`) is the note's, where the slur was lost; `instrumentName = #"…"` reads the
   string (it read `#`), and a lone staff's instrument name is read (only
   staves of several were named). A first bar with a meter of its own is written
   under it in LilyPond, Humdrum and MuseScore (it was written under the
