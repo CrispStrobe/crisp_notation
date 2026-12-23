@@ -4,7 +4,7 @@
 /// and measure separators. [multiPartToBraille] writes a section for each part.
 library;
 
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
@@ -35,7 +35,7 @@ import '../theory/time_signature.dart';
 String scoreToBraille(Score score) => _scoreBraille(score);
 
 /// [score]'s braille; without [header], no opening tempo, key or meter.
-String _scoreBraille(Score score, {bool header = true}) {
+String _scoreBraille(Score score, {bool header = true, List<String>? bars}) {
   final out = StringBuffer();
   final first = score.measures.firstOrNull;
   final initialTempo = _barlineTempo(first) ?? score.tempo;
@@ -543,6 +543,7 @@ String _scoreBraille(Score score, {bool header = true}) {
     out.write(chordColumns.isEmpty
         ? prefix + music
         : _withChordLines(measureLabel + prefix, music, chordColumns));
+    bars?.add(prefix + music);
   }
   return out.toString();
 }
@@ -789,8 +790,11 @@ String multiPartToBraille(MultiPartScore score, {List<String>? partNames}) {
 /// bars, each its bar number and the right hand (`⠨⠜`) on one line, the
 /// left hand (`⠸⠜`) on the next, a blank line between parallels. Each line
 /// restates its first note's octave. Both staves must have the same bars.
+///
+/// With [barOverBar], each left-hand bar starts in the column of the
+/// right-hand bar above it, the shorter of the two padded with blanks.
 String grandStaffToBraille(Score upper, Score lower,
-    {int barsPerParallel = 4}) {
+    {int barsPerParallel = 4, bool barOverBar = false}) {
   if (upper.measures.length != lower.measures.length) {
     throw ArgumentError('the two staves must have the same bars');
   }
@@ -807,7 +811,25 @@ String grandStaffToBraille(Score upper, Score lower,
     final end = min(start + barsPerParallel, upper.measures.length);
     final number = start + (pickup ? 0 : 1);
     if (out.isNotEmpty) out.write('\n\n');
-    out.write('$_numberSign${_upperDigits(number)} $_rightHand');
+    final label = '$_numberSign${_upperDigits(number)} ';
+    if (barOverBar) {
+      final right = <String>[], left = <String>[];
+      _scoreBraille(_sliceOf(upper, start, end), header: false, bars: right);
+      _scoreBraille(_sliceOf(lower, start, end), header: false, bars: left);
+      final widths = [
+        for (var i = 0; i < right.length && i < left.length; i++)
+          max(right[i].length, left[i].length),
+      ];
+      String line(List<String> bars) => [
+            for (var i = 0; i < widths.length; i++)
+              i + 1 < widths.length ? bars[i].padRight(widths[i]) : bars[i],
+          ].join(' ');
+      out
+        ..writeln('$label$_rightHand${line(right)}')
+        ..write('${' ' * label.length}$_leftHand${line(left)}');
+      continue;
+    }
+    out.write('$label$_rightHand');
     out.writeln(_scoreBraille(_sliceOf(upper, start, end), header: false));
     out.write(_leftHand);
     out.write(_scoreBraille(_sliceOf(lower, start, end), header: false));

@@ -26,6 +26,26 @@ void main() {
         '⠸⠜⠸⠗⠄ ⠝⠄');
   });
 
+  test('bar over bar: each left-hand bar under its right-hand bar', () {
+    final up = Score.simple(
+        timeSignature: TimeSignature.threeFour,
+        notes: 'e5:q d5 c5 | d5:h. | e5:e f5 g5 a5 b5 c6 | c5:h.');
+    final down = Score.simple(
+            timeSignature: TimeSignature.threeFour,
+            notes: 'c3:h. | g2:q b2 d3 | c3:h. | e3:h.')
+        .copyWith(clef: Clef.bass);
+    final [_, _, right, left] =
+        grandStaffToBraille(up, down, barOverBar: true).split('\n');
+    expect(right, '⠼⠁ ⠨⠜⠨⠫⠱⠹ ⠕⠄   ⠋⠛⠓⠊⠚⠙ ⠨⠝⠄');
+    expect(left, '   ⠸⠜⠸⠝⠄  ⠘⠳⠺⠱ ⠝⠄     ⠏⠄');
+    // Every bar starts in the same column on both lines (the right hand's
+    // line opens with the bar number).
+    List<int> starts(String line) => [
+          for (final m in RegExp(r'(?<=^| )[^ ]').allMatches(line)) m.start,
+        ];
+    expect(starts(left), starts(right).skip(1));
+  });
+
   test('a parallel opening on a key change writes it there', () {
     final up = rh.copyWith(measures: [
       for (final (i, m) in rh.measures.indexed)
