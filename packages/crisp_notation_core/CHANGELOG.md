@@ -41,6 +41,8 @@
 
 ### Changes
 
+- LilyPond: a top-level `\markup` between two pieces reads as a text frame
+  above the later piece's first bar (`multiPartFromLilyPond`).
 - MuseScore vertical frames (`<VBox>`) between bars read as
   `MultiPartScore.textFrames` (`multiPartScoreFromMscx`) and are written
   back before their bar (`multiPartToMscx`); the opening title frame stays

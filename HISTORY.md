@@ -52,8 +52,8 @@ numbers allocated by overlap; fine cents and own accidental signs in MEI
 and LilyPond; cue-size ossia staves; page spacers and text frames; cutaway staves; braille part-measure
 in-accord, voice slurs and dynamics, keyboard parallels and line width;
 ABC held syllables (`_`) and two more fidelity tunes; string harmonics
-and the thumb fingering in every codec that spells them; MuseScore text
-frames. See
+and the thumb fingering in every codec that spells them; MuseScore and
+LilyPond text frames; braille bar-over-bar parallels and pages. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

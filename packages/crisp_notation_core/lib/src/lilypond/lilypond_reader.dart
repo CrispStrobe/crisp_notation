@@ -5,6 +5,7 @@ import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
 import '../layout/staff_system.dart';
+import '../layout/title_block.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
@@ -537,7 +538,7 @@ Score scoreFromLilyPond(String ly, {bool playback = false, int? piece}) {
   // line with a piano accompaniment came back three times as long.
   final staves = _collectStaves(ast);
   if (staves.length >= 2) {
-    return multiPartFromLilyPond(ly, playback: playback, piece: piece)
+    return _multiPartFromLilyPond(ly, playback: playback, piece: piece)
         .parts
         .first;
   }
@@ -801,7 +802,87 @@ List<LyNode> _scoreTranspositions(List<LyNode> ast) {
 ///
 /// [playback] reads a separate `\midi`-only score instead of the engraved
 /// one, as in [scoreFromLilyPond], and [piece] one piece of several alone.
+///
+/// A top-level `\markup` between two pieces (a movement's heading) is a
+/// [MultiPartScore.textFrames] entry above the later piece's first bar.
 MultiPartScore multiPartFromLilyPond(String ly,
+    {bool playback = false, int? piece}) {
+  final doc = _multiPartFromLilyPond(ly, playback: playback, piece: piece);
+  if (piece != null) return doc;
+  final frames = _markupFrames(ly, playback: playback);
+  if (frames.isEmpty) return doc;
+  return MultiPartScore(doc.parts,
+      brackets: doc.brackets,
+      barlineGroups: doc.barlineGroups,
+      partialParts: doc.partialParts,
+      cutawayParts: doc.cutawayParts,
+      cueParts: doc.cueParts,
+      systemBreaks: doc.systemBreaks,
+      pageBreaks: doc.pageBreaks,
+      spacers: doc.spacers,
+      textFrames: frames,
+      crossStaffChords: doc.crossStaffChords);
+}
+
+/// The top-level `\markup`s that stand between pieces, by the bar the
+/// next piece opens on (each earlier piece read alone for its length).
+Map<int, TextFrame> _markupFrames(String ly, {required bool playback}) {
+  final ast =
+      LilyPondParser(_expandMusicFunctions(LilyPondLexer(ly).tokenize()))
+          .parse();
+  final order = <Object>[]; // a piece (LyScore) or a markup's text
+  void walk(List<LyNode> nodes) {
+    for (var i = 0; i < nodes.length; i++) {
+      final n = nodes[i];
+      if (n is LyScore && _isPiece(n, playback: playback)) order.add(n);
+      if (n case LyCommand(name: 'markup', :final args)) {
+        final text = _markupText(args);
+        if (text.isNotEmpty) order.add(text);
+      }
+      if (_bookBlock(nodes, i) case (final book, final sibling)) {
+        walk(book.children);
+        if (sibling) i++;
+      }
+    }
+  }
+
+  walk(ast);
+  final frames = <int, TextFrame>{};
+  var pieces = 0, bars = 0;
+  String? pending;
+  for (final item in order) {
+    if (item is String) {
+      if (pieces > 0) pending = pending == null ? item : '$pending\n$item';
+      continue;
+    }
+    if (pending != null) {
+      frames[bars] = TextFrame(pending, anchor: TitleAnchor.middle);
+      pending = null;
+    }
+    bars += _multiPartFromLilyPond(ly, playback: playback, piece: pieces)
+        .parts
+        .first
+        .measures
+        .length;
+    pieces++;
+  }
+  return frames;
+}
+
+/// A markup's words, in order, on one line: its commands (`\bold`,
+/// `\line`) and Scheme values dropped.
+String _markupText(List<LyNode> nodes) => [
+      for (final n in nodes)
+        switch (n) {
+          LyString(:final value) => value,
+          LyWord(:final value) when !value.startsWith('#') => value,
+          LyBlock(:final children) => _markupText(children),
+          LyCommand(:final args) => _markupText(args),
+          _ => '',
+        },
+    ].where((w) => w.trim().isNotEmpty).join(' ').trim();
+
+MultiPartScore _multiPartFromLilyPond(String ly,
     {bool playback = false, int? piece}) {
   final tokens = _expandMusicFunctions(LilyPondLexer(ly).tokenize());
   var (parsed, language) = _unifyNoteLanguage(
