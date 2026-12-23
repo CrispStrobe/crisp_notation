@@ -28,6 +28,9 @@
 
 ### Changes
 
+- LilyPond chord mode keeps the quality and bass of a chord held with a word
+  duration: `fis\breve:sus2` lexes as `fis\breve` and `:sus2`, and the second
+  half was dropped, so every two-bar chord read back as a major triad.
 - Read and write ABC lyric verses: `w:` lines straight after one another are
   successive verses (as abcjs and abcm2ps read them), and the writer
   writes one per verse. Every `w:` line flowed into verse 1, and only verse

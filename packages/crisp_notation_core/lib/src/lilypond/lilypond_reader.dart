@@ -4985,7 +4985,10 @@ class _LilyPondReader {
           case LyBlock(:final children):
             walk(children);
           case LyNote(:final pitch, :final duration, :final scripts):
-            chord(pitch, duration, '', null, false, scripts);
+            final (suffix, next) = _chordSuffix(ns, i);
+            i = next;
+            final m = _chordModeWord.firstMatch('$pitch$suffix');
+            chord(pitch, duration, m?[4] ?? '', m?[6], m?[5] != null, scripts);
           case LyWord(:final value) when _chordModeWord.hasMatch(value):
             // `c:6^5` lexes as `c:6`, `^`, `5`: the removals rejoin it.
             var text = value;
@@ -5112,8 +5115,10 @@ class _LilyPondReader {
           // a-g, so `s` (and `r`) can only be a skip or a rest — reading one as
           // a chord root yields a phantom major triad on every unharmonised
           // beat, which is what a chord track is mostly made of.
+          final (suffix, next) = _chordSuffix(ns, i);
+          i = next;
           if (!_isChordSkip(n.pitch)) {
-            _addChord(cursor, length, n.pitch);
+            _addChord(cursor, length, '${n.pitch}$suffix');
           }
           cursor += length;
         } else if (n is LyWord) {
@@ -5146,6 +5151,30 @@ class _LilyPondReader {
     }
 
     walk(nodes);
+  }
+
+  /// The quality and bass after a chord-mode root whose duration is a word:
+  /// `fis\breve:sus2` lexes as the note `fis\breve` and the word `:sus2` (and
+  /// `c\breve:6^5` adds `^`, `5`). Returns the rejoined suffix and the index of
+  /// the last node it took. Left apart, every chord held for two bars lost its
+  /// quality and came back a major triad.
+  static (String, int) _chordSuffix(List<LyNode> ns, int i) {
+    if (i + 1 >= ns.length) return ('', i);
+    final word = ns[i + 1];
+    if (word is! LyWord || !RegExp(r'^[:/]').hasMatch(word.value)) {
+      return ('', i);
+    }
+    var suffix = word.value;
+    i++;
+    if (i + 2 < ns.length &&
+        ns[i + 1] is LyWord &&
+        (ns[i + 1] as LyWord).value == '^' &&
+        ns[i + 2] is LyWord &&
+        RegExp(r'^\d').hasMatch((ns[i + 2] as LyWord).value)) {
+      suffix = '$suffix^${(ns[i + 2] as LyWord).value}';
+      i += 2;
+    }
+    return (suffix, i);
   }
 
   /// [f] scaled by a `*N` / `*N/M` multiplier suffix, or [f] when there is none.

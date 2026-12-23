@@ -178,5 +178,22 @@ m = \relative c' { c4 d d d }
       expect(
           s.chordSymbols.map((c) => c.text), ['Cmaj7', 'D6', 'D6/9', 'DmMaj7']);
     });
+    test(r'a chord held with \breve keeps its quality and bass', () {
+      // `fis\breve:sus2` lexes as the note `fis\breve` and the word `:sus2`;
+      // the word was dropped, so every two-bar chord read as a major triad.
+      final s = scoreFromLilyPond(r'''
+ch = \chordmode { fis\breve:sus2 c\breve:m7/g d\breve:6^5 }
+m = \relative c' { c1 c c c c c }
+\score { << \new ChordNames { \ch } \new Staff { \m } >> }
+''');
+      expect(
+          s.chordSymbols.map((c) => c.text), ['F#sus2', 'Cm7/G', 'D6(omit5)']);
+    });
+
+    test(r'a \breve chord on a staff sounds its quality', () {
+      final s = scoreFromLilyPond(r'\new Staff \chordmode { c\breve:m }');
+      final chord = s.measures.first.elements.first as NoteElement;
+      expect(chord.pitches.map((p) => p.midiNumber), [60, 63, 67]);
+    });
   });
 }
