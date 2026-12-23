@@ -1941,6 +1941,7 @@ class _StaffReader {
     'pluckedSnapPizzicatoBelow': Articulation.snapPizzicato,
     'brassMuteClosed': Articulation.stopped,
     'brassMuteOpen': Articulation.open,
+    'stringsHarmonic': Articulation.harmonic,
     'doubleTongueAbove': Articulation.doubleTongue,
     'doubleTongueBelow': Articulation.doubleTongue,
     'tripleTongueAbove': Articulation.tripleTongue,
@@ -2067,7 +2068,10 @@ class _StaffReader {
     final out = <int>[];
     for (final note in chord.childrenNamed('Note')) {
       for (final f in note.childrenNamed('Fingering')) {
-        final n = int.tryParse(f.childText('text')?.trim() ?? '');
+        // `T`: the string player's thumb.
+        final text = f.childText('text')?.trim() ?? '';
+        final n =
+            text.toUpperCase() == 'T' ? kFingeringThumb : int.tryParse(text);
         if (n != null) out.add(n);
       }
     }

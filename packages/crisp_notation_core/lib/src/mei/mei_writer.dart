@@ -473,7 +473,7 @@ String _measureControls(Score score, Measure measure, int index, String prefix,
     if (e is! NoteElement || e.fingerings.isEmpty || e.id == null) continue;
     if (!measureIds.contains(e.id)) continue;
     for (final f in e.fingerings) {
-      controls.write('<fing startid="#$prefix${e.id}">$f</fing>');
+      controls.write('<fing startid="#$prefix${e.id}">${_fingText(f)}</fing>');
     }
   }
   for (final e in [
@@ -648,7 +648,7 @@ void _writeMeasure(
     if (e is! NoteElement || e.fingerings.isEmpty || e.id == null) continue;
     if (!measureIds.contains(e.id)) continue;
     for (final f in e.fingerings) {
-      controls.write('<fing startid="#${e.id}">$f</fing>');
+      controls.write('<fing startid="#${e.id}">${_fingText(f)}</fing>');
     }
   }
   for (final e in [
@@ -1486,6 +1486,7 @@ const meiArtic = {
   Articulation.snapPizzicato: 'snap',
   Articulation.stopped: 'stop',
   Articulation.open: 'open',
+  Articulation.harmonic: 'harm',
   Articulation.doubleTongue: 'dbltongue',
   Articulation.tripleTongue: 'trpltongue',
   // MEI has no @artic for a breath; it is a `<breath/>` control event, so it is
@@ -1541,6 +1542,9 @@ String _accidChild(Pitch pitch) {
   return '<accid accid="${_accidOf(pitch).$2}" glyph.auth="smufl" '
       'glyph.name="${_escape(glyph)}"/>';
 }
+
+/// A fingering as written: its digit, or `T` for the thumb.
+String _fingText(int finger) => finger == kFingeringThumb ? 'T' : '$finger';
 
 /// A `<note>` closed after [children], or self-closed when there are none.
 String _closeNote(String children) =>

@@ -4,6 +4,12 @@
 
 ### Behaviour changes
 
+- `Articulation` gains `harmonic`; an exhaustive `switch` over it in app
+  code needs a case for it.
+- ABC `w:` lines read `_` as a held syllable. It was kept as text, so
+  `ing_` read as the syllable "ing_", and a lone `_` as a syllable "_" that
+  took the note it should have skipped, pulling every later syllable onto
+  the wrong note.
 - Braille: a further voice's own dynamics and slurs are written in its
   in-accord part (they were dropped), a bar whose second voice sounds only
   over part of it is written as part-measure in-accord, and
@@ -35,6 +41,19 @@
 
 ### Changes
 
+- `Articulation.harmonic`, a string harmonic: the circle `stringsHarmonic`
+  above the note, MusicXML `<harmonic>`, MEI `@artic="harm"`, MuseScore
+  `stringsHarmonic`, LilyPond `\flageolet` and kern `o`.
+- The thumb fingering (`kFingeringThumb`) is written `T` in MEI and
+  MuseScore and `\thumb` in LilyPond, and read back from each (it was
+  written as `-1`, and LilyPond's `--1` read as a tenuto). A LilyPond
+  fingering after a command (`d4\thumb-2`, `f4\fermata-3`) is the note's,
+  where it was lost.
+- ABC: a `_` in a `w:` line holds the previous syllable over the next note
+  (`ing_`, or `_` on its own), as `Lyric.extender`, and the writer writes
+  the hold back; two hand-written public-domain tunes join the ABC fidelity
+  corpus (Amazing Grace, with its pickup and held syllables, and a
+  two-staff Old Hundredth).
 - Braille: part-measure in-accord (`⠨⠅` … `⠐⠂` …) where a second voice
   sounds over only a stretch of a bar; dynamics and slurs within voices 2–4
   in their in-accord parts; `grandStaffToBraille`, keyboard parallels of

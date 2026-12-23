@@ -10,6 +10,7 @@ const _aboveStaffMarks = [
   Articulation.upBow,
   Articulation.stopped,
   Articulation.open,
+  Articulation.harmonic,
 ];
 
 extension _PerNoteMarks on _LayoutBuilder {

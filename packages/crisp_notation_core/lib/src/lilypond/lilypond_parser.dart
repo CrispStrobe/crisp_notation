@@ -409,6 +409,14 @@ class LilyPondParser {
               (list.last as LyWord).value != r'\') {
         if (_scriptBack(list, v)) continue;
       }
+      // So is a fingering after one (`d4\thumb-2`, `f4\fermata-3`).
+      if (node case LyWord(value: final v)
+          when _lyricDepth == 0 &&
+              RegExp(r'^-\d$').hasMatch(v) &&
+              list.lastOrNull is LyCommand &&
+              _scriptBack(list, v)) {
+        continue;
+      }
       if (node != null) list.add(node);
     }
     return list;

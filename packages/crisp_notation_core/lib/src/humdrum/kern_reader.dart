@@ -1308,6 +1308,7 @@ class _KernReader {
       result.add(Articulation.accent);
     }
     if (token.contains(';')) result.add(Articulation.fermata);
+    if (token.contains('o')) result.add(Articulation.harmonic);
     return result;
   }
 

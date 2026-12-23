@@ -1798,6 +1798,8 @@ class _PartWriter {
         '<snap-pizzicato/>',
       if (element.articulations.contains(Articulation.stopped)) '<stopped/>',
       if (element.articulations.contains(Articulation.open)) '<open/>',
+      if (element.articulations.contains(Articulation.harmonic))
+        '<harmonic><natural/></harmonic>',
       if (element.articulations.contains(Articulation.doubleTongue))
         '<double-tongue/>',
       if (element.articulations.contains(Articulation.tripleTongue))

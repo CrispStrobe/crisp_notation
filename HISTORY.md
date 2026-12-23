@@ -50,7 +50,9 @@ tuplets over the same notes in every codec; LilyPond slurs after commands,
 Scheme-string instrument names and a first bar's own meter; MusicXML span
 numbers allocated by overlap; fine cents and own accidental signs in MEI
 and LilyPond; cue-size ossia staves; page spacers and text frames; cutaway staves; braille part-measure
-in-accord, voice slurs and dynamics, keyboard parallels and line width. See
+in-accord, voice slurs and dynamics, keyboard parallels and line width;
+ABC held syllables (`_`) and two more fidelity tunes; string harmonics
+and the thumb fingering in every codec that spells them. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

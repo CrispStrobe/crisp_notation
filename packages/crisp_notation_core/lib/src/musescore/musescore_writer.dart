@@ -80,6 +80,7 @@ const museScoreArtic = {
   Articulation.snapPizzicato: 'pluckedSnapPizzicatoAbove',
   Articulation.stopped: 'brassMuteClosed',
   Articulation.open: 'brassMuteOpen',
+  Articulation.harmonic: 'stringsHarmonic',
   Articulation.doubleTongue: 'doubleTongueAbove',
   Articulation.tripleTongue: 'tripleTongueAbove',
   // MuseScore models a breath as its own `<Breath>` element, not an
@@ -1105,7 +1106,8 @@ class _MscxWriter {
           // only: the model holds one list per element, not per pitch.
           if (pitch == element.pitches.first) {
             for (final f in element.fingerings) {
-              out.write('<Fingering><text>$f</text></Fingering>');
+              out.write('<Fingering><text>'
+                  '${f == kFingeringThumb ? 'T' : f}</text></Fingering>');
             }
           }
           out.write('</Note>');

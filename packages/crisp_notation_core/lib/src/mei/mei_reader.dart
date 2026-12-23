@@ -1290,7 +1290,10 @@ class _MeiReader {
             node.attributes['order'] == 'down' ? Arpeggio.down : Arpeggio.up;
       }
       if (node.name == 'fing' && startid != null) {
-        final n = int.tryParse(node.text.trim());
+        // `T`: the string player's thumb.
+        final text = node.text.trim();
+        final n =
+            text.toUpperCase() == 'T' ? kFingeringThumb : int.tryParse(text);
         if (n != null) {
           (_fingerings[startid.replaceFirst('#', '')] ??= []).add(n);
         }
@@ -2666,6 +2669,7 @@ class _MeiReader {
     'snap': Articulation.snapPizzicato,
     'stop': Articulation.stopped,
     'open': Articulation.open,
+    'harm': Articulation.harmonic,
     'dbltongue': Articulation.doubleTongue,
     'trpltongue': Articulation.tripleTongue,
   };

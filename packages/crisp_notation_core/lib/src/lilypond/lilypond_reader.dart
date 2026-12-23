@@ -2143,6 +2143,7 @@ class _LilyPondReader {
     'snappizzicato': Articulation.snapPizzicato,
     'stopped': Articulation.stopped,
     'open': Articulation.open,
+    'flageolet': Articulation.harmonic,
   };
 
   /// Attaches a post-note command to the note it follows. Returns whether the
@@ -2209,6 +2210,14 @@ class _LilyPondReader {
       final above = _pendingAnnotationBelow == false;
       _pendingAnnotationBelow = null;
       if (id != null) _dynamics.add(DynamicMarking(id, level, above: above));
+      return true;
+    }
+    if (name == 'thumb') {
+      // The string player's thumb, a fingering.
+      if (_currentElements.lastOrNull case final NoteElement last) {
+        _currentElements[_currentElements.length - 1] =
+            last.copyWith(fingerings: [...last.fingerings, kFingeringThumb]);
+      }
       return true;
     }
     final ornament = _commandOrnaments[name];

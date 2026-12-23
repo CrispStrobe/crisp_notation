@@ -53,8 +53,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B5 ABC tail** — grow the committed fidelity corpus (Amazing Grace,
-  multi-staff). A local sweep of 10,000 third-party tunes (a robustness
+- **B5 ABC tail** — grow the committed fidelity corpus further (Amazing
+  Grace and a two-staff Old Hundredth are in). A local sweep of 10,000 third-party tunes (a robustness
   control, not shippable) reads, writes and plays all of them the same;
   4 still write differently a second time, all from unbalanced slurs or a
   restated key in the source. `[cheap]`
@@ -75,9 +75,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### C. Model & theory
 
-- **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`), harmonics
-  on the notation staff, thumb position in MEI; goldens for the new marks
-  (on the Mac). `[cheap]`
+- **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`); goldens for
+  the new marks, the harmonic circle among them (on the Mac). `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
   engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
   transcribing chant to modern notation.

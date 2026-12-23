@@ -1125,6 +1125,8 @@ String _kernArtic(Set<Articulation> a) {
     b.write('^');
   }
   if (a.contains(Articulation.fermata)) b.write(';');
+  // `o`: a harmonic.
+  if (a.contains(Articulation.harmonic)) b.write('o');
   return b.toString();
 }
 

@@ -75,7 +75,7 @@ enum Articulation {
 
   /// Open — a small circle above the note: an open (unmuted) brass note or an
   /// open string (MusicXML `<technical><open/>`). Drawn above the staff. Not
-  /// a natural harmonic, which the model does not carry.
+  /// a natural harmonic, which is [harmonic].
   open,
 
   /// Double tonguing (wind) — two dots (MusicXML
@@ -85,6 +85,11 @@ enum Articulation {
   /// Triple tonguing (wind) — three dots (MusicXML
   /// `<technical><triple-tongue/>`).
   tripleTongue,
+
+  /// A string harmonic — a small circle above the note (MusicXML
+  /// `<technical><harmonic>`, MEI `@artic="harm"`, LilyPond `\flageolet`,
+  /// MuseScore `stringsHarmonic`). Drawn above the staff.
+  harmonic,
 }
 
 /// Arpeggio (rolled chord) direction, drawn as a vertical wavy line to the

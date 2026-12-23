@@ -3285,6 +3285,7 @@ class _PartReader {
             'snap-pizzicato' => Articulation.snapPizzicato,
             'stopped' => Articulation.stopped,
             'open' => Articulation.open,
+            'harmonic' => Articulation.harmonic,
             'double-tongue' => Articulation.doubleTongue,
             'triple-tongue' => Articulation.tripleTongue,
             _ => null,

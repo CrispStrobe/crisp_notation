@@ -333,6 +333,7 @@ abstract final class SmuflGlyph {
       // are MusicXML's default SMuFL glyphs for <stopped/> and <open/>.
       Articulation.stopped => 'brassMuteClosed',
       Articulation.open => 'brassMuteOpen',
+      Articulation.harmonic => 'stringsHarmonic',
     };
   }
 

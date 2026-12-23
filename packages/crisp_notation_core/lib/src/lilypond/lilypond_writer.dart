@@ -980,7 +980,14 @@ String _element(MusicElement element, Map<String, String> slurStarts,
   final ornament =
       id != null && marks.trillOpen.contains(id) ? null : note.ornament;
   final noteMarks = '${_artic(note.articulations)}${_ornament(ornament)}'
-      '${note.fingerings.map((f) => '-$f').join()}'
+      // The thumb is LilyPond's `\thumb`, after the digits: written as a
+      // digit, `--1`, it read back as a tenuto.
+      '${[
+    for (final f in note.fingerings)
+      if (f != kFingeringThumb) '-$f',
+    for (final f in note.fingerings)
+      if (f == kFingeringThumb) r'\thumb',
+  ].join()}'
       // `\arpeggio` follows the chord; the arrow direction is a context
       // property set just before it.
       '${note.arpeggio == null ? '' : '\\arpeggio'}';
@@ -1082,6 +1089,7 @@ String _artic(Set<Articulation> a) {
   if (a.contains(Articulation.snapPizzicato)) b.write('\\snappizzicato');
   if (a.contains(Articulation.stopped)) b.write('\\stopped');
   if (a.contains(Articulation.open)) b.write('\\open');
+  if (a.contains(Articulation.harmonic)) b.write('\\flageolet');
   // LilyPond has no built-in script for spiccato, stress, unstress or double/
   // triple tonguing; those are dropped.
   // `\breathe` is a standalone music event, not a note script — it follows the
