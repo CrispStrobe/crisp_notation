@@ -13,6 +13,8 @@
 //   has no heavy, dashed, short or tick bar.
 // - dynamics with words and placement, and quarter-tone accidentals: MusicXML,
 //   MEI, MuseScore and LilyPond. Fine cents only in MusicXML and MuseScore.
+// - rhythm: triplets, quintuplets, dotted rhythms, grace notes and ties
+//   (across barlines too) in every codec.
 // - chord symbols in every codec, except the kinds LilyPond's chord mode has
 //   no spelling for; figured bass everywhere except ABC, which has no standard
 //   for it.
@@ -59,13 +61,14 @@ void _family(
   String name,
   Set<String> carriers,
   Score Function(Random r, String codec) generate,
-  String Function(Score) signature,
-) {
+  String Function(Score) signature, {
+  int seeds = _seeds,
+}) {
   group(name, () {
     for (final codec in carriers) {
       final (write, read) = _codecs[codec]!;
       test(codec, () {
-        for (var seed = 0; seed < _seeds; seed++) {
+        for (var seed = 0; seed < seeds; seed++) {
           final score = generate(Random(seed), codec);
           expect(signature(read(write(score))), signature(score),
               reason: 'seed $seed');
@@ -371,6 +374,104 @@ String _harmonySignature(Score s) {
   return 'C[${chords.join(' ')}] F[${figures.join(' ')}]';
 }
 
+Score _rhythm(Random r, String codec) {
+  const quarter = NoteDuration(DurationBase.quarter);
+  const eighth = NoteDuration(DurationBase.eighth);
+  const sixteenth = NoteDuration(DurationBase.sixteenth);
+  const dotted = NoteDuration(DurationBase.eighth, dots: 1);
+  var next = 0;
+  Pitch? last;
+  NoteElement note(NoteDuration d) {
+    final p = last != null && r.nextInt(5) == 0
+        ? last!
+        : Pitch(Step.values[r.nextInt(7)], octave: 4 + r.nextInt(2));
+    last = p;
+    return NoteElement(
+      pitches: [p],
+      duration: d,
+      id: 'n${next++}',
+      graceNotes: r.nextInt(6) == 0
+          ? [Pitch(Step.values[r.nextInt(7)], octave: 5)]
+          : const [],
+      graceStyle:
+          r.nextBool() ? GraceStyle.acciaccatura : GraceStyle.appoggiatura,
+    );
+  }
+
+  final measures = <Measure>[];
+  for (var b = 2 + r.nextInt(2); b > 0; b--) {
+    final els = <MusicElement>[];
+    final tuplets = <TupletSpan>[];
+    for (var beat = 0; beat < 4; beat++) {
+      switch (r.nextInt(6)) {
+        case 0:
+          els.add(note(quarter));
+        case 1:
+          els.addAll([note(eighth), note(eighth)]);
+        case 2:
+          tuplets.add(
+              TupletSpan(els.length, els.length + 2, actual: 3, normal: 2));
+          els.addAll([for (var i = 0; i < 3; i++) note(eighth)]);
+        case 3:
+          tuplets.add(
+              TupletSpan(els.length, els.length + 4, actual: 5, normal: 4));
+          els.addAll([for (var i = 0; i < 5; i++) note(sixteenth)]);
+        case 4:
+          els.addAll([note(dotted), note(sixteenth)]);
+        default:
+          els.add(RestElement(quarter, id: 'n${next++}'));
+      }
+    }
+    measures.add(Measure(els, tuplets: tuplets));
+  }
+  // Ties between equal neighbours, across barlines too.
+  final flat = [for (final m in measures) ...m.elements];
+  final tied = <String>{
+    for (var i = 0; i + 1 < flat.length; i++)
+      if ((flat[i], flat[i + 1]) case (final NoteElement a, final NoteElement b)
+          when a.pitches.first == b.pitches.first &&
+              b.graceNotes.isEmpty &&
+              r.nextBool())
+        flat[i].id!,
+  };
+  return Score(
+    clef: Clef.treble,
+    timeSignature: TimeSignature.fourFour,
+    measures: [
+      for (final m in measures)
+        m.copyWith(elements: [
+          for (final e in m.elements)
+            if (e is NoteElement && tied.contains(e.id))
+              NoteElement(
+                  pitches: e.pitches,
+                  duration: e.duration,
+                  id: e.id,
+                  tieToNext: true,
+                  graceNotes: e.graceNotes,
+                  graceStyle: e.graceStyle)
+            else
+              e,
+        ]),
+    ],
+  );
+}
+
+String _rhythmSignature(Score s) => [
+      for (final m in s.measures)
+        '[${m.tuplets.map((t) => '${t.startIndex}-${t.endIndex}:'
+                '${t.actual}/${t.normal}').join(',')}] '
+            '${m.elements.map((e) {
+          final d = '${e.duration.base.name}${'.' * e.duration.dots}';
+          if (e is! NoteElement) return 'r$d';
+          final grace = e.graceNotes.isEmpty
+              ? ''
+              : '{${e.graceNotes.map((p) => p.midiNumber).join(' ')}'
+                  '${e.graceStyle.name}}';
+          return '$grace${e.pitches.first.midiNumber}$d'
+              '${e.tieToNext ? '~' : ''}';
+        }).join(' ')}',
+    ].join(' | ');
+
 void main() {
   final all = _codecs.keys.toSet();
   _family('spans', all, _spans, _spanSignature);
@@ -384,4 +485,7 @@ void main() {
       _dynamicsAndPitch,
       _dynamicsAndPitchSignature);
   _family('chord symbols and figured bass', all, _harmony, _harmonySignature);
+  _family('tuplets, dotted rhythms, grace notes and ties', all, _rhythm,
+      _rhythmSignature,
+      seeds: 40);
 }
