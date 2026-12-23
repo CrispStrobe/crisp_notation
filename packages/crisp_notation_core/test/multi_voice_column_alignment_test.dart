@@ -66,12 +66,12 @@ void main() {
             NoteElement(
                 id: 'n${id++}',
                 duration: d,
-                pitches: [
+                pitches: {
                   for (var k = 0; k < 1 + r.nextInt(2); k++)
                     Pitch.parse('${steps[r.nextInt(7)]}'
                         '${accidentals[r.nextInt(accidentals.length)]}'
                         '${lo + r.nextInt(hi - lo + 1)}'),
-                ].toSet().toList()),
+                }.toList()),
         ];
     for (var trial = 0; trial < 60; trial++) {
       final upper = Measure(voice(5, 5, [q, q, q, q]),
