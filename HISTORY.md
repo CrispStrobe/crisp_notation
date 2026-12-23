@@ -39,7 +39,8 @@ and a repeat-structure property test over every codec; dynamics above the
 staff kept in MuseScore and LilyPond; LilyPond and MEI quarter tones; MuseScore microtones; ABC hairpins, trill
 lines, ottavas, pedals and slides; Humdrum hairpins, ottavas, pedals and
 glissandos, repeat counts and barline styles; LilyPond figured-bass
-accidentals; ABC repeat counts, `[|` and lyric verses. See
+accidentals; ABC repeat counts, `[|` and lyric verses; LilyPond chords held for a
+`\breve`; a seeded codec-matrix property test. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
