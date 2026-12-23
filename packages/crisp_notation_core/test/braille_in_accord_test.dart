@@ -58,12 +58,14 @@ void main() {
         RestElement(d, id: id, hidden: true);
     String bar(List<MusicElement> lower,
             {List<Slur> slurs = const [],
-            List<DynamicMarking> dynamics = const []}) =>
+            List<DynamicMarking> dynamics = const [],
+            List<Hairpin> hairpins = const []}) =>
         scoreToBraille(Score(
           clef: Clef.treble,
           timeSignature: TimeSignature.fourFour,
           slurs: slurs,
           dynamics: dynamics,
+          hairpins: hairpins,
           measures: [
             Measure([
               n('a', 'c5', q),
@@ -104,6 +106,14 @@ void main() {
           [gap('s', const NoteDuration(DurationBase.half, dots: 1))]).toList());
       expect(cells, contains('⠣⠜'));
       expect(cells, isNot(contains('⠨⠅')));
+    });
+
+    test("a further voice's hairpins are its own", () {
+      final cells = bar([n('x', 'g4', h), n('y', 'a4', q), n('z', 'b4', q)],
+          hairpins: [const Hairpin('x', 'y', HairpinType.crescendo)]);
+      // ⠣⠜, the opening ⠜⠉ before G, the closing ⠜⠒ after A, and B
+      // restating its octave after that word sign.
+      expect(cells, endsWith('⠣⠜⠜⠉⠐⠗⠪⠜⠒⠐⠺'));
     });
 
     test("a further voice's slurs and dynamics are its own", () {

@@ -10,8 +10,8 @@
   `ing_` read as the syllable "ing_", and a lone `_` as a syllable "_" that
   took the note it should have skipped, pulling every later syllable onto
   the wrong note.
-- Braille: a further voice's own dynamics and slurs are written in its
-  in-accord part (they were dropped), a bar whose second voice sounds only
+- Braille: a further voice's own dynamics, slurs and hairpins are written
+  in its in-accord part (they were dropped), a bar whose second voice sounds only
   over part of it is written as part-measure in-accord, and
   `multiPartToBraille` writes a braced two-staff part as keyboard
   parallels instead of two sections.
@@ -59,8 +59,8 @@
   corpus (Amazing Grace, with its pickup and held syllables, and a
   two-staff Old Hundredth).
 - Braille: part-measure in-accord (`⠨⠅` … `⠐⠂` …) where a second voice
-  sounds over only a stretch of a bar; dynamics and slurs within voices 2–4
-  in their in-accord parts; `grandStaffToBraille`, keyboard parallels of
+  sounds over only a stretch of a bar; dynamics, slurs and hairpins within
+  voices 2–4 in their in-accord parts; `grandStaffToBraille`, keyboard parallels of
   the right hand over the left, which `multiPartToBraille` now uses for a
   braced pair; and `brailleLines`, which sets braille in lines of a width
   (40 cells by default), breaking between bars and dividing an over-long

@@ -82,8 +82,9 @@ $directions
       Hairpin(notes.first.id!, notes.last.id!, HairpinType.crescendo,
           above: true),
     ]);
-    // Voice 2 follows as an in-accord part; the wedge stays off voice 1.
-    expect(scoreToBraille(score), '⠼⠙⠲ ⠐⠹⠱⠣⠜⠧⠸⠳⠪');
+    // Voice 2 follows as an in-accord part, carrying the wedge; voice 1
+    // has none.
+    expect(scoreToBraille(score), '⠼⠙⠲ ⠐⠹⠱⠣⠜⠧⠜⠉⠸⠳⠪⠜⠒');
     final written = scoreToMusicXml(score);
     expect(
         RegExp(r'<wedge[^>]*/></direction-type><voice>2</voice>')

@@ -81,6 +81,7 @@ String _scoreBraille(Score score, {bool header = true}) {
   final (slideStarts, slideEnds, slideBars) = _slideMarks(score);
   final (pedalDown, pedalUp, pedalChanges) = _pedalMarks(score);
   final voiceSlurs = _voiceSlurs(score);
+  final voiceHairpins = _voiceHairpins(score);
   var elementIndex = 0;
   var barNumber = score.measures.firstOrNull?.pickup == true ? 0 : 1;
   var followingChordLine = false;
@@ -491,7 +492,8 @@ String _scoreBraille(Score score, {bool header = true}) {
             key,
             ascending: readsUp,
             dynamics: dynamics,
-            slurs: voiceSlurs));
+            slurs: voiceSlurs,
+            hairpins: voiceHairpins));
         if (i + 1 < elements.length) buffer.write(_measureDivisionSign);
         previous = null;
         afterWordSign = false;
@@ -507,7 +509,10 @@ String _scoreBraille(Score score, {bool header = true}) {
       }
       buffer.write(_inAccordSign);
       buffer.write(_inAccordPart(part, _tupletMarks(measure, voice: v), key,
-          ascending: readsUp, dynamics: dynamics, slurs: voiceSlurs));
+          ascending: readsUp,
+          dynamics: dynamics,
+          slurs: voiceSlurs,
+          hairpins: voiceHairpins));
       previous = null;
     }
     // A later clef may apply only to other voices within this bar.
@@ -612,16 +617,49 @@ Map<String, String> _voiceSlurs(Score score) {
   return out;
 }
 
+/// The hairpins within one of the further voices (2–4): the cells before
+/// each note that opens one and after each note that closes one, by id.
+(Map<String, String>, Map<String, String>) _voiceHairpins(Score score) {
+  final starts = <String, String>{};
+  final ends = <String, String>{};
+  if (score.hairpins.isEmpty) return (starts, ends);
+  for (var v = 1; v < 4; v++) {
+    final notes = [
+      for (final m in score.measures)
+        for (final e in m.voiceAt(v))
+          if (e is NoteElement && e.id != null) e.id!,
+    ];
+    final order = {for (final (i, id) in notes.indexed) id: i};
+    for (final hairpin in score.hairpins) {
+      final first = order[hairpin.startId], last = order[hairpin.endId];
+      if (first == null || last == null || first > last) continue;
+      final (open, close) = switch (hairpin.type) {
+        HairpinType.crescendo => ('⠉', '⠒'),
+        HairpinType.diminuendo => ('⠙', '⠲'),
+      };
+      starts.update(notes[first], (c) => '$c$_wordSign$open',
+          ifAbsent: () => '$_wordSign$open');
+      ends.update(notes[last], (c) => '$c$_wordSign$close',
+          ifAbsent: () => '$_wordSign$close');
+    }
+  }
+  return (starts, ends);
+}
+
 /// The cells of one in-accord part: its notes, chords and rests with their
-/// values, accidentals, octave marks, ties, slurs ([slurs]) and dynamics
-/// ([dynamics]). The part starts afresh: its first note carries an octave
+/// values, accidentals, octave marks, ties, slurs ([slurs]), dynamics
+/// ([dynamics]) and hairpins ([hairpins], opening and closing cells). The part starts afresh: its first note carries an octave
 /// mark, a value sign is restated where needed, and accidentals hold only
 /// within the part.
 String _inAccordPart(
     List<MusicElement> elements, Map<int, String> tuplets, KeySignature key,
     {required bool ascending,
     Map<String, List<DynamicLevel>> dynamics = const {},
-    Map<String, String> slurs = const {}}) {
+    Map<String, String> slurs = const {},
+    (
+      Map<String, String>,
+      Map<String, String>
+    ) hairpins = (const {}, const {})}) {
   final out = StringBuffer();
   final accidentals = <int, int>{};
   Pitch? previous;
@@ -657,14 +695,16 @@ String _inAccordPart(
         for (final level in levels) {
           out.write(_dynamicCells(level));
         }
-        if (levels.isNotEmpty) previous = null;
+        final opens = hairpins.$1[element.id] ?? '';
+        out.write(opens);
+        if (levels.isNotEmpty || opens.isNotEmpty) previous = null;
         final octave =
             _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
         _writeMusicCells(
             out,
             '$tuplet$valueSign${accidentalFor(ref)}$octave'
             '${_noteCell(ref.step, base)}',
-            afterWordSign: levels.isNotEmpty);
+            afterWordSign: levels.isNotEmpty || opens.isNotEmpty);
         out.write(_augmentationDots(element.duration.dots));
         var previousTone = ref;
         for (final (index, (_, tone)) in ordered.skip(1).indexed) {
@@ -683,7 +723,11 @@ String _inAccordPart(
         } else if (tied.isNotEmpty) {
           out.write(_noteTie);
         }
-        previous = ref;
+        // A hairpin's close is a word sign: the next note restates its
+        // octave.
+        final close = hairpins.$2[element.id];
+        if (close != null) out.write(close);
+        previous = close == null ? ref : null;
         incomingTies = tied;
       case RestElement():
         _writeMusicCells(out, '$tuplet$valueSign${_restCell(base)}',

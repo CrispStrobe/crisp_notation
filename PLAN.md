@@ -60,7 +60,7 @@ maintainer decision · `[blocked]` on something outside this repo.
   restated key in the source. `[cheap]`
 - **B6 Braille tail** — page format (page numbers, running heads), bar-over-
   bar keyboard format, part-measure in-accord for three or more voices or a
-  stretch that splits a note, and hairpins within voices 2–4. `[mid]`
+  stretch that splits a note. `[mid]`
 - **B7 Worded dynamics tail** — a golden and gallery scene (on the Mac);
   check a written `.mscx` with `other-dynamics` opens in MuseScore. ABC has
   no worded dynamics (a `"_poco"!f!` reading would change existing tunes).
