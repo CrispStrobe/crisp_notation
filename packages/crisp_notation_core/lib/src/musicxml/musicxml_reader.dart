@@ -11,6 +11,7 @@ library;
 import 'dart:math' show min;
 
 import '../internal/bar_numbers.dart';
+import '../internal/tuplets.dart';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart';
 import '../layout/multi_part.dart';
@@ -2456,8 +2457,12 @@ class _PartReader {
                 final member = k <= to && !spacers.contains(target[k]);
                 if (member && runStart < 0) runStart = k;
                 if (!member && runStart >= 0) {
-                  tuplets.add(TupletSpan(runStart, k - 1,
-                      actual: ratio.$1, normal: ratio.$2, voice: voiceIndex));
+                  addClosedTuplet(
+                      tuplets,
+                      TupletSpan(runStart, k - 1,
+                          actual: ratio.$1,
+                          normal: ratio.$2,
+                          voice: voiceIndex));
                   runStart = -1;
                 }
               }

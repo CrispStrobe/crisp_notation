@@ -927,7 +927,12 @@ String _elements(List<MusicElement> elements, Map<String, String> slurStarts,
     while (pendingClefs.isNotEmpty && !(at < pendingClefs.first.onset)) {
       parts.add(_clef(pendingClefs.removeAt(0).clef));
     }
-    at = at + elements[i].duration.toFraction();
+    // At the time it sounds: a triplet eighth is a twelfth.
+    var length = elements[i].duration.toFraction();
+    for (final t in tuplets) {
+      if (t.contains(i)) length = length * Fraction(t.normal, t.actual);
+    }
+    at = at + length;
     // Outermost first, so a nested group opens inside its enclosing one. A
     // hidden span prints no bracket: it is a `\scaleDurations`.
     for (final t in TupletSpan.outermostFirst(tuplets)) {

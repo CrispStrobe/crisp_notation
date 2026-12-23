@@ -23,6 +23,7 @@
 library;
 
 import '../internal/staff_tempos.dart';
+import '../internal/tuplets.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
@@ -1702,7 +1703,8 @@ class _AbcBody {
       // overlay depth is the voice index. Left at the default 0 it pointed at
       // voice 1, where it re-timed whichever notes happened to sit at those
       // indices.
-      _tuplets.add(
+      addClosedTuplet(
+        _tuplets,
         TupletSpan(
           t.start,
           _recs.length - 1,

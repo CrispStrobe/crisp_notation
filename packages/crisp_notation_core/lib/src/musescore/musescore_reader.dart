@@ -8,6 +8,7 @@ import 'dart:math';
 
 import '../internal/bar_numbers.dart';
 import '../internal/staff_tempos.dart';
+import '../internal/tuplets.dart';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
 import '../layout/multi_part.dart';
@@ -1226,9 +1227,23 @@ class _StaffReader {
             // whatever measure it is in — `_leadingSet` stays false for the
             // whole of measure 0, so testing it first swallowed a mid-bar clef
             // there as the score's opening clef.
+            // Each note at the time it sounds, inside the tuplets closed or
+            // still open around it (MuseScore 2's id tuplets are not known
+            // yet, so those count as written).
             var at = Fraction.zero;
-            for (final e in elements) {
-              at = at + e.duration.toFraction();
+            for (var j = 0; j < elements.length; j++) {
+              var length = elements[j].duration.toFraction();
+              for (final t in tuplets) {
+                if (t.voice == v && t.contains(j)) {
+                  length = length * Fraction(t.normal, t.actual);
+                }
+              }
+              for (final t in openTuplets) {
+                if (t.start <= j && t.actual != null && t.normal != null) {
+                  length = length * Fraction(t.normal!, t.actual!);
+                }
+              }
+              at = at + length;
             }
             if (at > Fraction.zero) {
               if (clef != _clef) {
@@ -1534,11 +1549,12 @@ class _StaffReader {
                 t.normal != null &&
                 t.normal! >= 1 &&
                 elements.length - 1 >= t.start) {
-              tuplets.add(TupletSpan(t.start, elements.length - 1,
+              final span = TupletSpan(t.start, elements.length - 1,
                   actual: t.actual!,
                   normal: t.normal!,
                   voice: v,
-                  hidden: t.hidden));
+                  hidden: t.hidden);
+              addClosedTuplet(tuplets, span);
             }
           case 'Dynamic':
             pendingDynamic = _dynamicOf(node);

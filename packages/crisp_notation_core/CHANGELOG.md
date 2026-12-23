@@ -28,6 +28,11 @@
 
 ### Changes
 
+- A mid-bar clef after a tuplet stands where the tuplet ends in MEI,
+  MuseScore and LilyPond (it was placed, or read back, by the written
+  values: before a triplet's last note). A duplet inside a triplet over the
+  same notes reads back that way round in every reader (MuseScore, MEI,
+  MusicXML, LilyPond and ABC swapped them).
 - Humdrum: a mid-bar clef is written beside a `**dynam` (or other parallel)
   spine, where it was dropped, and one after tuplets is read and written at
   the time it is reached (both sides timed it by the written values, so it

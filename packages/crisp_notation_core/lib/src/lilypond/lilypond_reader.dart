@@ -1,5 +1,6 @@
 library;
 
+import '../internal/tuplets.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
@@ -3886,8 +3887,10 @@ class _LilyPondReader {
           if (_measures.length == startMeasure) {
             // The whole group stayed inside one bar — the common case.
             if (endIndex >= startIndex) {
-              _currentTuplets.add(TupletSpan(startIndex, endIndex,
-                  actual: actual, normal: normal));
+              addClosedTuplet(
+                  _currentTuplets,
+                  TupletSpan(startIndex, endIndex,
+                      actual: actual, normal: normal));
             }
           } else {
             // The bar filled mid-group, so the notes were split across

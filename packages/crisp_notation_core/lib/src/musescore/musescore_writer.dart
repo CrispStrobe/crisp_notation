@@ -925,7 +925,7 @@ class _MscxWriter {
             '<transposingClefType>${_clefCodes[ic.clef] ?? 'G'}'
             '</transposingClefType></Clef>');
       }
-      at = at + element.duration.toFraction();
+      at = end;
       // Outermost first: MuseScore nests a tuplet inside a tuplet by opening
       // the inner `<Tuplet>` before the outer's `<endTuplet/>`.
       for (final t in TupletSpan.outermostFirst(tuplets)) {

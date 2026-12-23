@@ -11,6 +11,7 @@ library;
 
 import '../internal/bar_numbers.dart';
 import '../internal/staff_tempos.dart';
+import '../internal/tuplets.dart';
 import '../internal/util.dart';
 import '../internal/volta.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
@@ -1422,6 +1423,9 @@ class _MeiReader {
         }
       }
 
+      // The `<tuplet>`s being walked, outermost first: (first element, num,
+      // numbase).
+      final openTuplets = <(int, int?, int?)>[];
       void walk(Iterable<XmlNode> nodes) {
         for (final node in _unwrapEditorial(nodes)) {
           switch (node.name) {
@@ -1442,9 +1446,22 @@ class _MeiReader {
                 // read is a MID-BAR change at that onset; the measure-level
                 // ones open the layer, so they arrive here with nothing
                 // before them.
+                // Each element at the time it sounds, inside the tuplets
+                // closed or still open around it.
                 var at = Fraction.zero;
-                for (final e in elements) {
-                  at = at + e.duration.toFraction();
+                for (var j = 0; j < elements.length; j++) {
+                  var length = elements[j].duration.toFraction();
+                  for (final t in tuplets) {
+                    if (t.voice == l && t.contains(j)) {
+                      length = length * Fraction(t.normal, t.actual);
+                    }
+                  }
+                  for (final (start, actual, normal) in openTuplets) {
+                    if (start <= j && actual != null && normal != null) {
+                      length = length * Fraction(normal, actual);
+                    }
+                  }
+                  at = at + length;
                 }
                 if (at > Fraction.zero) {
                   inlineClefs.add(InlineClefChange(at, clef));
@@ -1495,18 +1512,17 @@ class _MeiReader {
                   hidden: node.name == 'space'));
             case 'tuplet':
               final start = elements.length;
-              walk(node.children);
               final actual = int.tryParse(node.attributes['num'] ?? '');
               final normal = int.tryParse(node.attributes['numbase'] ?? '');
+              openTuplets.add((start, actual, normal));
+              walk(node.children);
+              openTuplets.removeLast();
               if (actual != null &&
                   actual >= 2 &&
                   normal != null &&
                   normal >= 1 &&
                   elements.length - 1 >= start) {
-                // An outer tuplet is added AFTER the ones inside it; the
-                // model does not care about list order (every covering span
-                // scales a note), and writers order them outermost first.
-                tuplets.add(TupletSpan(start, elements.length - 1,
+                final span = TupletSpan(start, elements.length - 1,
                     actual: actual,
                     normal: normal,
                     voice: l,
@@ -1514,7 +1530,8 @@ class _MeiReader {
                     // times its notes (what the writer makes of a hidden
                     // span, LilyPond's `\scaleDurations`).
                     hidden: node.attributes['bracket.visible'] == 'false' &&
-                        node.attributes['num.visible'] == 'false'));
+                        node.attributes['num.visible'] == 'false');
+                addClosedTuplet(tuplets, span);
               }
             default:
               break; // dynam, slur, …: ignored

@@ -1221,7 +1221,8 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
       out.write('<clef shape="$shape" line="$line"'
           '${dis == null ? '' : ' dis="$dis" dis.place="$disPlace"'}/>');
     }
-    clefAt = clefAt + element.duration.toFraction();
+    clefAt =
+        clefAt + measures[measureIndex].effectiveDurationAt(i, voice: n - 1);
     // Outermost first, so nested `<tuplet>`s nest in the document too. A
     // `<beam>` opens outside the tuplets it holds and inside the ones that
     // hold it; one over exactly a tuplet's notes goes inside it.
