@@ -159,11 +159,12 @@ Score _spineScore(List<String> lines, List<List<int>> layout,
         .read();
 
 /// Per line, the original **kern staff index for each tab column (or -1 for a
-/// non-kern spine such as `**dynam`). Follows Humdrum spine manipulators — `*^`
+/// non-kern spine such as `**dynam`); with [origins], every column's index
+/// in the exclusive-interpretation header instead. Follows Humdrum spine manipulators — `*^`
 /// (split into two sub-spines), `*v` (merge adjacent sub-spines), `*-`
 /// (terminate) — so a staff can be located in its *current* columns even after
 /// a spine to its **left** splits (which shifts everything right of it).
-List<List<int>> _spineLayout(List<String> lines) {
+List<List<int>> _spineLayout(List<String> lines, {bool origins = false}) {
   var spines = <int>[];
   var kernNext = 0;
   final perLine = <List<int>>[];
@@ -175,7 +176,9 @@ List<List<int>> _spineLayout(List<String> lines) {
     }
     final cols = line.split('\t');
     if (cols.any((t) => t.startsWith('**'))) {
-      spines = [for (final t in cols) isKernSpine(t) ? kernNext++ : -1];
+      spines = origins
+          ? [for (var c = 0; c < cols.length; c++) c]
+          : [for (final t in cols) isKernSpine(t) ? kernNext++ : -1];
       perLine.add(List.of(spines));
       continue;
     }
@@ -372,6 +375,19 @@ class _KernReader {
   // Chord symbols gathered from the `**mxhm` spine.
   final _chordSymbols = <ChordSymbol>[];
 
+  /// [cols] of line [li] placed at their header columns. Where a spine is
+  /// split, its first sub-spine stands for it.
+  List<String> _byOrigin(List<String> cols, int li) {
+    final origins = li < _origins.length ? _origins[li] : const <int>[];
+    if (origins.length != cols.length) return cols;
+    final width = origins.fold<int>(0, (w, o) => o + 1 > w ? o + 1 : w);
+    final out = List.filled(width, '.');
+    for (var c = cols.length - 1; c >= 0; c--) {
+      out[origins[c]] = cols[c];
+    }
+    return out;
+  }
+
   /// Reads this row's parallel `**text`/`**dynam` columns as [note]'s syllables
   /// (one per verse) and its dynamic. A trailing `-` on a syllable marks a word
   /// that continues onto the next note; leading/trailing hyphens are stripped.
@@ -487,6 +503,10 @@ class _KernReader {
   Clef? _pendingClef;
   KeySignature? _pendingKey;
   TimeSignature? _pendingTime;
+
+  /// Per line, each column's index in the header: the parallel spines are
+  /// found by it, so a kern split to their left does not shift them.
+  late final _origins = _spineLayout(lines, origins: true);
 
   String _newId() => '$idPrefix${_nextId++}';
 
@@ -663,7 +683,7 @@ class _KernReader {
             }
           }
           _pendingAnnotations.clear();
-          _readMarkings(cols, el);
+          _readMarkings(_byOrigin(cols, li), el);
           _pendingGraces = [];
           _pendingGraceStyle = GraceStyle.acciaccatura;
           _pendingGraceTies = {};
@@ -671,6 +691,9 @@ class _KernReader {
       }
       // Extra sub-spines → voices 2-4 (the model holds four; tuplets/slurs stay
       // on voice 1). Data tokens only; skip nulls and control tokens.
+      // Where voice 1 is silent, the row's dynamics, lyrics and harmony
+      // belong to the first inner voice sounding.
+      var marked = !token.startsWith('.') && !token.contains('r');
       for (var v = 1; v < myCols.length && v <= 3; v++) {
         final tv = at(myCols[v]);
         if (!tv.startsWith('.') &&
@@ -691,6 +714,10 @@ class _KernReader {
                 graceStyle: _extraGraceStyles[v - 1],
                 graceTies: Set.of(_extraGraceTies[v - 1]));
             _extraVoices[v - 1].add(inner);
+            if (!marked && inner is NoteElement) {
+              _readMarkings(_byOrigin(cols, li), inner);
+              marked = true;
+            }
             if (inner case NoteElement(:final id?)) {
               _openExtraGliss[v - 1] =
                   _trackGliss(tv, id, _openExtraGliss[v - 1]);

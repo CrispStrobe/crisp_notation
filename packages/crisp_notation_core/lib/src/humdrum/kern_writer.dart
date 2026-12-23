@@ -7,8 +7,8 @@
 /// key/time signatures (incl. common/cut and additive), measures,
 /// notes/chords, rests, durations (breve…64th with dots), ties, articulations
 /// and ornaments, and tuplets (as reciprocal durations). Repeats ride the
-/// barline signs (`:|`/`|:`); single-voice dynamics and lyrics ride parallel
-/// `**dynam` / `**text` spines. Pure Dart.
+/// barline signs (`:|`/`|:`); dynamics, lyrics, harmony and figured bass
+/// ride parallel `**dynam`, `**text`, `**mxhm` and `**fb` spines. Pure Dart.
 library;
 
 import '../internal/staff_tempos.dart';
@@ -152,25 +152,17 @@ String scoreToKern(Score score) {
     }
   }
   final multiVoice = voiceCount > 1;
-  // Dynamics ride a `**dynam` spine, lyrics parallel `**text` spines (one per
-  // verse). Only the single-voice path is paired; a multi-voice score keeps
-  // both out of scope. Emitting the extra spines ONLY when a marking exists
-  // keeps every other score byte-identical.
-  final verseCount =
-      score.lyrics.fold<int>(0, (mx, l) => l.verse > mx ? l.verse : mx);
-  // Hairpins ride the `**dynam` spine too.
-  final hasDyn = score.dynamics.isNotEmpty || score.hairpins.isNotEmpty;
-  final hasChords = score.chordSymbols.isNotEmpty;
-  final hasFigures = score.figuredBass.isNotEmpty;
-  // Ottavas and pedals are interpretation rows, glissandos note signifiers:
-  // the paired path below writes them (single voice only).
+  // Dynamics, lyrics, harmony and figured bass ride parallel spines
+  // ([_KernParallel]); ottavas and pedals are interpretation rows, glissandos
+  // note signifiers. A single-voice score with any of them takes the paired
+  // path; the multi-voice path below adds the same spines beside its split.
+  // Emitting the extra spines ONLY when a marking exists keeps every other
+  // score byte-identical.
   final hasSpans = score.ottavas.isNotEmpty ||
       score.pedals.isNotEmpty ||
       score.glissandos.isNotEmpty;
-  if ((verseCount > 0 || hasDyn || hasChords || hasFigures || hasSpans) &&
-      !multiVoice) {
-    _kernWithExtraSpines(lines, score, verseCount, hasDyn, hasChords,
-        hasFigures, slurStarts, slurEnds);
+  if ((_KernParallel(score).count > 0 || hasSpans) && !multiVoice) {
+    _kernWithExtraSpines(lines, score, slurStarts, slurEnds);
     return _withTempoChanges(lines, [score]);
   }
 
@@ -193,20 +185,32 @@ String scoreToKern(Score score) {
   // time-merged), then merge them back. Control lines are copied across every
   // sub-spine; `dup` builds the tab-joined columns.
   if (multiVoice) {
-    String dup(String x) => List.filled(voiceCount, x).join('\t');
+    // Dynamics, lyrics and harmony ride parallel spines to the right of the
+    // split kern spine, as on the single-voice path.
+    final parallel = _KernParallel(score);
+    String fill(String row, String filler) =>
+        '$row${'\t$filler' * parallel.count}';
+    String dup(String x) => fill(List.filled(voiceCount, x).join('\t'), '*');
+    String bars(String x) => fill(List.filled(voiceCount, x).join('\t'), x);
+    final header = lines.indexOf('**kern');
+    for (var i = header; i < lines.length; i++) {
+      lines[i] = i == header
+          ? ['**kern', ...parallel.headers].join('\t')
+          : fill(lines[i], '*');
+    }
     final spans = _KernSpans(score);
     // Split 1 → voiceCount, one voice per line (splitting the last sub-spine),
     // so the columns stay in voice order (v1, v2, …).
-    lines.add('*^'); // 1 → 2
+    lines.add(fill('*^', '*')); // 1 → 2
     for (var k = 3; k <= voiceCount; k++) {
-      lines.add([...List.filled(k - 2, '*'), '*^'].join('\t'));
+      lines.add(fill([...List.filled(k - 2, '*'), '*^'].join('\t'), '*'));
     }
     for (var m = 0; m < score.measures.length; m++) {
       final measure = score.measures[m];
       if (m > 0) {
         final bar = _repeatBar(score.measures[m - 1].endRepeat,
             measure.startRepeat, score.measures[m - 1].barline);
-        lines.add(dup(bar));
+        lines.add(bars(bar));
         if (measure.clefChange != null) {
           lines.add(dup('*clef${_clefCodes[measure.clefChange!]}'));
         }
@@ -219,16 +223,18 @@ String scoreToKern(Score score) {
           }
         }
       } else if (measure.startRepeat) {
-        lines.add(dup('=!|:'));
+        lines.add(bars('=!|:'));
       }
-      lines.addAll(_marksFor(measure, voiceCount - 1, sections.labels[m]));
-      lines.addAll(_multiVoiceRows(
-          score.measures, m, voiceCount, slurStarts, slurEnds, spans));
+      lines.addAll(_marksFor(
+          measure, voiceCount - 1 + parallel.count, sections.labels[m]));
+      lines.addAll(_multiVoiceRows(score.measures, m, voiceCount, slurStarts,
+          slurEnds, spans, parallel));
     }
     final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;
-    lines.add(dup(lastEnd ? '=:|!' : _closingBar(score)));
-    lines.add(dup('*v')); // merge the sub-spines back into one
-    lines.add('*-');
+    lines.add(bars(lastEnd ? '=:|!' : _closingBar(score)));
+    // Merge the sub-spines back into one.
+    lines.add(fill(List.filled(voiceCount, '*v').join('\t'), '*'));
+    lines.add(fill('*-', '*-'));
     return _withTempoChanges(lines, [score]);
   }
 
@@ -404,94 +410,114 @@ String _repeatBar(bool endPrev, bool startCur,
                 // and kern has one token for both.
                 : (_kernBarline[style] ?? '=');
 
-/// Single-voice `**kern` paired with optional parallel spines: a `**dynam`
-/// spine when [hasDyn], then [verseCount] `**text` spines for lyric verses.
+/// The parallel spines a kern staff carries beside it: harmony (`**mxhm`),
+/// figured bass (`**fb`), dynamics and hairpins (`**dynam`) and one `**text`
+/// spine per lyric verse, each present only when the score uses it.
+class _KernParallel {
+  final bool _chords;
+  final bool _figures;
+  final bool _dynamics;
+  final int _verses;
+  final Map<String, String> _chordById;
+  final Map<String, String> _figuresById;
+  final Map<String, String> _dynById = {};
+  final Map<String, String> _syllables = {};
+
+  _KernParallel(Score score)
+      : _chords = score.chordSymbols.isNotEmpty,
+        _figures = score.figuredBass.isNotEmpty,
+        _dynamics = score.dynamics.isNotEmpty || score.hairpins.isNotEmpty,
+        _verses =
+            score.lyrics.fold<int>(0, (mx, l) => l.verse > mx ? l.verse : mx),
+        // Harmony tokens are chord LABELS, so they go out through the shared
+        // canonical formatter — the same text ABC and MEI carry.
+        _chordById = {
+          for (final c in score.chordSymbols)
+            c.elementId: _spineToken(chordName(c)),
+        },
+        // Figured bass stacks the figures of one bass note on a space.
+        _figuresById = {
+          for (final f in score.figuredBass)
+            f.noteId: _spineToken(f.figures.join(' ')),
+        } {
+    // A `**dynam` token: the dynamic, then hairpin ends (`[` crescendo, `]`
+    // diminuendo), then starts (`<`, `>`), space-separated.
+    final dynParts = <String, List<String>>{};
+    for (final d in score.dynamics) {
+      (dynParts[d.elementId] ??= []).add(d.level.name);
+    }
+    for (final h in score.hairpins) {
+      if (h.startId == h.endId) continue;
+      final crescendo = h.type == HairpinType.crescendo;
+      (dynParts[h.endId] ??= []).add(crescendo ? '[' : ']');
+    }
+    for (final h in score.hairpins) {
+      if (h.startId == h.endId) continue;
+      final crescendo = h.type == HairpinType.crescendo;
+      (dynParts[h.startId] ??= []).add(crescendo ? '<' : '>');
+    }
+    for (final MapEntry(key: id, value: parts) in dynParts.entries) {
+      _dynById[id] = parts.join(' ');
+    }
+    for (final l in score.lyrics) {
+      // A `**text` token occupies one TAB-separated cell on one line, so a
+      // syllable carrying a newline or a tab does not extend it — it ends the
+      // row and the remainder is read as a new one, i.e. as MUSIC. `*-` inside
+      // a syllable would close the spine outright; `_oneLine` flattens the
+      // whitespace that carries it there.
+      final text = _spineToken(_oneLine(l.text));
+      _syllables['${l.elementId}#${l.verse}'] =
+          l.hyphenToNext ? '$text-' : (text.isEmpty ? '.' : text);
+    }
+  }
+
+  /// How many parallel spines there are.
+  int get count =>
+      (_chords ? 1 : 0) + (_figures ? 1 : 0) + (_dynamics ? 1 : 0) + _verses;
+
+  /// Their exclusive interpretations, in column order.
+  List<String> get headers => [
+        if (_chords) '**mxhm',
+        if (_figures) '**fb',
+        if (_dynamics) '**dynam',
+        for (var v = 0; v < _verses; v++) '**text',
+      ];
+
+  /// The tokens of the record holding [ids]: for each spine, the first of
+  /// them with a marking there, else `.`.
+  List<String> cells(String? id, [List<String> others = const []]) {
+    final ids = [if (id != null) id, ...others];
+    String first(String? Function(String) of) =>
+        ids.map(of).firstWhere((t) => t != null, orElse: () => '.')!;
+    return [
+      if (_chords) first((i) => _chordById[i]),
+      if (_figures) first((i) => _figuresById[i]),
+      if (_dynamics) first((i) => _dynById[i]),
+      for (var v = 1; v <= _verses; v++) first((i) => _syllables['$i#$v']),
+    ];
+  }
+}
+
+/// Single-voice `**kern` paired with its parallel spines ([_KernParallel]).
 /// [lines] already holds the leading `!!!` reference records. A syllable that
 /// continues its word (hyphenToNext) is written with a trailing `-`; a note
 /// with no marking in a spine gets a null token (`.`).
-void _kernWithExtraSpines(
-    List<String> lines,
-    Score score,
-    int verseCount,
-    bool hasDyn,
-    bool hasChords,
-    bool hasFigures,
-    Map<String, String> slurStarts,
-    Map<String, String> slurEnds) {
+void _kernWithExtraSpines(List<String> lines, Score score,
+    Map<String, String> slurStarts, Map<String, String> slurEnds) {
   final meta = score.metadata;
-  // A `**dynam` token: the dynamic, then hairpin ends (`[` crescendo, `]`
-  // diminuendo), then starts (`<`, `>`), space-separated.
-  final dynParts = <String, List<String>>{};
-  for (final d in score.dynamics) {
-    (dynParts[d.elementId] ??= []).add(d.level.name);
-  }
-  for (final h in score.hairpins) {
-    if (h.startId == h.endId) continue;
-    final crescendo = h.type == HairpinType.crescendo;
-    (dynParts[h.endId] ??= []).add(crescendo ? '[' : ']');
-  }
-  for (final h in score.hairpins) {
-    if (h.startId == h.endId) continue;
-    final crescendo = h.type == HairpinType.crescendo;
-    (dynParts[h.startId] ??= []).add(crescendo ? '<' : '>');
-  }
-  final dynById = {
-    for (final MapEntry(key: id, value: parts) in dynParts.entries)
-      id: parts.join(' '),
-  };
   final spans = _KernSpans(score);
-  // Harmony rides a `**mxhm` spine, Humdrum's MusicXML-harmony representation.
-  // Its tokens are chord LABELS, so they go out through the shared canonical
-  // formatter — the same text ABC and MEI carry.
-  final chordById = {
-    for (final c in score.chordSymbols) c.elementId: _spineToken(chordName(c)),
-  };
-  // Figured bass rides a `**fb` spine — Humdrum's thoroughbass representation.
-  // Its token stacks the figures of one bass note on a space.
-  final figuresById = {
-    for (final f in score.figuredBass)
-      f.noteId: _spineToken(f.figures.join(' ')),
-  };
   final annById = _annotationsById(score);
-  final syl = <String, String>{}; // (noteId, verse) → the `**text` token
-  for (final l in score.lyrics) {
-    // A `**text` token occupies one TAB-separated cell on one line, so a
-    // syllable carrying a newline or a tab does not extend it — it ends the row
-    // and the remainder is read as a new one, i.e. as MUSIC. Same constraint as
-    // the `!!!` records above, and `*-` inside a syllable would close the spine
-    // outright; `_oneLine` flattens the whitespace that carries it there.
-    final text = _spineToken(_oneLine(l.text));
-    syl['${l.elementId}#${l.verse}'] =
-        l.hyphenToNext ? '$text-' : (text.isEmpty ? '.' : text);
-  }
-  final extraCount = (hasChords ? 1 : 0) +
-      (hasFigures ? 1 : 0) +
-      (hasDyn ? 1 : 0) +
-      verseCount;
+  final parallel = _KernParallel(score);
+  final extraCount = parallel.count;
   // A row whose extra spines all carry the same filler (interps `*`, a shared
   // barline token, terminators `*-`).
   String across(String kern, String filler) =>
       '$kern${'\t$filler' * extraCount}';
-  // A note row: its dynamic (if any) then its syllable per verse, else `.`.
-  String dataRow(String kern, String? id) {
-    final cols = [
-      kern,
-      if (hasChords) (id == null ? '.' : chordById[id] ?? '.'),
-      if (hasFigures) (id == null ? '.' : figuresById[id] ?? '.'),
-      if (hasDyn) (id == null ? '.' : dynById[id] ?? '.'),
-      for (var v = 1; v <= verseCount; v++)
-        (id == null ? '.' : syl['$id#$v'] ?? '.'),
-    ];
-    return cols.join('\t');
-  }
+  // A note row: its parallel tokens, `.` where it has none.
+  String dataRow(String kern, String? id) =>
+      [kern, ...parallel.cells(id)].join('\t');
 
-  lines.add([
-    '**kern',
-    if (hasChords) '**mxhm',
-    if (hasFigures) '**fb',
-    if (hasDyn) '**dynam',
-    for (var v = 0; v < verseCount; v++) '**text',
-  ].join('\t'));
+  lines.add(['**kern', ...parallel.headers].join('\t'));
   lines.add(across('*clef${_clefCodes[score.clef]}', '*'));
   if (meta.instrument != null) {
     lines.add(across('*I"${_oneLine(meta.instrument!)}', '*'));
@@ -614,8 +640,11 @@ List<String> _multiVoiceRows(
     int voiceCount,
     Map<String, String> slurStarts,
     Map<String, String> slurEnds,
-    _KernSpans spans) {
+    _KernSpans spans,
+    _KernParallel parallel) {
   final measure = measures[bar];
+  String fill(String row, String filler) =>
+      '$row${'\t$filler' * parallel.count}';
 
   // (onset, token) pairs for a voice. Both the reciprocal written into the
   // token and the onset advance are tuplet-scaled — otherwise a triplet in a
@@ -687,8 +716,8 @@ List<String> _multiVoiceRows(
   // always multi-voice) lost every mid-bar clef it had.
   final pendingClefs = [...measure.inlineClefs]
     ..sort((a, b) => a.onset.compareTo(b.onset));
-  String clefRow(InlineClefChange ic) =>
-      List.filled(voiceCount, '*clef${_clefCodes[ic.clef]}').join('\t');
+  String clefRow(InlineClefChange ic) => fill(
+      List.filled(voiceCount, '*clef${_clefCodes[ic.clef]}').join('\t'), '*');
   final rows = <String>[];
   for (final t in onsets) {
     // REACHED-OR-PASSED — an onset need not land on a boundary in any voice.
@@ -702,23 +731,28 @@ List<String> _multiVoiceRows(
         (gracesAt[vi]?[t] ?? const <String>[]).length
     ].fold<int>(0, (a, b) => a > b ? a : b);
     for (var g = 0; g < depth; g++) {
-      rows.add([
-        for (var vi = 0; vi < voiceCount; vi++)
-          (gracesAt[vi]?[t] ?? const <String>[]).length > g
-              ? gracesAt[vi]![t]![g]
-              : '.'
-      ].join('\t'));
+      rows.add(fill(
+          [
+            for (var vi = 0; vi < voiceCount; vi++)
+              (gracesAt[vi]?[t] ?? const <String>[]).length > g
+                  ? gracesAt[vi]![t]![g]
+                  : '.'
+          ].join('\t'),
+          '.'));
     }
     // Span interpretations span every sub-spine, like a clef.
     final ids = idsAt[t] ?? const <String>[];
-    String across(String x) => List.filled(voiceCount, x).join('\t');
+    String across(String x) => fill(List.filled(voiceCount, x).join('\t'), '*');
     for (final x in {for (final id in ids) ...spans.before(id)}) {
       rows.add(across(x));
     }
-    rows.add(voices
-        .map((v) =>
-            v.firstWhere((e) => e.at == t, orElse: () => (at: t, tok: '.')).tok)
-        .join('\t'));
+    // The parallel spines: voice 1's markings at this onset, else an inner
+    // voice's.
+    rows.add([
+      ...voices.map((v) =>
+          v.firstWhere((e) => e.at == t, orElse: () => (at: t, tok: '.')).tok),
+      ...parallel.cells(null, ids),
+    ].join('\t'));
     for (final x in {for (final id in ids) ...spans.after(id)}) {
       rows.add(across(x));
     }

@@ -28,6 +28,12 @@
 
 ### Changes
 
+- Humdrum dynamics, hairpins, lyrics, chord symbols and figured bass in
+  multi-voice scores: the split-spine writer now adds the same parallel
+  spines the single-voice path writes, and the reader finds them by their
+  header column, so a kern split to their left no longer shifts them onto
+  the wrong spine. Where voice 1 rests, the markings go on the inner
+  voice's note. All were dropped before.
 - Humdrum ottavas, pedals and glissandos in multi-voice scores: the
   split-spine writer wrote none of them, and the reader took glissandos
   on voice 1 only.

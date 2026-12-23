@@ -74,9 +74,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   only a count the ending numbers do not account for is lost.) `[mid]`
 - **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
   `[cheap]`
-- **B11 Humdrum spans tail** — hairpins, dynamics, lyrics and harmony in
-  multi-voice kern (the split-spine path has no `**dynam`/`**text`/`**mxhm`
-  spines); Humdrum has no trill-line form. `[mid]`
 - **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
   share only part of a bar; slurs/dynamics in in-accord parts; multi-staff
   (grand staff) output; line and page format rules. `[mid]`

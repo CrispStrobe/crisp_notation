@@ -40,8 +40,8 @@ staff kept in MuseScore and LilyPond; LilyPond and MEI quarter tones; MuseScore 
 lines, ottavas, pedals and slides; Humdrum hairpins, ottavas, pedals and
 glissandos, repeat counts and barline styles; LilyPond figured-bass
 accidentals; ABC repeat counts, `[|` and lyric verses; LilyPond chords held for a
-`\breve`; MEI repeat counts through `<expansion>`; Humdrum spans in multi-voice
-scores; a seeded codec-matrix property test. See
+`\breve`; MEI repeat counts through `<expansion>`; Humdrum spans, dynamics,
+lyrics and harmony in multi-voice scores; a seeded codec-matrix property test. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·
