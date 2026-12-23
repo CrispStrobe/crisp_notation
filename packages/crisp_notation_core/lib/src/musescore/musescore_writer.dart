@@ -9,6 +9,7 @@ import '../internal/staff_tempos.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
 import '../layout/multi_part.dart';
 import '../layout/staff_system.dart' show StaffBracketKind;
+import '../layout/title_block.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
@@ -170,7 +171,9 @@ String multiPartToMscx(MultiPartScore multiPart, {List<String>? partNames}) {
   if (parts.isEmpty) {
     return scoreToMscx(Score(clef: Clef.treble, measures: const []));
   }
-  if (parts.length == 1) return scoreToMscx(parts.first);
+  if (parts.length == 1) {
+    return _withFrames(scoreToMscx(parts.first), multiPart.textFrames);
+  }
 
   // Index every element by id once, so a `CrossStaffChord` link (named by
   // element id) resolves to its NoteElement and the 0-based part index that
@@ -245,18 +248,43 @@ String multiPartToMscx(MultiPartScore multiPart, {List<String>? partNames}) {
   // … then one <Staff> music block per part.
   for (var p = 0; p < parts.length; p++) {
     out.writeln('    <Staff id="${p + 1}">');
-    _MscxWriter(parts[p], out,
+    final staff = StringBuffer();
+    _MscxWriter(parts[p], staff,
             ownStaffIndex: p,
             crossMoves: crossMoves,
             crossSuppress: crossSuppress,
             tempoStaves: p == 0 ? parts : const [])
         .write();
+    out.write(p == 0 ? _withFrames('$staff', multiPart.textFrames) : staff);
     out.writeln('    </Staff>');
   }
   out
     ..writeln('  </Score>')
     ..writeln('</museScore>');
   return out.toString();
+}
+
+/// [staff] (the first staff's measures) with a vertical frame (`<VBox>`)
+/// before each bar that has a text frame: one `<Text>` per line, the
+/// frame's height in spaces.
+String _withFrames(String staff, Map<int, TextFrame> frames) {
+  if (frames.isEmpty) return staff;
+  var bar = -1;
+  return staff.replaceAllMapped(RegExp(r'^(\s*)<Measure\b', multiLine: true),
+      (m) {
+    final frame = frames[++bar];
+    if (frame == null || bar == 0) return m[0]!;
+    final style = frame.size >= 1.4 ? 'Title' : 'Frame';
+    final texts = [
+      for (final line in frame.text.split('\n'))
+        if (line.trim().isNotEmpty)
+          '${m[1]}  <Text><style>$style</style>'
+              '<text>${_escape(line.trim())}</text></Text>\n',
+    ].join();
+    return '${m[1]}<VBox>\n'
+        '${m[1]}  <height>${frame.height.toStringAsFixed(1)}</height>\n'
+        '$texts${m[1]}</VBox>\n${m[0]}';
+  });
 }
 
 /// How many staves starting at part [i] of [score] belong in ONE `<Part>` —

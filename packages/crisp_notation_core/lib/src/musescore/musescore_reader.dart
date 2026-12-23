@@ -13,6 +13,7 @@ import '../internal/util.dart';
 import '../layout/grand_staff.dart' show CrossStaffChord;
 import '../layout/multi_part.dart';
 import '../layout/staff_system.dart';
+import '../layout/title_block.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
@@ -190,8 +191,49 @@ Fraction? _mscxFraction(String? text) {
 /// A MuseScore `.mscx` document → a paginating [MultiPartScore], one part per
 /// staff — so a multi-instrument file keeps EVERY part (unlike [scoreFromMscx],
 /// which reads a single staff).
-MultiPartScore multiPartScoreFromMscx(String mscx) =>
-    MultiPartScore.fromStaffSystem(staffSystemFromMscx(mscx));
+///
+/// A vertical frame (`<VBox>`) between bars — a movement's title, a note to
+/// the performer — is a [MultiPartScore.textFrames] entry above the bar
+/// after it. The frame before the first bar is the title block, which the
+/// metadata already carries.
+MultiPartScore multiPartScoreFromMscx(String mscx) {
+  final system = staffSystemFromMscx(mscx);
+  final root = parseXml(mscx);
+  final scoreNode = root.child('Score') ?? root;
+  final first = scoreNode
+      .childrenNamed('Staff')
+      .where((s) => s.child('Measure') != null)
+      .firstOrNull;
+  final frames = <int, TextFrame>{};
+  var bar = 0;
+  for (final node in first?.children ?? const <XmlNode>[]) {
+    if (node.name == 'Measure') bar++;
+    if (node.name != 'VBox' || bar == 0) continue;
+    if (bar >= system.staves.first.measures.length) continue;
+    final texts = [
+      for (final t in node.childrenNamed('Text'))
+        if ((t.child('text')?.deepText ?? '').trim() case final line
+            when line.isNotEmpty)
+          (line, t.childText('style')?.toLowerCase() ?? ''),
+    ];
+    if (texts.isEmpty) continue;
+    final titled = texts.any((t) => t.$2 == 'title');
+    frames[bar] = TextFrame(texts.map((t) => t.$1).join('\n'),
+        size: titled ? 1.5 : 1.0, anchor: TitleAnchor.middle);
+  }
+  final doc = MultiPartScore.fromStaffSystem(system);
+  if (frames.isEmpty) return doc;
+  return MultiPartScore(doc.parts,
+      brackets: doc.brackets,
+      barlineGroups: doc.barlineGroups,
+      partialParts: doc.partialParts,
+      cutawayParts: doc.cutawayParts,
+      cueParts: doc.cueParts,
+      systemBreaks: doc.systemBreaks,
+      pageBreaks: doc.pageBreaks,
+      textFrames: frames,
+      crossStaffChords: doc.crossStaffChords);
+}
 
 /// A cross-staff link found while [_rewriteCrossStaffChords] walks the
 /// staves, named by the (relocated) source nodes its two halves end up as —

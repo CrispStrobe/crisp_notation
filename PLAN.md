@@ -67,10 +67,10 @@ maintainer decision · `[blocked]` on something outside this repo.
   `[cheap]`
 - **B8 LilyPond oracle last file** — the one of 433 still disagreeing; most
   of the residue historically was oracle artefacts. `[cheap]`
-- **B11 Frames in the codecs** — MuseScore's mid-score `<VBox>` (movement
-  titles, in 608 of 1,474 corpus files) and `<Spacer>` could read into
-  `MultiPartScore.textFrames` / `spacers`, but the MuseScore reader returns a
-  `StaffSystem`, which has neither yet. `[mid]`
+- **B11 Frames in the codecs** — MuseScore `<VBox>` frames are read and
+  written; its `<Spacer>` (per staff, not per system) and frames in other
+  formats (MusicXML `<credit>`, LilyPond top-level `\markup`) are not.
+  `[mid]`
 - **B10 `.ptb` (PowerTab) import** — `[blocked]` on a freely-licensed corpus.
 
 ### C. Model & theory

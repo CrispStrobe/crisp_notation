@@ -41,6 +41,10 @@
 
 ### Changes
 
+- MuseScore vertical frames (`<VBox>`) between bars read as
+  `MultiPartScore.textFrames` (`multiPartScoreFromMscx`) and are written
+  back before their bar (`multiPartToMscx`); the opening title frame stays
+  the metadata's.
 - `Articulation.harmonic`, a string harmonic: the circle `stringsHarmonic`
   above the note, MusicXML `<harmonic>`, MEI `@artic="harm"`, MuseScore
   `stringsHarmonic`, LilyPond `\flageolet` and kern `o`.
