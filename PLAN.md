@@ -62,10 +62,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B1 tail** — MEI `<scoreDef>` page attributes into `PageSetup`. (The
-  file's system/staff distances are not fed to `layoutPages`: its gaps are
-  ink-to-ink and packed by `minSystemGap`, so a staff-line distance has no
-  clean equivalent.) `[cheap]`
 - **B3 tail** — MEI `@beam="i|m|t"` note attributes; `@form="mixed"`.
   `[cheap]`
 - **B4 Repeat tail** — a volta that is also an inner repeat start. (A

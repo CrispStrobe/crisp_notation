@@ -45,7 +45,7 @@ indices.
 | Layout geometry | Staff spaces, with one space equal to the gap between adjacent staff lines. The origin of a staff layout is its top line at the left edge, and y increases downwards. |
 | Flutter scale | `staffSpace` is pixels per staff space. Views that fit to width can compute it from their constraints. |
 | Printed size | `Spatium` converts staff space to a physical size, and `pageMetricsFor` converts paper and margins into the layout's units. |
-| Source page | `ScoreMetadata.pageSetup` holds the paper, staff size, margins and system/staff distances a file states (MusicXML `<defaults>`, read and written); `PageSetup.metrics` gives its `PageMetrics`, and the CLI sets PDFs on it unless `--paper`/`--staff-pt` say otherwise. |
+| Source page | `ScoreMetadata.pageSetup` holds the paper, staff size, margins and system/staff distances a file states (MusicXML `<defaults>` and MEI `<scoreDef>` `page.*`/`vu.height`, read and written; MEI carries no system or staff distances); `PageSetup.metrics` gives its `PageMetrics`, and the CLI sets PDFs on it unless `--paper`/`--staff-pt` say otherwise. |
 
 Use `ChordSymbolKind` for MusicXML chord kinds and `ChordSymbol.degrees`
 for additions, alterations, and omissions such as those in `G7(b9,#11)`.

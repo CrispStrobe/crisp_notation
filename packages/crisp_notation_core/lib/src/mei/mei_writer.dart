@@ -21,6 +21,7 @@ import '../internal/volta.dart';
 import '../layout/multi_part.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
+import '../model/page_setup.dart';
 import '../model/score.dart';
 import '../smufl/glyph_names.dart';
 import '../theory/chord_name.dart';
@@ -116,7 +117,7 @@ String scoreToMei(Score score, {String title = 'Music'}) {
       : ' ${_meterAttrs(score.timeSignature!, dotted: true)}';
   final mm = _tempoAttributes(score.tempo);
   out.writeln('    <scoreDef keysig="${meiKeySig(score.keySignature)}"'
-      '$meterAttrs$mm>');
+      '$meterAttrs$mm${_pageAttributes(score.metadata.pageSetup)}>');
   final label = score.metadata.instrument == null
       ? ''
       : ' label="${_escape(score.metadata.instrument!)}"';
@@ -260,7 +261,7 @@ String multiPartToMei(MultiPartScore multiPart,
       : ' ${_meterAttrs(lead.timeSignature!, dotted: true)}';
   final mm = _tempoAttributes(lead.tempo);
   out.writeln('    <scoreDef keysig="${meiKeySig(lead.keySignature)}"'
-      '$meterAttrs$mm>');
+      '$meterAttrs$mm${_pageAttributes(lead.metadata.pageSetup)}>');
   out.writeln('      <staffGrp>');
   for (var p = 0; p < parts.length; p++) {
     final (shape, line, dis, disPlace) = _clefParts(parts[p].clef);
@@ -1517,6 +1518,20 @@ String _pitchAttrs(Pitch pitch, bool? showAccidental) {
   final accid =
       showAccidental == true ? ' accid="${_accidCodes[pitch.alter]}"' : '';
   return 'pname="${pitch.step.name}" oct="${pitch.octave}"$accidGes$accid';
+}
+
+/// A page setup as `<scoreDef>` attributes, in millimetres; the staff size
+/// as `vu.height`, half a staff space.
+String _pageAttributes(PageSetup? page) {
+  if (page == null) return '';
+  String mm(double v) =>
+      '${v == v.roundToDouble() ? v.round() : double.parse(v.toStringAsFixed(3))}mm';
+  return ' page.width="${mm(page.width)}" page.height="${mm(page.height)}"'
+      ' page.topmar="${mm(page.marginTop)}"'
+      ' page.botmar="${mm(page.marginBottom)}"'
+      ' page.leftmar="${mm(page.marginLeft)}"'
+      ' page.rightmar="${mm(page.marginRight)}"'
+      ' vu.height="${mm(page.staffSpace / 2)}"';
 }
 
 /// Sections that let `<expansion>` say a repeat is played more than twice,

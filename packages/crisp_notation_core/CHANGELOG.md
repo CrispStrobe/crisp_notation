@@ -28,6 +28,11 @@
 
 ### Changes
 
+- Read and write the MEI page setup: `<scoreDef>` `page.width`,
+  `page.height`, the four `page.*mar` margins and `vu.height` (half a staff
+  space) fill `ScoreMetadata.pageSetup`, so CLI PDFs of an MEI file use its
+  page as they do for MusicXML. Bare or `vu` measurements scale by
+  `vu.height`.
 - Humdrum dynamics, hairpins, lyrics, chord symbols and figured bass in
   multi-voice scores: the split-spine writer now adds the same parallel
   spines the single-voice path writes, and the reader finds them by their

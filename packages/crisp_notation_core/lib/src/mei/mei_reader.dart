@@ -18,6 +18,7 @@ import '../layout/multi_part.dart';
 import '../layout/staff_system.dart';
 import '../model/element.dart';
 import '../model/measure.dart';
+import '../model/page_setup.dart';
 import '../model/score.dart';
 import '../musicxml/xml_reader.dart';
 import '../smufl/glyph_names.dart';
@@ -703,6 +704,45 @@ ScoreMetadata _headMetadata(XmlNode root) {
   );
 }
 
+/// The page a `<scoreDef>` sets: `page.width`/`page.height`, the margins
+/// (`page.topmar`, `page.botmar`, `page.leftmar`, `page.rightmar`) and the
+/// staff size from `vu.height` (a virtual unit is half a staff space). A
+/// measurement takes an absolute unit (`mm`, `cm`, `in`, `pt`, `pc`) or,
+/// written bare or as `vu`, virtual units, which need `vu.height`. Null when
+/// the paper or the staff size cannot be read.
+PageSetup? _meiPageSetup(XmlNode scoreDef) {
+  final a = scoreDef.attributes;
+  const perUnit = {'mm': 1.0, 'cm': 10.0, 'in': 25.4, 'pt': 25.4 / 72};
+  double? absolute(String? text) {
+    final m = RegExp(r'^\s*(\d+(?:\.\d+)?)\s*(mm|cm|in|pt|pc)?\s*$')
+        .firstMatch(text ?? '');
+    if (m == null || m[2] == null) return null;
+    final value = double.parse(m[1]!);
+    return m[2] == 'pc' ? value * 12 * 25.4 / 72 : value * perUnit[m[2]]!;
+  }
+
+  final vu = absolute(a['vu.height']);
+  double? mm(String? text) {
+    if (absolute(text) case final v?) return v;
+    final m = RegExp(r'^\s*(\d+(?:\.\d+)?)\s*(vu)?\s*$').firstMatch(text ?? '');
+    return m == null || vu == null ? null : double.parse(m[1]!) * vu;
+  }
+
+  final width = mm(a['page.width']);
+  final height = mm(a['page.height']);
+  if (width == null || height == null || vu == null) return null;
+  if (width <= 0 || height <= 0 || vu <= 0) return null;
+  return PageSetup(
+    width: width,
+    height: height,
+    staffSpace: vu * 2,
+    marginTop: mm(a['page.topmar']) ?? 15,
+    marginBottom: mm(a['page.botmar']) ?? 15,
+    marginLeft: mm(a['page.leftmar']) ?? 15,
+    marginRight: mm(a['page.rightmar']) ?? 15,
+  );
+}
+
 class _MeiReader {
   final XmlNode score;
   final ScoreMetadata headMeta;
@@ -923,6 +963,7 @@ class _MeiReader {
         lyricist: headMeta.lyricist,
         copyright: headMeta.copyright,
         instrument: instrument == '' ? null : instrument,
+        pageSetup: scoreDef == null ? null : _meiPageSetup(scoreDef),
       ),
     );
   }
