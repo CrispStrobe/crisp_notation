@@ -28,6 +28,10 @@
 
 ### Changes
 
+- Read MEI beams stated on their notes (`@beam="i"` … `"m"` … `"t"`, the
+  outer level of `i1`/`i2`) as beam groups, as a `<beam>` element is. A
+  `<beam form="mixed">` stays a plain stated beam: the model has no
+  feathering that both widens and narrows.
 - Read and write the MEI page setup: `<scoreDef>` `page.width`,
   `page.height`, the four `page.*mar` margins and `vu.height` (half a staff
   space) fill `ScoreMetadata.pageSetup`, so CLI PDFs of an MEI file use its

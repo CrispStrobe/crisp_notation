@@ -1400,6 +1400,28 @@ class _MeiReader {
       // inside a quintuplet). The walk used to read one level only, and the
       // notes of an inner tuplet were silently dropped from the bar.
       var beamDepth = 0;
+      // A beam stated on its notes (`@beam="i"` … `"m"` … `"t"`) rather than
+      // by a `<beam>` element: the outermost level (`i1`, or a bare `i`)
+      // opens and closes the group.
+      String? attributeBeam;
+      void beamMark(XmlNode node) {
+        final marks =
+            node.attributes['beam']?.trim().split(RegExp(r'\s+')) ?? const [];
+        final mark = marks.firstWhere((m) => RegExp(r'^[imt]1?$').hasMatch(m),
+            orElse: () => '');
+        if (mark.isEmpty || beamDepth > 0 || elements.isEmpty) return;
+        final id = elements.last.id;
+        if (id == null || elements.last is! NoteElement) return;
+        if (mark[0] == 'i') {
+          attributeBeam = id;
+        } else if (mark[0] == 't') {
+          if (attributeBeam case final start? when start != id) {
+            _addBeam(node, start, id);
+          }
+          attributeBeam = null;
+        }
+      }
+
       void walk(Iterable<XmlNode> nodes) {
         for (final node in _unwrapEditorial(nodes)) {
           switch (node.name) {
@@ -1464,6 +1486,7 @@ class _MeiReader {
             case 'chord':
             case 'tabGrp':
               addPrincipal(node);
+              beamMark(node);
             case 'rest':
             case 'mRest':
             case 'space': // MEI's invisible rest

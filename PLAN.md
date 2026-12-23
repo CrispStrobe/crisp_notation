@@ -62,8 +62,6 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B3 tail** — MEI `@beam="i|m|t"` note attributes; `@form="mixed"`.
-  `[cheap]`
 - **B4 Repeat tail** — a volta that is also an inner repeat start. (A
   counted repeat with endings already round-trips in MEI, Humdrum and
   LilyPond when the endings name their passes, e.g. `1., 2.` and `3.`;
