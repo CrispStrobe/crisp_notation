@@ -2112,6 +2112,15 @@ List<Lyric> _alignVerse(String line, Iterable<String> noteOrder, int verse) {
     if (tokens[ti] == '|') continue; // skip to the next bar
     final tok = tokens[ti++];
     if (tok == '*' || tok.isEmpty) continue; // skip this note
+    // `_` holds the previous syllable over this note: a melisma, drawn
+    // with an extender line after a word's last syllable.
+    if (tok == '_') {
+      if (lyrics.lastOrNull case final held? when !held.hyphenToNext) {
+        lyrics.last = Lyric(held.elementId, held.text,
+            extender: true, verse: verse, elidesToNext: held.elidesToNext);
+      }
+      continue;
+    }
     // A trailing `-` is the syllable-break marker only when it is not itself
     // escaped — an odd number of backslashes before it means it is literal.
     var slashes = 0;
@@ -2150,6 +2159,13 @@ Iterable<String> _splitSyllables(String line) sync* {
       buf.write('-');
       yield buf.toString();
       buf.clear();
+    } else if (c == '_') {
+      // A hold: `ing_` is `ing` and then `_`, as a space would part them.
+      if (buf.isNotEmpty) {
+        yield buf.toString();
+        buf.clear();
+      }
+      yield '_';
     } else if (c == '|') {
       if (buf.isNotEmpty) {
         yield buf.toString();

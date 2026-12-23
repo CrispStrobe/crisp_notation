@@ -381,7 +381,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
             Articulation.unstress ||
             Articulation.softAccent ||
             Articulation.doubleTongue ||
-            Articulation.tripleTongue =>
+            Articulation.tripleTongue ||
+            Articulation.harmonic =>
               '',
           });
         }
@@ -470,6 +471,8 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
         if (l.verse == verse) l.elementId: l,
     };
     final tokens = <String>[];
+    // After a syllable with an extender, the unsung notes hold it (`_`).
+    var holding = false;
     for (final (m, measure) in score.measures.indexed) {
       for (final (i, e) in measure.elements.indexed) {
         if (e is! NoteElement) continue; // rests take no syllable
@@ -498,8 +501,9 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
                 .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
                 .replaceAll(' ', '~');
         final syllable = l == null || text.isEmpty
-            ? '*'
+            ? (holding ? '_' : '*')
             : text + (l.hyphenToNext ? '-' : '');
+        if (l != null && text.isNotEmpty) holding = l.extender;
         tokens.add(syllable);
         tokens.addAll(List.filled(lyricContinuations[(m, i)] ?? 0, '*'));
       }

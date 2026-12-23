@@ -372,6 +372,82 @@ w:Mar- y had a lit- tle lamb whose fleece was white as snow.
     });
   });
 
+  group('fidelity: hand-written public-domain tunes', () {
+    // Encoded by hand for this corpus: "Amazing Grace" (the tune New
+    // Britain, 1829, words John Newton, 1779) and "Old Hundredth" (Genevan
+    // Psalter, 1551) in a two-voice setting made for these tests.
+    const grace = r'''
+X:1
+T:Amazing Grace
+C:Trad. (New Britain), words John Newton
+M:3/4
+L:1/8
+K:G
+D2 | G4 (BG) | B4 A2 | G4 E2 | D4 D2 | G4 (BG) | B4 A2 | d6 | d4 B2 |
+w: A-maz-ing_ grace, how sweet the sound that saved a_ wretch like me!_ I
+d3 B (dB) | G4 D2 | E3 G (GE) | D4 D2 | G4 (BG) | B4 A2 | G6 | G4 |]
+w: once was lost,_ but now am found,_ _ _ was blind, but_ now I see._
+''';
+    const hundredth = r'''
+X:2
+T:Old Hundredth
+C:Genevan Psalter, 1551
+M:4/4
+L:1/4
+K:G
+V:1 clef=treble name="Melody"
+V:2 clef=bass name="Bass"
+[V:1] G4 | G F E D | G A B2 | B B B A | G c B2 |
+[V:2] G,4 | E, D, C, B,, | E, D, G,2 | G, G, G, D, | E, C, G,,2 |
+[V:1] A G F E | D2 G2 | G A B G | A2 G2 |]
+[V:2] F, G, D, C, | D,2 G,,2 | E, D, G, E, | D,2 G,,2 |]
+''';
+
+    test('Amazing Grace: pickup, slurs and held syllables', () {
+      final s = scoreFromAbc(grace);
+      expect(s.measures.first.pickup, isTrue);
+      expect(s.measures, hasLength(17));
+      expect(s.keySignature.fifths, 1);
+      expect(s.slurs, hasLength(5));
+      expect(s.lyrics, hasLength(28));
+      // `ing_`: the syllable is held over the slur's second note.
+      final ing = s.lyrics.firstWhere((l) => l.text == 'ing');
+      expect(ing.extender, isTrue);
+      expect(s.lyrics.firstWhere((l) => l.text == 'grace,').extender, isFalse);
+      // Every bar but the pickup and the last is full; the two make one.
+      final abc = scoreToAbc(s);
+      expect(scoreToAbc(scoreFromAbc(abc)), abc);
+      expect(scoreFromAbc(abc).lyrics, s.lyrics);
+    });
+
+    test('Old Hundredth: two staves, their clefs and names', () {
+      final doc = multiPartScoreFromAbc(hundredth);
+      expect(doc.parts, hasLength(2));
+      expect(doc.parts.map((p) => p.clef), [Clef.treble, Clef.bass]);
+      expect(doc.parts.map((p) => p.metadata.instrument), ['Melody', 'Bass']);
+      expect(doc.parts.every((p) => p.measures.length == 9), isTrue);
+      final abc = multiPartScoreToAbc(doc);
+      expect(multiPartScoreToAbc(multiPartScoreFromAbc(abc)), abc);
+      // What sounds when, and at what pitch.
+      List<String> played(Score s) {
+        final pitches = {
+          for (final m in s.measures)
+            for (final e in m.elements.whereType<NoteElement>())
+              e.id: e.pitches,
+        };
+        return [
+          for (final n in playbackTimeline(s))
+            if (!n.isRest) '${n.start}+${n.duration}:${pitches[n.elementId]}',
+        ];
+      }
+
+      final back = multiPartScoreFromAbc(abc);
+      for (var i = 0; i < 2; i++) {
+        expect(played(back.parts[i]), played(doc.parts[i]));
+      }
+    });
+  });
+
   group('ABC round-trip (score → abc → score)', () {
     void roundTrips(String abc) {
       final src = scoreFromAbc(abc);
