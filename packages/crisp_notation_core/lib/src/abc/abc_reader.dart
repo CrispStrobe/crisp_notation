@@ -1456,6 +1456,17 @@ class _AbcBody {
         (style == BarlineStyle.normal || style == BarlineStyle.none)) {
       return;
     }
+    // A bar line straight after another (`…|` then `:|2` on the next line, or
+    // `| ||`, `|] [|`) restyles the bar it follows rather than closing an
+    // empty one; a key, text or mark stated between them waits for the next.
+    if (empty && !_nextStartRepeat && _nextVolta == null) {
+      final last = measures.last;
+      measures[measures.length - 1] = last.copyWith(
+        endRepeat: last.endRepeat || endRepeat,
+        barline: last.barline == BarlineStyle.normal ? style : last.barline,
+      );
+      return;
+    }
     // Voice 1 is the first overlay (or the live recs if there was no `&`);
     // voices 2–4 follow. The model holds up to four voices per measure.
     final voices = [..._overlayRecs, _recs];

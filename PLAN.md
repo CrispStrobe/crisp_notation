@@ -62,8 +62,11 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### B. Interchange
 
-- **B5 ABC tail** — grow the fidelity corpus (Amazing Grace, multi-staff).
-  `[cheap]`
+- **B5 ABC tail** — grow the committed fidelity corpus (Amazing Grace,
+  multi-staff). A local sweep of 10,000 third-party tunes (a robustness
+  control, not shippable) reads, writes and plays all of them the same;
+  4 still write differently a second time, all from unbalanced slurs or a
+  restated key in the source. `[cheap]`
 - **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
   share only part of a bar; slurs/dynamics in in-accord parts; multi-staff
   (grand staff) output; line and page format rules. `[mid]`

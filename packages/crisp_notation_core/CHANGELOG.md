@@ -28,6 +28,12 @@
 
 ### Changes
 
+- ABC: a bar line straight after another (a line ending `|` and the next
+  starting `:|2`, `| ||`, `|] [|`) closes one bar instead of adding an
+  empty bar that shifted the endings after it; and a repeat start is
+  written onto the bar line before it (`||:`, `:|:`), where `||` + `|:`
+  read back as `|||:` and lost the double bar. Over 10,000 third-party
+  tunes every one now plays the same after a round trip.
 - A second ending that opens a repeat of its own (`|:[2 … :|`) plays on the
   second pass and then repeats (playback skipped it), and ABC no longer
   stretches that ending to the inner repeat's `:|`.

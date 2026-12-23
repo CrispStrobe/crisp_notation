@@ -229,7 +229,13 @@ void _writeVoice(StringBuffer b, Score score, Fraction unit,
       // As many colons as the section's closing `:|` (`|::` … `::|`).
       final close = score.measures.skip(m).where((x) => x.endRepeat);
       final times = close.isEmpty ? 2 : (close.first.repeatTimes ?? 2);
-      body.write('|${':' * (times - 1)}');
+      // The bar line just written takes the colons (`||:`, `:|:`): a bar
+      // line of its own beside it would read as one, `|` + `|:` as `||:`.
+      final before = m == 0 ? null : _barlineToken(score.measures[m - 1]);
+      final joins = m % 4 != 0 &&
+          measure.sectionLabel == null &&
+          (before == '|' || before == '||' || before!.endsWith(':|'));
+      body.write('${joins ? '' : '|'}${':' * (times - 1)}');
     }
     // An ending: `[1,2` names its passes, `["text"` carries a label. The
     // reader runs an ending on over plain bars only up to a `:|`, so it is
