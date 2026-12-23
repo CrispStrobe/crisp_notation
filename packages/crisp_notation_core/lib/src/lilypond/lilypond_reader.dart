@@ -9,6 +9,7 @@ import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
 import '../smufl/glyph_names.dart';
+import '../smufl/smufl_codepoints.dart';
 import '../theory/chord_name.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
@@ -124,6 +125,10 @@ LyNoteLanguage? _languageNamed(String name) =>
   String spell(String token) {
     seen.add(current);
     if (!rewrite || current == LyNoteLanguage.nederlands) return token;
+    // A sign of its own (`fes#E302`) rides after the respelt name.
+    if (RegExp(r'#[0-9A-F]+$').firstMatch(token) case final sign?) {
+      return '${spell(token.substring(0, sign.start))}${sign[0]}';
+    }
     final r = readerFor(current);
     if (!r._pitchPattern.hasMatch(r._expand(token))) return token;
     final p = r._parsePitch(token);
@@ -4240,7 +4245,7 @@ class _LilyPondReader {
     // The parser admits every language's note names; one that is not a note
     // in THIS file's language (a solfège `la` in a Dutch file) is not a note
     // at all. Read as one, it became a spurious C.
-    if (!_pitchPattern.hasMatch(_expand(note.pitch))) return;
+    if (!_isPitch(note.pitch)) return;
     if (note.duration != null) {
       _currentDur = _runningDuration(note.duration!);
     }
@@ -5398,7 +5403,11 @@ class _LilyPondReader {
     if (alter < -2 || alter > 2 || p.microtone != null) {
       return Pitch.fromMidi(p.midiNumber + semis);
     }
-    return Pitch(step, alter: alter, octave: octave);
+    return Pitch(step,
+        alter: alter,
+        octave: octave,
+        cents: p.cents,
+        accidentalGlyph: p.accidentalGlyph);
   }
 
   Pitch _applyRelative(Pitch p) {
@@ -5423,7 +5432,13 @@ class _LilyPondReader {
     // So p.octave - 3 is the explicit shift.
     octave += (p.octave - 3);
 
-    final result = Pitch(p.step, alter: p.alter, octave: octave);
+    // A quarter tone, a fine offset and a sign of its own go with the note.
+    final result = Pitch(p.step,
+        alter: p.alter,
+        octave: octave,
+        microtone: p.microtone,
+        cents: p.cents,
+        accidentalGlyph: p.accidentalGlyph);
     _relativeBase = result; // update for next note
     return result;
   }
@@ -5536,7 +5551,80 @@ class _LilyPondReader {
     }
   }
 
+  /// Whether [text] is a pitch in this file's language, or one in the
+  /// parser's own spellings ([_parsePitch]).
+  bool _isPitch(String text) {
+    final bare = text.replaceFirst(RegExp(r'#[0-9A-F]+$'), '');
+    return RegExp(r"^[a-g][',]*@-?\d+$").hasMatch(bare) ||
+        _pitchPattern.hasMatch(_expand(bare));
+  }
+
+  /// The parser's spelling of a pitch's own accidental sign (`c'#E262`, a
+  /// `\tweak Accidental.text … \char ##xE262`) and of a Scheme pitch
+  /// (`c'@14`, `$(ly:make-pitch 0 0 7/100)`, its alteration in cents): the
+  /// sign stands for an accidental when it is a standard or quarter-tone
+  /// one, and is the pitch's own [Pitch.accidentalGlyph] otherwise.
   Pitch _parsePitch(String pStr) {
+    final sign = RegExp(r'#([0-9A-F]+)$').firstMatch(pStr);
+    final glyph = sign == null
+        ? null
+        : _smuflNames[String.fromCharCode(int.parse(sign[1]!, radix: 16))];
+    final text = sign == null ? pStr : pStr.substring(0, sign.start);
+    final scheme = RegExp(r"^([a-g])([',]*)@(-?\d+)$").firstMatch(text);
+    if (scheme != null) {
+      final step = Step.values.byName(scheme[1]!);
+      final marks = scheme[2]!;
+      final ups = "'".allMatches(marks).length;
+      final octave = 3 + ups - (marks.length - ups);
+      final total = int.parse(scheme[3]!);
+      final microtone = MicrotonalAccidental.values
+          .where((m) => m.defaultGlyph == glyph)
+          .firstOrNull;
+      if (microtone != null) {
+        return Pitch(step,
+            octave: octave,
+            microtone: microtone,
+            cents: (total - microtone.cents).clamp(-100, 100));
+      }
+      final shown = _standardAlters[glyph];
+      final alter = shown ?? ((total / 100).round().clamp(-2, 2));
+      return Pitch(step,
+          alter: alter,
+          octave: octave,
+          cents: (total - alter * 100).clamp(-100, 100),
+          accidentalGlyph: shown == null ? glyph : null);
+    }
+    final p = _parseNamedPitch(text);
+    final standard = _standardAlters[glyph] == p.alter && p.microtone == null;
+    if (glyph == null || standard || glyph == p.microtone?.defaultGlyph) {
+      return p;
+    }
+    return Pitch(p.step,
+        alter: p.alter,
+        octave: p.octave,
+        microtone: p.microtone,
+        accidentalGlyph: glyph);
+  }
+
+  /// SMuFL glyph names by their character (the first name for a shared one).
+  static final Map<String, String> _smuflNames = () {
+    final names = <String, String>{};
+    for (final MapEntry(:key, :value) in smuflCodepoints.entries) {
+      names.putIfAbsent(value, () => key);
+    }
+    return names;
+  }();
+
+  /// The standard accidental signs and the alteration each shows.
+  static const _standardAlters = {
+    'accidentalDoubleFlat': -2,
+    'accidentalFlat': -1,
+    'accidentalNatural': 0,
+    'accidentalSharp': 1,
+    'accidentalDoubleSharp': 2,
+  };
+
+  Pitch _parseNamedPitch(String pStr) {
     final m = _pitchPattern.firstMatch(_expand(pStr));
     if (m == null) return const Pitch(Step.c);
 

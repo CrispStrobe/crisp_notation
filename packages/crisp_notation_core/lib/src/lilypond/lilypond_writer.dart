@@ -11,6 +11,7 @@ import '../model/measure.dart';
 import '../model/score.dart';
 import '../model/slur_levels.dart';
 import '../smufl/glyph_names.dart';
+import '../smufl/smufl_codepoints.dart';
 import '../theory/clef.dart';
 import '../theory/duration.dart';
 import '../theory/fraction.dart';
@@ -1014,13 +1015,13 @@ String _element(MusicElement element, Map<String, String> slurStarts,
     final pitch = note.pitches.single;
     final tie = note.tiesPitchToNext(pitch) ? '~' : '';
     return '$pre$waitOn$arpDir$cueTweak$headTweak$grace'
-        '${_pitch(pitch)}$forced'
+        '${_notePitch(pitch, forced)}'
         '${_dur(note.duration)}$trem$noteMarks$tie$slur$extra$waitOff';
   }
   final tie = note.tieToNext ? '~' : '';
   final inner = note.pitches.map((p) {
     final pitchTie = !note.tieToNext && note.tiedPitches.contains(p) ? '~' : '';
-    return '${_pitch(p)}$forced$pitchTie';
+    return '${_notePitch(p, forced)}$pitchTie';
   }).join(' ');
   return '$pre$waitOn$arpDir$cueTweak$headTweak$grace<$inner>'
       '${_dur(note.duration)}$trem$noteMarks$tie$slur$extra$waitOff';
@@ -1031,7 +1032,8 @@ String _grace(NoteElement note) {
   // `~` on a grace tied into the principal (NoteElement.graceTiesToMain).
   final notes = [
     for (var g = 0; g < note.graceNotes.length; g++)
-      '${_pitch(note.graceNotes[g])}8${note.graceTiesInto(g) ? '~' : ''}',
+      '${_notePitch(note.graceNotes[g], '')}8'
+          '${note.graceTiesInto(g) ? '~' : ''}',
   ].join(' ');
   final cmd = note.graceStyle == GraceStyle.appoggiatura
       ? '\\appoggiatura'
@@ -1104,6 +1106,33 @@ String _pitch(Pitch pitch) {
     null => accid[pitch.alter],
   };
   return '${pitch.step.name}$suffix$marks';
+}
+
+/// [pitch] as a note's pitch, with [forced] (`!` or nothing) after it. A
+/// fine offset ([Pitch.cents]) is a Scheme pitch, `$(ly:make-pitch 0 0
+/// 7/100)`, its alteration in whole tones. A pitch with one, or with a sign
+/// of its own ([Pitch.accidentalGlyph]), has its accidental drawn as that
+/// SMuFL sign (the standard or quarter-tone one for a bare offset), which
+/// needs a SMuFL font named Bravura where the file is engraved.
+String _notePitch(Pitch pitch, String forced) {
+  final glyph = pitch.accidentalGlyph ??
+      pitch.microtone?.defaultGlyph ??
+      SmuflGlyph.accidentalFor(pitch.alter);
+  final code = smuflCodepoints[glyph]?.runes.first;
+  if ((pitch.cents == 0 && pitch.accidentalGlyph == null) || code == null) {
+    return '${_pitch(pitch)}$forced';
+  }
+  final hex = code.toRadixString(16).toUpperCase();
+  final sign = '\\tweak Accidental.stencil #ly:text-interface::print '
+      '\\tweak Accidental.text \\markup '
+      '\\override #\'(font-name . "Bravura") \\char ##x$hex ';
+  if (pitch.cents == 0) return '$sign${_pitch(pitch)}!';
+  final cents = pitch.alter * 100 + pitch.centsOffset;
+  final whole = cents.gcd(200);
+  final alteration =
+      whole == 200 ? '${cents ~/ 200}' : '${cents ~/ whole}/${200 ~/ whole}';
+  return '$sign\$(ly:make-pitch ${pitch.octave - 4} ${pitch.step.index} '
+      '$alteration)!';
 }
 
 /// A whole-note fraction as a single LilyPond duration, or null if it is not

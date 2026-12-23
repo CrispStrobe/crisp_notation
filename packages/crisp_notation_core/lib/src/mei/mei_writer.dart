@@ -1525,9 +1525,12 @@ String _pitchAttrs(Pitch pitch, bool? showAccidental) {
   // A sign of its own is an `<accid>` child ([_accidChild]); a quarter tone
   // is always written.
   final shown = pitch.accidentalGlyph == null &&
-      (pitch.microtone != null || showAccidental == true);
+      (pitch.microtone != null || pitch.cents != 0 || showAccidental == true);
   final accid = shown ? ' accid="$written"' : '';
-  return 'pname="${pitch.step.name}" oct="${pitch.octave}"$accidGes$accid';
+  // MEI has no attribute for a fine offset; a `cents:N` type carries it.
+  final cents = pitch.cents == 0 ? '' : ' type="cents:${pitch.cents}"';
+  return 'pname="${pitch.step.name}" oct="${pitch.octave}"'
+      '$accidGes$accid$cents';
 }
 
 /// An `<accid>` naming the SMuFL sign [pitch] is drawn with (a Sagittal or

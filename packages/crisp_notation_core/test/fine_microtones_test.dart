@@ -32,6 +32,11 @@ Score scoreOf(List<Pitch> pitches) {
   ]);
 }
 
+List<Pitch> pitchesOf(Score score) => [
+      for (final m in score.measures)
+        for (final e in m.elements.whereType<NoteElement>()) ...e.pitches,
+    ];
+
 void main() {
   setUpAll(() {
     final source = File('../crisp_notation/assets/smufl/bravura_metadata.json')
@@ -138,6 +143,63 @@ void main() {
     });
   });
 
+  group('MEI', () {
+    test('cents ride on a cents:N type, with the sign as an <accid>', () {
+      final score = scoreOf([
+        const Pitch(Step.c, cents: -14),
+        const Pitch(Step.d,
+            microtone: MicrotonalAccidental.halfSharp, cents: 6),
+        _commaDown,
+      ]);
+      final mei = scoreToMei(score);
+      expect(mei, contains('type="cents:-14"'));
+      expect(pitchesOf(scoreFromMei(mei)), pitchesOf(score));
+    });
+  });
+
+  group('LilyPond', () {
+    final score = scoreOf([
+      const Pitch(Step.c, octave: 5, cents: -14),
+      const Pitch(Step.d, alter: -1, cents: 20),
+      const Pitch(Step.e, microtone: MicrotonalAccidental.halfFlat, cents: 10),
+      const Pitch(Step.f, alter: 1, accidentalGlyph: 'accSagittal5CommaUp'),
+    ]);
+
+    test('cents are a Scheme pitch, the sign a markup of its own', () {
+      final ly = scoreToLilyPond(score);
+      expect(ly, contains(r'$(ly:make-pitch 1 0 -7/100)!4'));
+      expect(ly, contains(r'$(ly:make-pitch 0 1 -2/5)!4'));
+      // The sign drawn: a natural for a bare offset, the Sagittal one here.
+      expect(ly, contains(r'\char ##xE261 $(ly:make-pitch 1 0'));
+      expect(ly, contains(r"\char ##xE302 fis'!4"));
+      expect(pitchesOf(scoreFromLilyPond(ly)), pitchesOf(score));
+    });
+
+    test('in a chord, under relative octaves', () {
+      final s = scoreFromLilyPond(r'''\relative c' { c4
+  <\tweak Accidental.text \markup \char ##xE302 $(ly:make-pitch -1 2 -11/100)! g>4
+  cih4 d4 }''');
+      final [_, chord, quarter, _] = s.measures.first.elements;
+      expect((chord as NoteElement).pitches, [
+        const Pitch(Step.e, cents: -22, accidentalGlyph: 'accSagittal5CommaUp'),
+        const Pitch(Step.g),
+      ]);
+      // A quarter tone was respelt plain by \relative.
+      expect((quarter as NoteElement).pitches.single,
+          const Pitch(Step.c, microtone: MicrotonalAccidental.halfSharp));
+    });
+
+    test("a chord tone's tweak value is no pitch", () {
+      final chord =
+          scoreFromLilyPond(r"{ <c' \tweak NoteHead.style #'cross e'>1 }")
+              .measures
+              .first
+              .elements
+              .single as NoteElement;
+      expect(chord.pitches, [const Pitch(Step.c), const Pitch(Step.e)]);
+    });
+  });
+
   group('MIDI', () {
     bool hasBend(List<int> bytes, int value) {
       final lsb = value & 0x7F, msb = value >> 7;
@@ -170,11 +232,6 @@ void main() {
   });
 
   group('MIDI import', () {
-    List<Pitch> pitchesOf(Score score) => [
-          for (final m in score.measures)
-            for (final e in m.elements.whereType<NoteElement>()) ...e.pitches,
-        ];
-
     test('a bend before a note reads back as its cents', () {
       final score = scoreOf([
         const Pitch(Step.c, cents: -14),

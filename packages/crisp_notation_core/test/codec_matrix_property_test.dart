@@ -12,7 +12,7 @@
 //   bar; MuseScore has no short or tick bar; Humdrum has no dashed bar; ABC
 //   has no heavy, dashed, short or tick bar.
 // - dynamics with words and placement, and quarter-tone accidentals: MusicXML,
-//   MEI, MuseScore and LilyPond. Fine cents only in MusicXML and MuseScore.
+//   MEI, MuseScore and LilyPond, which carry fine cents too.
 // - rhythm: triplets, quintuplets, dotted rhythms, grace notes and ties
 //   (across barlines too) in every codec.
 // - chord symbols in every codec, except the kinds LilyPond's chord mode has
@@ -260,7 +260,7 @@ String _barlineSignature(Score s) => [
 
 const _dynamicWords = ['poco', 'sub.', 'più', 'meno', 'espress.', 'dolce'];
 const _dynamicLevels = ['p', 'pp', 'f', 'ff', 'mf', 'mp', 'sfz', 'fp'];
-const _centsCarriers = {'MusicXML', 'MuseScore'};
+const _centsCarriers = {'MusicXML', 'MuseScore', 'MEI', 'LilyPond'};
 
 Score _dynamicsAndPitch(Random r, String codec) {
   final base = _bars(1, 'c5:q d5 e5 f5 | g5:q a5 b5 c6');

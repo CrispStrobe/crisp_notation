@@ -2712,12 +2712,20 @@ class _MeiReader {
     final glyph = auth == null || auth.toLowerCase() == 'smufl'
         ? child?.attributes['glyph.name']
         : null;
+    // A fine offset, which MEI has no attribute for: a `cents:N` type.
+    final cents = RegExp(r'(?:^|\s)cents:(-?\d+)(?:\s|$)')
+        .firstMatch(note.attributes['type'] ?? '')?[1];
+    final offset = (int.tryParse(cents ?? '') ?? 0).clamp(-100, 100);
     if (_accidMicrotones[accid] case final microtone?) {
       return Pitch(step,
-          octave: oct, microtone: microtone, accidentalGlyph: glyph);
+          octave: oct,
+          microtone: microtone,
+          cents: offset,
+          accidentalGlyph: glyph);
     }
     final alter = accid == null ? 0 : (_accidAlters[accid] ?? 0);
-    return Pitch(step, alter: alter, octave: oct, accidentalGlyph: glyph);
+    return Pitch(step,
+        alter: alter, octave: oct, cents: offset, accidentalGlyph: glyph);
   }
 
   NoteDuration _durationFrom(XmlNode node) {

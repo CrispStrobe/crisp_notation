@@ -28,6 +28,16 @@
 
 ### Changes
 
+- Fine microtones in MEI and LilyPond. MEI has no attribute for a cents
+  offset, so `Pitch.cents` rides on the note's `@type` as `cents:N`. LilyPond
+  writes it as a Scheme pitch, `$(ly:make-pitch 0 0 7/100)`, and both read
+  it back. A pitch's own sign (`Pitch.accidentalGlyph`) is written to
+  LilyPond as `\tweak Accidental.text \markup … \char ##xE302`, a Bravura
+  character, and read from it. LilyPond warns that it has no glyph of its
+  own for such an alteration, but still engraves it and plays its bend.
+- LilyPond: `\relative` and `\transpose` keep a pitch's quarter tone,
+  cents and sign (`\relative` dropped a quarter tone); a `\tweak` inside a
+  chord (`<c' \tweak NoteHead.style #'cross e'>`) no longer adds a C.
 - MusicXML: wedges, octave shifts, glissandos, trill lines and portamentos
   are numbered like slurs, by what is open where each starts (by list
   position, a long hairpin and the sixth one after it shared a number and

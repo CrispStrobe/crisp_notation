@@ -36,6 +36,8 @@ class LilyPondParser {
   LyNode? _parseNode() {
     final token = _peek();
 
+    if (_readAccidentalTweak()) return _parseNode();
+
     if (token.kind == TokenKind.command) {
       _advance();
       if (token.value == 'score') {
@@ -284,6 +286,11 @@ class LilyPondParser {
         return LyAssignment(token.value, val ?? LyWord(''));
       }
 
+      if (_schemePitch(token.value) case final pitch?) {
+        _advance();
+        return _schemeNote(pitch);
+      }
+
       // `d8cis`: a duration ends a note, so LilyPond reads the letters after
       // it as the next note. Kept as one word it matched no note at all and
       // both notes vanished, with every bar after them a beat short.
@@ -494,6 +501,91 @@ class LilyPondParser {
     return _parseNode();
   }
 
+  /// The SMuFL code point (hex) a `\tweak Accidental.text \markup …
+  /// \char ##xE262` draws the next pitch's accidental with, waiting for that
+  /// pitch.
+  String? _pendingSign;
+
+  /// Takes a `\tweak Accidental.stencil …` or `\tweak Accidental.text …`
+  /// at the cursor, keeping the sign the text draws in [_pendingSign]. False,
+  /// and nothing taken, for any other token.
+  bool _readAccidentalTweak() {
+    final t = _peek();
+    if (t.kind != TokenKind.command || t.value != 'tweak') return false;
+    final property = _peek(1).value;
+    if (property == 'Accidental.stencil') {
+      _advance(3);
+      return true;
+    }
+    if (property != 'Accidental.text') return false;
+    for (var k = 2; k < 10 && _peek(k).kind != TokenKind.eof; k++) {
+      final sign = RegExp(r'^##x([0-9A-Fa-f]+)$').firstMatch(_peek(k).value);
+      if (sign != null) {
+        _pendingSign = sign[1]!.toUpperCase();
+        _advance(k + 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// [pitch] carrying the [_pendingSign] as `#E262`, which is then used up.
+  String _signed(String pitch) {
+    final sign = _pendingSign;
+    _pendingSign = null;
+    return sign == null ? pitch : '$pitch#$sign';
+  }
+
+  static const _schemeAlterations = {
+    'NATURAL': 0,
+    'SHARP': 100,
+    'FLAT': -100,
+    'DOUBLE-SHARP': 200,
+    'DOUBLE-FLAT': -200,
+    'SEMI-SHARP': 50,
+    'SEMI-FLAT': -50,
+    'THREE-Q-SHARP': 150,
+    'THREE-Q-FLAT': -150,
+  };
+
+  /// A Scheme pitch, `$(ly:make-pitch 0 0 7/100)` (octave, step, alteration
+  /// in whole tones), as `c'@14`: its note name and octave marks, then its
+  /// whole alteration in cents. Null for any other word.
+  static String? _schemePitch(String word) {
+    final m = RegExp(r'^[#$]\(ly:make-pitch\s+(-?\d+)\s+([0-6])'
+            r'(?:\s+(-?\d+)(?:/(\d+))?|\s+([A-Z-]+))?\s*\)$')
+        .firstMatch(word);
+    if (m == null) return null;
+    final octave = int.parse(m[1]!);
+    final int cents;
+    if (m[5] case final name?) {
+      cents = _schemeAlterations[name] ?? 0;
+    } else {
+      final den = int.parse(m[4] ?? '1');
+      cents = den == 0 ? 0 : (int.parse(m[3] ?? '0') * 200 / den).round();
+    }
+    final marks = octave >= 0 ? "'" * (octave + 1) : ',' * (-1 - octave);
+    return '${'cdefgab'[int.parse(m[2]!)]}$marks@$cents';
+  }
+
+  /// A note on a Scheme [pitch], with what follows it: `!8.`.
+  LyNode _schemeNote(String pitch) {
+    final scripts = <String>[];
+    String? duration;
+    final next = _peek();
+    final m =
+        RegExp(r'^([!?]?)(\d+\.*(?:\*\d+(?:/\d+)?)?)?$').firstMatch(next.value);
+    if (next.kind == TokenKind.word && next.value.isNotEmpty && m != null) {
+      if (m[1]!.isNotEmpty) scripts.add(m[1]!);
+      duration = m[2];
+      _advance();
+    }
+    _parseDurationAndScripts((dur) {
+      duration ??= dur;
+    }, scripts);
+    return LyNote(_signed(pitch), duration, scripts);
+  }
+
   /// Between two pitches written together in a chord: after an octave mark
   /// or a forced/cautionary accidental, before the next note name.
   static final _pitchJoin = RegExp(r"(?<=[,'!?])(?=[a-z])");
@@ -528,8 +620,24 @@ class LilyPondParser {
         _advance(2);
         continue;
       }
+      if (_readAccidentalTweak()) continue;
+      // Any other `\tweak Grob.property #value`: neither is a pitch.
+      if (t.kind == TokenKind.command &&
+          t.value == 'tweak' &&
+          _peek(1).value.contains('.')) {
+        _advance(_peek(2).value.startsWith('#') ? 3 : 2);
+        continue;
+      }
       if (t.kind == TokenKind.symbol && t.value == '~' && pitches.isNotEmpty) {
         tiedPitchIndices.add(pitches.length - 1);
+      } else if (t.kind == TokenKind.word && _schemePitch(t.value) != null) {
+        pitches.add(_signed(_schemePitch(t.value)!));
+      } else if (t.kind == TokenKind.word &&
+          (t.value == '!' || t.value == '?') &&
+          pitches.isNotEmpty) {
+        // `<$(ly:make-pitch 0 0 7/100)! e'>`: a forced accidental after a
+        // Scheme pitch stands apart from it.
+        pitches.last += t.value;
       } else if (t.kind == TokenKind.word) {
         // `<b,g>`: LilyPond needs no space after an octave mark or a forced
         // accidental, so one word can hold two pitches. Read as one, `b,g`
@@ -539,8 +647,14 @@ class LilyPondParser {
         // chord tone (`<a\RH #1>`, a right-hand finger) is a word too, and
         // read as a pitch it added a C to the chord. (Other words stay: a
         // figured-bass `<6 4>` is read from them.)
-        pitches
-            .addAll(t.value.split(_pitchJoin).where((p) => !p.startsWith('#')));
+        final named = t.value.startsWith('#')
+            ? const <String>[]
+            : t.value.split(_pitchJoin);
+        if (named.isNotEmpty) {
+          pitches
+            ..add(_signed(named.first))
+            ..addAll(named.skip(1));
+        }
       }
       _advance();
     }
@@ -554,12 +668,13 @@ class LilyPondParser {
     // mark and carry it as a chord-level script, the way a single note carries
     // its own.
     for (var i = 0; i < pitches.length; i++) {
-      final v = pitches[i];
-      // Only on a note name: a figure (`6!`, `_!`) keeps its natural.
-      if ((v.endsWith('!') || v.endsWith('?')) &&
-          RegExp('^[a-zé]').hasMatch(v)) {
-        pitches[i] = v.substring(0, v.length - 1);
-        scripts.add(v[v.length - 1]);
+      // Only on a note name: a figure (`6!`, `_!`) keeps its natural. A
+      // sign the pitch is drawn with (`#E262`) stays at the end.
+      final m =
+          RegExp(r'^([a-zé].*?)([!?])(#[0-9A-F]+)?$').firstMatch(pitches[i]);
+      if (m != null) {
+        pitches[i] = '${m[1]}${m[3] ?? ''}';
+        scripts.add(m[2]!);
       }
     }
     _parseDurationAndScripts((dur) {
@@ -672,7 +787,7 @@ class LilyPondParser {
         duration ??= dur;
       }, scripts);
 
-      return LyNote(pitch, duration, scripts);
+      return LyNote(_signed(pitch), duration, scripts);
     }
 
     return LyWord(word);
