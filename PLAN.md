@@ -58,8 +58,8 @@ maintainer decision · `[blocked]` on something outside this repo.
   control, not shippable) reads, writes and plays all of them the same;
   4 still write differently a second time, all from unbalanced slurs or a
   restated key in the source. `[cheap]`
-- **B6 Braille tail** — page format (page numbers, running heads), and
-  part-measure in-accord for three or more voices or a stretch that splits
+- **B6 Braille tail** — print page numbers and continuation of a bar
+  across pages, and part-measure in-accord for three or more voices or a stretch that splits
   a note. `[mid]`
 - **B7 Worded dynamics tail** — a golden and gallery scene (on the Mac);
   check a written `.mscx` with `other-dynamics` opens in MuseScore. ABC has

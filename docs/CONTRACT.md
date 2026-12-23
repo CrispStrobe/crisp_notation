@@ -122,7 +122,9 @@ voice 1's notes, is a part-measure in-accord: `⠨⠅` around the stretch and
 staves as parallels (`⠨⠜` right hand over `⠸⠜` left), section by section
 or, with `barOverBar`, each left-hand bar in its right-hand bar's column,
 and `multiPartToBraille` uses it for every braced pair; `brailleLines` sets
-braille in lines of a given width, breaking between bars.
+braille in lines of a given width, breaking between bars, and
+`braillePages` on pages whose top line carries a centred running head and
+the page number, parted by form feeds.
 Braille export marks the ties in voice 1 of each staff. When a pitch
 reattacks in both chords, each sustained pitch gets its own tie sign.
 The octave interval uses dots 3 and 6. A unison with the written note uses

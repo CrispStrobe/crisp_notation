@@ -876,6 +876,37 @@ String brailleLines(String braille, {int width = 40, int runoverIndent = 2}) {
   return out.join('\n');
 }
 
+/// [braille] set on pages of [linesPerPage] lines, each [width] cells wide
+/// (see [brailleLines]): each page's top line carries the [runningHead]
+/// (uncontracted, centred), when given, and the braille page number (the
+/// number sign and its digits) at the right margin; the music fills the
+/// lines below. Pages are parted by a form feed (`\f`), as embossers
+/// expect.
+String braillePages(String braille,
+    {int width = 40, int linesPerPage = 25, String? runningHead}) {
+  if (linesPerPage < 2) {
+    throw ArgumentError.value(
+        linesPerPage, 'linesPerPage', 'must be 2 or more');
+  }
+  final lines = brailleLines(braille, width: width).split('\n');
+  final head = runningHead == null ? '' : _uncontractedCells(runningHead);
+  final pages = <String>[];
+  for (var start = 0, page = 1;
+      start < lines.length;
+      start += linesPerPage - 1, page++) {
+    final number = '$_numberSign${_upperDigits(page)}';
+    // The head, centred, gives way to the page number.
+    final room = width - number.length - 1;
+    final title = head.length > room ? head.substring(0, room) : head;
+    final left =
+        ((width - title.length) / 2).floor().clamp(0, room - title.length);
+    final top = '${' ' * left}$title'.padRight(width - number.length) + number;
+    final end = min(start + linesPerPage - 1, lines.length);
+    pages.add([top, ...lines.sublist(start, end)].join('\n'));
+  }
+  return pages.join('\n\f');
+}
+
 const _rightHand = '⠨⠜';
 const _leftHand = '⠸⠜';
 

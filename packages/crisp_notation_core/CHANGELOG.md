@@ -63,7 +63,8 @@
   voices 2–4 in their in-accord parts; `grandStaffToBraille`, keyboard
   parallels of the right hand over the left (section by section, or bar
   over bar with `barOverBar`), which `multiPartToBraille` now uses for a
-  braced pair; and `brailleLines`, which sets braille in lines of a width
+  braced pair; `braillePages`, which sets it on numbered pages with a
+  running head; and `brailleLines`, which sets braille in lines of a width
   (40 cells by default), breaking between bars and dividing an over-long
   bar with the music hyphen.
 - Cutaway staves: `MultiPartScore.cutawayParts` / `StaffSystem.cutawayStaves`

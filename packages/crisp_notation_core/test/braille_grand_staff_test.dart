@@ -95,4 +95,32 @@ void main() {
       }
     });
   });
+
+  group('braillePages', () {
+    final music = List.filled(30, '⠁⠃⠉ ⠙⠑⠋').join('\n');
+
+    test('numbers each page at the right of its top line', () {
+      final pages = braillePages(music, linesPerPage: 10).split('\n\f');
+      expect(pages, hasLength(4)); // 9 music lines a page, 30 lines
+      for (final (i, page) in pages.indexed) {
+        final lines = page.split('\n');
+        expect(lines.first, endsWith(i == 0 ? '⠼⠁' : '⠼${'⠁⠃⠉⠙'[i]}'));
+        expect(lines.first.length, 40);
+        expect(lines.length, i < 3 ? 10 : 4);
+      }
+    });
+
+    test('centres the running head on every page', () {
+      final top = braillePages(music, linesPerPage: 10, runningHead: 'abc')
+          .split('\n')
+          .first;
+      expect(top.trim(), startsWith('⠁⠃⠉'));
+      final left = top.indexOf('⠁');
+      expect(left, inInclusiveRange(17, 19));
+    });
+
+    test('a page needs a line for its music', () {
+      expect(() => braillePages(music, linesPerPage: 1), throwsArgumentError);
+    });
+  });
 }
