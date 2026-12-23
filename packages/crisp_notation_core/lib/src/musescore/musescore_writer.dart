@@ -769,7 +769,10 @@ class _MscxWriter {
       out.writeln('          <KeySig><concertKey>${key.fifths}</concertKey>'
           '</KeySig>');
     }
-    final time = index == 0 ? score.timeSignature : measure.timeChange;
+    // A first bar's own meter is the opening one.
+    final time = index == 0
+        ? measure.timeChange ?? score.timeSignature
+        : measure.timeChange;
     if (time != null) {
       // MuseScore's TimeSigType: 1 = common (C), 2 = alla breve (¢), absent
       // = plain numerals. Measured in the corpus — 644 `4/4 subtype=1` and

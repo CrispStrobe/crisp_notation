@@ -170,8 +170,10 @@ String scoreToKern(Score score) {
   lines.add('*clef${_clefCodes[score.clef]}');
   if (meta.instrument != null) lines.add('*I"${_oneLine(meta.instrument!)}');
   lines.add('*k[${kernKeyContent(score.keySignature)}]');
-  if (score.timeSignature != null) {
-    lines.addAll(_meterLines(score.timeSignature!));
+  // A first bar's own meter is the opening one.
+  final opening = score.measures.firstOrNull?.timeChange ?? score.timeSignature;
+  if (opening != null) {
+    lines.addAll(_meterLines(opening));
   }
   if (score.tempo != null) lines.add(_mmLine(score.tempo!));
   final sections = _kernSections(score.measures);
@@ -523,8 +525,9 @@ void _kernWithExtraSpines(List<String> lines, Score score,
     lines.add(across('*I"${_oneLine(meta.instrument!)}', '*'));
   }
   lines.add(across('*k[${kernKeyContent(score.keySignature)}]', '*'));
-  if (score.timeSignature != null) {
-    for (final l in _meterLines(score.timeSignature!)) {
+  final opening = score.measures.firstOrNull?.timeChange ?? score.timeSignature;
+  if (opening != null) {
+    for (final l in _meterLines(opening)) {
       lines.add(across(l, '*'));
     }
   }

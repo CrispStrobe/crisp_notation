@@ -46,7 +46,8 @@ signs; a seeded codec-matrix property test; second endings that open a
 repeat of their own; ABC bar lines back to back read as one bar and repeat
 starts written onto the bar line before them; Humdrum mid-bar clefs beside
 parallel spines and after tuplets; mid-bar clefs after tuplets and nested
-tuplets over the same notes in every codec. See
+tuplets over the same notes in every codec; LilyPond slurs after commands,
+Scheme-string instrument names and a first bar's own meter. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

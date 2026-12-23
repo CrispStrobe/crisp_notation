@@ -276,6 +276,10 @@ class LilyPondParser {
       final next = _peek(1);
       if (next.kind == TokenKind.symbol && next.value == '=') {
         _advance(2);
+        // `#"Guitar I"` is a Scheme string: the value is the string, not `#`.
+        if (_peek(0).value == '#' && _peek(1).kind == TokenKind.string) {
+          _advance();
+        }
         final val = _parseNextExpression();
         return LyAssignment(token.value, val ?? LyWord(''));
       }
@@ -380,7 +384,14 @@ class LilyPondParser {
         continue;
       }
       final node = _parseNode();
-      if (node case LyWord(value: '~') when _tieBack(list)) continue;
+      if (node case LyWord(value: '~') when _scriptBack(list, '~')) continue;
+      // A slur after a command (`e4\fermata)`, `c4\trill(`) is the note's
+      // too — but not the bracket of a phrasing slur, `\(`.
+      if (node case LyWord(value: final v && ('(' || ')'))
+          when list.lastOrNull is! LyWord ||
+              (list.last as LyWord).value != r'\') {
+        if (_scriptBack(list, v)) continue;
+      }
       if (node != null) list.add(node);
     }
     return list;
@@ -440,16 +451,17 @@ class LilyPondParser {
   /// A command ends a note's own scripts, so the `~` after `\p` was left a
   /// word of its own that nothing read: the tie was lost and the held note
   /// struck again. Whether it ties is decided by the note, so the `~` goes
-  /// back onto it. False when no note is there to take it.
-  bool _tieBack(List<LyNode> list) {
+  /// back onto it. False when no note is there to take it. A slur's `(` or
+  /// `)` after a command goes back the same way.
+  bool _scriptBack(List<LyNode> list, String script) {
     for (var j = list.length - 1; j >= 0; j--) {
       switch (list[j]) {
         case LyNote(:final pitch, :final duration, :final scripts):
-          list[j] = LyNote(pitch, duration, [...scripts, '~']);
+          list[j] = LyNote(pitch, duration, [...scripts, script]);
           return true;
         case final LyChord chord:
           list[j] = LyChord(
-              chord.pitches, chord.duration, [...chord.scripts, '~'],
+              chord.pitches, chord.duration, [...chord.scripts, script],
               tiedPitchIndices: chord.tiedPitchIndices);
           return true;
         // Dynamics, `\fermata`, `\(`, a direction's text or markup.

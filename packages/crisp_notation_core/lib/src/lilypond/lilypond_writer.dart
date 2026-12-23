@@ -448,8 +448,10 @@ String _staffBlock(Score score, {String? nameOverride}) {
         octave: sounding.octave + (t.down ? -t.octaves : t.octaves));
     body.write('\\transposition ${_pitch(sounding)} ');
   }
-  if (score.timeSignature != null) {
-    body.write('${_time(score.timeSignature!)} ');
+  // A first bar's own meter is the opening one.
+  final opening = score.measures.firstOrNull?.timeChange ?? score.timeSignature;
+  if (opening != null) {
+    body.write('${_time(opening)} ');
   }
   final openingTempo =
       score.measures.firstOrNull?.tempoChange == null ? score.tempo : null;
@@ -472,9 +474,9 @@ String _staffBlock(Score score, {String? nameOverride}) {
   var openVolta = false;
   // The bar length currently in force, so `Timing.measureLength` is emitted
   // only when it CHANGES.
-  var runningLength = score.timeSignature == null
+  var runningLength = opening == null
       ? Fraction(4, 4)
-      : Fraction(score.timeSignature!.beats, score.timeSignature!.beatUnit);
+      : Fraction(opening.beats, opening.beatUnit);
   for (var m = 0; m < score.measures.length; m++) {
     final measure = score.measures[m];
     if (counted[m] case (_, final times)) {
