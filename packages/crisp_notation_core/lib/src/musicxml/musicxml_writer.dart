@@ -893,15 +893,7 @@ class _PartWriter {
   /// slurs could collide: ~300 corpus files lost slurs on a MusicXML round
   /// trip.
   late final Map<String, List<(String, int, String)>> _slurMarksById = () {
-    final order = <String, int>{};
-    var position = 0;
-    for (final m in score.measures) {
-      for (final voice in [m.elements, m.voice2, m.voice3, m.voice4]) {
-        for (final e in voice) {
-          if (e.id != null) order[e.id!] = position++;
-        }
-      }
-    }
+    final order = _noteOrder;
     // (position, phase, slur): at one note, phase 0 stops slurs opened
     // earlier, phase 1 starts slurs, phase 2 stops a slur opened right here.
     final events = <(int, int, int)>[];
@@ -946,24 +938,97 @@ class _PartWriter {
     }
     return marks;
   }();
+
+  /// Every element id, in the order this writer emits notes (measure by
+  /// measure, voice 1 then 2, 3, 4).
+  late final Map<String, int> _noteOrder = () {
+    final order = <String, int>{};
+    var position = 0;
+    for (final m in score.measures) {
+      for (final voice in [m.elements, m.voice2, m.voice3, m.voice4]) {
+        for (final e in voice) {
+          if (e.id != null) order[e.id!] = position++;
+        }
+      }
+    }
+    return order;
+  }();
+
+  /// The `number` of each span (start id, end id), allocated like a slur's
+  /// (see [_slurMarksById]): the lowest number not held by a span still open
+  /// where it starts. By list position (`i % 6 + 1`) a long hairpin and the
+  /// sixth one after it shared a number, and the second read back over the
+  /// first.
+  ///
+  /// A `<direction>` span (wedge, octave shift) starts before its note and
+  /// stops after it, so at one note its starts come first ([startsFirst]):
+  /// a hairpin ending where the next begins must not hand it its number.
+  List<int> _spanNumbers(List<(String, String)> spans,
+      {bool startsFirst = false}) {
+    final numbers = [for (var i = 0; i < spans.length; i++) i % 16 + 1];
+    final events = <(int, int, int)>[];
+    for (var i = 0; i < spans.length; i++) {
+      final a = _noteOrder[spans[i].$1];
+      final b = _noteOrder[spans[i].$2];
+      if (a == null || b == null) continue;
+      events
+        ..add((a, 1, i))
+        ..add((b, b == a || startsFirst ? 2 : 0, i));
+    }
+    events.sort((x, y) => x.$1 != y.$1
+        ? x.$1.compareTo(y.$1)
+        : x.$2 != y.$2
+            ? x.$2.compareTo(y.$2)
+            : x.$3.compareTo(y.$3));
+    final open = <int>{};
+    for (final (_, phase, i) in events) {
+      if (phase == 1) {
+        var n = 1;
+        while (n <= 16 && open.contains(n)) {
+          n++;
+        }
+        if (n <= 16) {
+          numbers[i] = n;
+          open.add(n);
+        }
+      } else {
+        open.remove(numbers[i]);
+      }
+    }
+    return numbers;
+  }
+
+  late final List<int> _hairpinNumbers = _spanNumbers(
+      [for (final h in score.hairpins) (h.startId, h.endId)],
+      startsFirst: true);
+  late final List<int> _ottavaNumbers = _spanNumbers(
+      [for (final o in score.ottavas) (o.startId, o.endId)],
+      startsFirst: true);
+  late final List<int> _glissNumbers =
+      _spanNumbers([for (final g in score.glissandos) (g.startId, g.endId)]);
+  late final List<int> _trillNumbers = _spanNumbers(
+      [for (final t in score.trillExtensions) (t.startId, t.endId)]);
+  late final List<int> _portNumbers =
+      _spanNumbers([for (final p in score.portamentos) (p.startId, p.endId)]);
+
   late final Map<String, String> _glissStartsById = {
     for (var i = 0; i < score.glissandos.length; i++)
-      score.glissandos[i].startId: '${i % 6 + 1}',
+      score.glissandos[i].startId: '${_glissNumbers[i]}',
   };
   late final Map<String, (String, int?)> _trillStartsById = {
     for (var i = 0; i < score.trillExtensions.length; i++)
       score.trillExtensions[i].startId: (
-        '${i % 6 + 1}',
+        '${_trillNumbers[i]}',
         score.trillExtensions[i].auxiliaryAlter
       ),
   };
   late final Map<String, String> _trillStopsById = {
     for (var i = 0; i < score.trillExtensions.length; i++)
-      score.trillExtensions[i].endId: '${i % 6 + 1}',
+      score.trillExtensions[i].endId: '${_trillNumbers[i]}',
   };
   late final Map<String, String> _glissStopsById = {
     for (var i = 0; i < score.glissandos.length; i++)
-      score.glissandos[i].endId: '${i % 6 + 1}',
+      score.glissandos[i].endId: '${_glissNumbers[i]}',
   };
   // ⚠️ `<glissando>` and `<slide>` are DIFFERENT MusicXML elements, and the
   // model has both concepts. A glissando used to be written as `<slide>`,
@@ -972,11 +1037,11 @@ class _PartWriter {
   late final Set<String> _cueIds = score.cueNoteIds.toSet();
   late final Map<String, String> _portStartsById = {
     for (var i = 0; i < score.portamentos.length; i++)
-      score.portamentos[i].startId: '${i % 6 + 1}',
+      score.portamentos[i].startId: '${_portNumbers[i]}',
   };
   late final Map<String, String> _portStopsById = {
     for (var i = 0; i < score.portamentos.length; i++)
-      score.portamentos[i].endId: '${i % 6 + 1}',
+      score.portamentos[i].endId: '${_portNumbers[i]}',
   };
 
   void write() {
@@ -1333,7 +1398,7 @@ class _PartWriter {
                 : 'diminuendo';
             final placement = hairpin.above ? ' placement="above"' : '';
             out.writeln('      <direction$placement><direction-type>'
-                '<wedge type="$type" number="${i % 6 + 1}"/>'
+                '<wedge type="$type" number="${_hairpinNumbers[i]}"/>'
                 '</direction-type><voice>$voice</voice></direction>');
           }
         }
@@ -1342,7 +1407,7 @@ class _PartWriter {
           if (ottava.startId == id) {
             out.writeln('      <direction><direction-type>'
                 '<octave-shift type="${ottava.down ? 'up' : 'down'}" '
-                'size="8" number="${i % 6 + 1}"/>'
+                'size="8" number="${_ottavaNumbers[i]}"/>'
                 '</direction-type><voice>$voice</voice></direction>');
           }
         }
@@ -1534,14 +1599,14 @@ class _PartWriter {
         for (var i = 0; i < score.hairpins.length; i++) {
           if (score.hairpins[i].endId == id) {
             out.writeln('      <direction><direction-type>'
-                '<wedge type="stop" number="${i % 6 + 1}"/>'
+                '<wedge type="stop" number="${_hairpinNumbers[i]}"/>'
                 '</direction-type><voice>$voice</voice></direction>');
           }
         }
         for (var i = 0; i < score.ottavas.length; i++) {
           if (score.ottavas[i].endId == id) {
             out.writeln('      <direction><direction-type>'
-                '<octave-shift type="stop" size="8" number="${i % 6 + 1}"/>'
+                '<octave-shift type="stop" size="8" number="${_ottavaNumbers[i]}"/>'
                 '</direction-type><voice>$voice</voice></direction>');
           }
         }
@@ -1762,7 +1827,10 @@ class _PartWriter {
     final out = StringBuffer();
     for (final verse in byVerse.keys.toList()..sort()) {
       final syllables = byVerse[verse]!;
-      final syllabic = syllables.first.hyphenToNext ? 'begin' : 'single';
+      // The group's hyphen leads on from it: the reader gives it to the last
+      // syllable, but two lyrics of one verse on a note may carry it on any.
+      final syllabic =
+          syllables.any((l) => l.hyphenToNext) ? 'begin' : 'single';
       final extend = syllables.last.extender ? '<extend/>' : '';
       out.write('<lyric number="$verse"><syllabic>$syllabic</syllabic>');
       for (var i = 0; i < syllables.length; i++) {

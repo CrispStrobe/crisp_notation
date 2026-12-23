@@ -28,6 +28,10 @@
 
 ### Changes
 
+- MusicXML: wedges, octave shifts, glissandos, trill lines and portamentos
+  are numbered like slurs, by what is open where each starts (by list
+  position, a long hairpin and the sixth one after it shared a number and
+  one was lost); an elision group's hyphen survives a second round trip.
 - LilyPond: a slur bracket after a command (`e4\fermata)`, `c4\trill(`,
   `e4\fermata\=1)`) is the note's, where the slur was lost; `instrumentName = #"…"` reads the
   string (it read `#`), and a lone staff's instrument name is read (only
