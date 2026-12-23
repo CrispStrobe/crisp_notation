@@ -194,6 +194,7 @@ String scoreToKern(Score score) {
   // sub-spine; `dup` builds the tab-joined columns.
   if (multiVoice) {
     String dup(String x) => List.filled(voiceCount, x).join('\t');
+    final spans = _KernSpans(score);
     // Split 1 → voiceCount, one voice per line (splitting the last sub-spine),
     // so the columns stay in voice order (v1, v2, …).
     lines.add('*^'); // 1 → 2
@@ -221,8 +222,8 @@ String scoreToKern(Score score) {
         lines.add(dup('=!|:'));
       }
       lines.addAll(_marksFor(measure, voiceCount - 1, sections.labels[m]));
-      lines.addAll(
-          _multiVoiceRows(score.measures, m, voiceCount, slurStarts, slurEnds));
+      lines.addAll(_multiVoiceRows(
+          score.measures, m, voiceCount, slurStarts, slurEnds, spans));
     }
     final lastEnd = score.measures.isNotEmpty && score.measures.last.endRepeat;
     lines.add(dup(lastEnd ? '=:|!' : _closingBar(score)));
@@ -438,20 +439,7 @@ void _kernWithExtraSpines(
     for (final MapEntry(key: id, value: parts) in dynParts.entries)
       id: parts.join(' '),
   };
-  // Ottavas (`*8va` … `*X8va`, `*8ba` … `*X8ba`; notes at sounding pitch) and
-  // pedals (`*ped`, then `*Xped` before the note the release is under) as
-  // interpretation rows; glissandos as `H` … `h` on their notes.
-  final ottavaStarts = {for (final o in score.ottavas) o.startId: o.down};
-  final ottavaEnds = {for (final o in score.ottavas) o.endId: o.down};
-  final pedalStarts = {for (final p in score.pedals) p.startId};
-  final pedalEnds = {for (final p in score.pedals) p.endId};
-  final glissMarks = <String, String>{};
-  for (final g in score.glissandos) {
-    glissMarks[g.endId] = '${glissMarks[g.endId] ?? ''}h';
-  }
-  for (final g in score.glissandos) {
-    glissMarks[g.startId] = '${glissMarks[g.startId] ?? ''}H';
-  }
+  final spans = _KernSpans(score);
   // Harmony rides a `**mxhm` spine, Humdrum's MusicXML-harmony representation.
   // Its tokens are chord LABELS, so they go out through the shared canonical
   // formatter — the same text ABC and MEI carry.
@@ -557,21 +545,18 @@ void _kernWithExtraSpines(
       final tok = _token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
           slurEnd: slurEnds[element.id] ?? '',
-          gliss: glissMarks[element.id] ?? '');
+          gliss: spans.gliss[element.id] ?? '');
       // A local comment line carries the SAME token in every spine — it is a
       // full record, not a cell — so the parallel spines get `!` too.
       for (final text in annById[element.id] ?? const <String>[]) {
         lines.add(across(_localComment(text), '!'));
       }
-      final id = element.id;
-      if (pedalEnds.contains(id)) lines.add(across('*Xped', '*'));
-      if (pedalStarts.contains(id)) lines.add(across('*ped', '*'));
-      if (ottavaStarts[id] case final down?) {
-        lines.add(across(down ? '*8ba' : '*8va', '*'));
+      for (final row in spans.before(element.id)) {
+        lines.add(across(row, '*'));
       }
       lines.add(dataRow(tok, element is NoteElement ? element.id : null));
-      if (ottavaEnds[id] case final down?) {
-        lines.add(across(down ? '*X8ba' : '*X8va', '*'));
+      for (final row in spans.after(element.id)) {
+        lines.add(across(row, '*'));
       }
     }
   }
@@ -581,12 +566,55 @@ void _kernWithExtraSpines(
   lines.add(across('*-', '*-'));
 }
 
+/// Ottavas (`*8va` … `*X8va`, `*8ba` … `*X8ba`; notes at sounding pitch) and
+/// pedals (`*ped`, then `*Xped` before the note the release is under) as
+/// interpretation rows; glissandos as `H` … `h` on their notes.
+class _KernSpans {
+  final Map<String, bool> _ottavaStarts;
+  final Map<String, bool> _ottavaEnds;
+  final Set<String> _pedalStarts;
+  final Set<String> _pedalEnds;
+
+  /// The glissando signifiers each note carries.
+  final Map<String, String> gliss = {};
+
+  _KernSpans(Score score)
+      : _ottavaStarts = {for (final o in score.ottavas) o.startId: o.down},
+        _ottavaEnds = {for (final o in score.ottavas) o.endId: o.down},
+        _pedalStarts = {for (final p in score.pedals) p.startId},
+        _pedalEnds = {for (final p in score.pedals) p.endId} {
+    for (final g in score.glissandos) {
+      gliss[g.endId] = '${gliss[g.endId] ?? ''}h';
+    }
+    for (final g in score.glissandos) {
+      gliss[g.startId] = '${gliss[g.startId] ?? ''}H';
+    }
+  }
+
+  /// The interpretations to write before the record holding [id].
+  List<String> before(String? id) => [
+        if (_pedalEnds.contains(id)) '*Xped',
+        if (_pedalStarts.contains(id)) '*ped',
+        if (_ottavaStarts[id] case final down?) down ? '*8ba' : '*8va',
+      ];
+
+  /// The interpretations to write after the record holding [id].
+  List<String> after(String? id) => [
+        if (_ottavaEnds[id] case final down?) down ? '*X8ba' : '*X8va',
+      ];
+}
+
 /// Data rows for one measure as tab-separated voices, time-merged
 /// so a token appears in a sub-spine only where a note/rest starts, and a null
 /// token (`.`) marks where that voice is sustaining across the other's event.
 /// Absent voices use rests aligned to voice 1.
-List<String> _multiVoiceRows(List<Measure> measures, int bar, int voiceCount,
-    Map<String, String> slurStarts, Map<String, String> slurEnds) {
+List<String> _multiVoiceRows(
+    List<Measure> measures,
+    int bar,
+    int voiceCount,
+    Map<String, String> slurStarts,
+    Map<String, String> slurEnds,
+    _KernSpans spans) {
   final measure = measures[bar];
 
   // (onset, token) pairs for a voice. Both the reciprocal written into the
@@ -598,6 +626,8 @@ List<String> _multiVoiceRows(List<Measure> measures, int bar, int voiceCount,
   // `.` in every other spine. This path emitted none at all while the
   // single-voice path did, so any multi-voice score lost every grace note.
   final gracesAt = <int, Map<Fraction, List<String>>>{};
+  // The element ids starting at each onset, for the span interpretations.
+  final idsAt = <Fraction, List<String>>{};
   List<({Fraction at, String tok})> events(int voiceIndex) {
     final voice = measure.voiceAt(voiceIndex);
     var t = Fraction(0, 1);
@@ -610,8 +640,11 @@ List<String> _multiVoiceRows(List<Measure> measures, int bar, int voiceCount,
       out.add((
         at: t,
         tok: _token(measures, bar, voiceIndex, i,
-            slurStart: slurStarts[e.id] ?? '', slurEnd: slurEnds[e.id] ?? '')
+            slurStart: slurStarts[e.id] ?? '',
+            slurEnd: slurEnds[e.id] ?? '',
+            gliss: spans.gliss[e.id] ?? '')
       ));
+      if (e.id case final id?) (idsAt[t] ??= []).add(id);
       t = t + measure.effectiveDurationAt(i, voice: voiceIndex);
     }
     return out;
@@ -676,10 +709,19 @@ List<String> _multiVoiceRows(List<Measure> measures, int bar, int voiceCount,
               : '.'
       ].join('\t'));
     }
+    // Span interpretations span every sub-spine, like a clef.
+    final ids = idsAt[t] ?? const <String>[];
+    String across(String x) => List.filled(voiceCount, x).join('\t');
+    for (final x in {for (final id in ids) ...spans.before(id)}) {
+      rows.add(across(x));
+    }
     rows.add(voices
         .map((v) =>
             v.firstWhere((e) => e.at == t, orElse: () => (at: t, tok: '.')).tok)
         .join('\t'));
+    for (final x in {for (final id in ids) ...spans.after(id)}) {
+      rows.add(across(x));
+    }
   }
   // A clef at the bar's END onset sits past every row above.
   for (final ic in pendingClefs) {

@@ -366,6 +366,8 @@ class _KernReader {
   var _pedalReleasePending = false;
   String? _openPedal;
   String? _openGliss;
+  // A glissando open in each inner voice (sub-spines 2-4).
+  final _openExtraGliss = List<String?>.filled(3, null);
   String? _lastNoteId;
   // Chord symbols gathered from the `**mxhm` spine.
   final _chordSymbols = <ChordSymbol>[];
@@ -684,10 +686,15 @@ class _KernReader {
                       _extraGraceStyles[v - 1];
               continue;
             }
-            _extraVoices[v - 1].add(_element(tv,
+            final inner = _element(tv,
                 graceNotes: List.of(_extraGraces[v - 1]),
                 graceStyle: _extraGraceStyles[v - 1],
-                graceTies: Set.of(_extraGraceTies[v - 1])));
+                graceTies: Set.of(_extraGraceTies[v - 1]));
+            _extraVoices[v - 1].add(inner);
+            if (inner case NoteElement(:final id?)) {
+              _openExtraGliss[v - 1] =
+                  _trackGliss(tv, id, _openExtraGliss[v - 1]);
+            }
             _extraGraces[v - 1].clear();
             _extraGraceTies[v - 1].clear();
             _extraGraceStyles[v - 1] = GraceStyle.acciaccatura;
@@ -755,12 +762,6 @@ class _KernReader {
   KeySignature _leadingKey = const KeySignature(0);
   TimeSignature? _leadingTime;
 
-  /// Records kern slur markers on [id].
-  ///
-  /// Each marker carries its own level in the number of leading `&`, so a note
-  /// closing one slur and opening another is unambiguous. ⚠️ CLOSES are taken
-  /// before OPENS, so a shared boundary note ends the running slur rather than
-  /// starting one that immediately closes.
   /// Opens and closes the spans that wait on the next note [id]: an ottava
   /// or pedal an interpretation announced, a pedal release, and a glissando
   /// (`H` starts one, `h` ends it).
@@ -781,16 +782,28 @@ class _KernReader {
       _openPedal = id;
       _pedalPending = false;
     }
-    if (token.contains('h')) {
-      if (_openGliss case final start? when start != id) {
-        _glissandos.add(Glissando(start, id));
-      }
-      _openGliss = null;
-    }
-    if (token.contains('H')) _openGliss = id;
+    _openGliss = _trackGliss(token, id, _openGliss);
     _lastNoteId = id;
   }
 
+  /// Ends the glissando [open] on [id] at an `h`, and returns the one left
+  /// open after [token] (`H` starts one).
+  String? _trackGliss(String token, String id, String? open) {
+    if (token.contains('h')) {
+      if (open case final start? when start != id) {
+        _glissandos.add(Glissando(start, id));
+      }
+      open = null;
+    }
+    return token.contains('H') ? id : open;
+  }
+
+  /// Records kern slur markers on [id].
+  ///
+  /// Each marker carries its own level in the number of leading `&`, so a note
+  /// closing one slur and opening another is unambiguous. ⚠️ CLOSES are taken
+  /// before OPENS, so a shared boundary note ends the running slur rather than
+  /// starting one that immediately closes.
   void _trackSlur(String token, String? id) {
     if (id == null) return;
     for (final m in RegExp(r'(&*)\)').allMatches(token)) {

@@ -28,6 +28,9 @@
 
 ### Changes
 
+- Humdrum ottavas, pedals and glissandos in multi-voice scores: the
+  split-spine writer wrote none of them, and the reader took glissandos
+  on voice 1 only.
 - Read and write MEI repeat counts: a repeat played more than twice is its
   own `<section>`, listed once per pass in `<expansion plist>` (when the
   score has no endings). MEI export dropped the count.
