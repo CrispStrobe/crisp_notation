@@ -28,6 +28,10 @@
 
 ### Changes
 
+- MEI accidentals as `<accid>` children: a pitch's own SMuFL sign
+  (`Pitch.accidentalGlyph`, a Sagittal or HEJI sign) is written and read as
+  `<accid glyph.auth="smufl" glyph.name="…">`, and a plain `<accid
+  accid="s"/>` child now sets the pitch; it was read as a natural.
 - Read MEI beams stated on their notes (`@beam="i"` … `"m"` … `"t"`, the
   outer level of `i1`/`i2`) as beam groups, as a `<beam>` element is. A
   `<beam form="mixed">` stays a plain stated beam: the model has no

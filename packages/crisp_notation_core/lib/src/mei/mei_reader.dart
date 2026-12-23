@@ -2684,12 +2684,23 @@ class _MeiReader {
   static Pitch _pitchFrom(XmlNode note) {
     final step = Step.values.asNameMap()[note.attributes['pname']] ?? Step.c;
     final oct = int.tryParse(note.attributes['oct'] ?? '4') ?? 4;
-    final accid = note.attributes['accid.ges'] ?? note.attributes['accid'];
+    // The accidental may be an `<accid>` child instead of attributes, and a
+    // child can name the SMuFL sign drawn (`glyph.name`).
+    final child = note.children.where((c) => c.name == 'accid').firstOrNull;
+    final accid = note.attributes['accid.ges'] ??
+        note.attributes['accid'] ??
+        child?.attributes['accid.ges'] ??
+        child?.attributes['accid'];
+    final auth = child?.attributes['glyph.auth'];
+    final glyph = auth == null || auth.toLowerCase() == 'smufl'
+        ? child?.attributes['glyph.name']
+        : null;
     if (_accidMicrotones[accid] case final microtone?) {
-      return Pitch(step, octave: oct, microtone: microtone);
+      return Pitch(step,
+          octave: oct, microtone: microtone, accidentalGlyph: glyph);
     }
     final alter = accid == null ? 0 : (_accidAlters[accid] ?? 0);
-    return Pitch(step, alter: alter, octave: oct);
+    return Pitch(step, alter: alter, octave: oct, accidentalGlyph: glyph);
   }
 
   NoteDuration _durationFrom(XmlNode node) {

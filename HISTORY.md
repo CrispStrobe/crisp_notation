@@ -41,7 +41,8 @@ lines, ottavas, pedals and slides; Humdrum hairpins, ottavas, pedals and
 glissandos, repeat counts and barline styles; LilyPond figured-bass
 accidentals; ABC repeat counts, `[|` and lyric verses; LilyPond chords held for a
 `\breve`; MEI repeat counts through `<expansion>`; Humdrum spans, dynamics,
-lyrics and harmony in multi-voice scores; the MEI page setup and `@beam` attributes; a seeded codec-matrix property test. See
+lyrics and harmony in multi-voice scores; the MEI page setup, `@beam` attributes and `<accid>` children with SMuFL
+signs; a seeded codec-matrix property test. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

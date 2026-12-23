@@ -1320,24 +1320,28 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
             '$commonTie$artic$trem$lv$headAttr$cue$stem>');
         for (final pitch in element.pitches) {
           out.write('<note ${_pitchAttrs(pitch, element.showAccidental)}'
-              '${tiesOnNotes ? ties[pitch] : ''}/>');
+              '${tiesOnNotes ? ties[pitch] : ''}'
+              '${_closeNote(_accidChild(pitch))}');
         }
         for (final pitch in other.pitches) {
           out.write('<note staff="$otherStaffN" '
-              '${_pitchAttrs(pitch, other.showAccidental)}${otherTies[pitch]}/>');
+              '${_pitchAttrs(pitch, other.showAccidental)}${otherTies[pitch]}'
+              '${_closeNote(_accidChild(pitch))}');
         }
         out.write('$verses</chord>');
       } else if (element.pitches.length == 1) {
         final head = '<note$xmlId ${_durAttrs(element.duration)} '
             '${_pitchAttrs(element.pitches.single, element.showAccidental)}'
             '$commonTie$artic$trem$lv$headAttr$cue$stem';
-        out.write(verses.isEmpty ? '$head/>' : '$head>$verses</note>');
+        out.write(
+            '$head${_closeNote('${_accidChild(element.pitches.single)}$verses')}');
       } else {
         out.write('<chord$xmlId ${_durAttrs(element.duration)}'
             '$commonTie$artic$trem$lv$headAttr$cue$stem>');
         for (final pitch in element.pitches) {
           out.write('<note ${_pitchAttrs(pitch, element.showAccidental)}'
-              '${tiesOnNotes ? ties[pitch] : ''}/>');
+              '${tiesOnNotes ? ties[pitch] : ''}'
+              '${_closeNote(_accidChild(pitch))}');
         }
         out.write('$verses</chord>');
       }
@@ -1499,26 +1503,44 @@ String _articAttrs(Set<Articulation> articulations) {
   return '$artic$fermata';
 }
 
-String _pitchAttrs(Pitch pitch, bool? showAccidental) {
-  // A quarter tone sounds as a natural/sharp/flat raised or lowered by a
-  // quarter (`nu`, `nd`, `su`, `fd`) and is always written, with the
-  // Stein-Zimmermann sign it is drawn with.
-  if (pitch.microtone case final microtone?) {
-    final (ges, written) = switch (microtone) {
+/// The sounding (`accid.ges`) and written (`accid`) accidental codes of
+/// [pitch]. A quarter tone sounds as a natural/sharp/flat raised or lowered
+/// by a quarter (`nu`, `nd`, `su`, `fd`) and is written with the
+/// Stein-Zimmermann sign it is drawn with.
+(String?, String) _accidOf(Pitch pitch) => switch (pitch.microtone) {
       MicrotonalAccidental.halfSharp => ('nu', '1qs'),
       MicrotonalAccidental.halfFlat => ('nd', '1qf'),
       MicrotonalAccidental.sesquiSharp => ('su', '3qs'),
       MicrotonalAccidental.sesquiFlat => ('fd', '3qf'),
+      null => (
+          pitch.alter == 0 ? null : _accidCodes[pitch.alter],
+          _accidCodes[pitch.alter]!
+        ),
     };
-    return 'pname="${pitch.step.name}" oct="${pitch.octave}" '
-        'accid.ges="$ges" accid="$written"';
-  }
-  final accidGes =
-      pitch.alter == 0 ? '' : ' accid.ges="${_accidCodes[pitch.alter]}"';
-  final accid =
-      showAccidental == true ? ' accid="${_accidCodes[pitch.alter]}"' : '';
+
+String _pitchAttrs(Pitch pitch, bool? showAccidental) {
+  final (ges, written) = _accidOf(pitch);
+  final accidGes = ges == null ? '' : ' accid.ges="$ges"';
+  // A sign of its own is an `<accid>` child ([_accidChild]); a quarter tone
+  // is always written.
+  final shown = pitch.accidentalGlyph == null &&
+      (pitch.microtone != null || showAccidental == true);
+  final accid = shown ? ' accid="$written"' : '';
   return 'pname="${pitch.step.name}" oct="${pitch.octave}"$accidGes$accid';
 }
+
+/// An `<accid>` naming the SMuFL sign [pitch] is drawn with (a Sagittal or
+/// HEJI sign, [Pitch.accidentalGlyph]), or '' when it has none.
+String _accidChild(Pitch pitch) {
+  final glyph = pitch.accidentalGlyph;
+  if (glyph == null) return '';
+  return '<accid accid="${_accidOf(pitch).$2}" glyph.auth="smufl" '
+      'glyph.name="${_escape(glyph)}"/>';
+}
+
+/// A `<note>` closed after [children], or self-closed when there are none.
+String _closeNote(String children) =>
+    children.isEmpty ? '/>' : '>$children</note>';
 
 /// A page setup as `<scoreDef>` attributes, in millimetres; the staff size
 /// as `vu.height`, half a staff space.
