@@ -113,8 +113,15 @@ the chord length to tie every matching pitch, as in `[CE]2- [CE]2`.
 When an inline tempo splits an ABC chord, the intermediate fragments tie
 every pitch. The final fragment carries the chord's original ties.
 Braille export writes voices 2–4 of a bar after voice 1 as full-measure
-in-accord parts (`⠣⠜`), each with its own accidentals and an octave mark on
-its first note; marks such as slurs and dynamics stay with voice 1.
+in-accord parts (`⠣⠜`), each with its own accidentals, dynamics and slurs
+within the voice and an octave mark on its first note; hairpins and slurs
+between voices stay with voice 1. A second voice that sounds over only a
+stretch of the bar (hidden rests elsewhere), beginning and ending with
+voice 1's notes, is a part-measure in-accord: `⠨⠅` around the stretch and
+`⠐⠂` between its parts. `grandStaffToBraille` writes a keyboard part's two
+staves as section-by-section parallels (`⠨⠜` right hand over `⠸⠜` left),
+and `multiPartToBraille` uses it for every braced pair; `brailleLines` sets
+braille in lines of a given width, breaking between bars.
 Braille export marks the ties in voice 1 of each staff. When a pitch
 reattacks in both chords, each sustained pitch gets its own tie sign.
 The octave interval uses dots 3 and 6. A unison with the written note uses

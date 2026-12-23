@@ -4,8 +4,11 @@
 /// and measure separators. [multiPartToBraille] writes a section for each part.
 library;
 
+import 'dart:math' show min;
+
 import '../internal/volta.dart';
 import '../layout/multi_part.dart';
+import '../layout/staff_system.dart' show StaffBracketKind;
 import '../model/element.dart';
 import '../model/measure.dart';
 import '../model/score.dart';
@@ -29,16 +32,25 @@ import '../theory/time_signature.dart';
 /// key and time signatures print as a leading header. Octave signs cover
 /// octaves 0–8 and clamp outside that range.
 /// Written chord symbols appear on a companion line below their measure.
-String scoreToBraille(Score score) {
+String scoreToBraille(Score score) => _scoreBraille(score);
+
+/// [score]'s braille; without [header], no opening tempo, key or meter.
+String _scoreBraille(Score score, {bool header = true}) {
   final out = StringBuffer();
   final first = score.measures.firstOrNull;
   final initialTempo = _barlineTempo(first) ?? score.tempo;
-  final metronome = _metronomeCells(initialTempo);
-  var key = first?.keyChange ?? score.keySignature;
-  var meter = first?.timeChange ?? score.timeSignature;
-  final header = _keySignatureCells(key) +
-      (meter == null ? '' : _timeSignatureCells(meter));
-  out.write([metronome, header].where((part) => part.isNotEmpty).join(' '));
+  final metronome = header ? _metronomeCells(initialTempo) : '';
+  // Without a header, a first bar's own key or meter is a change, written
+  // with the bar.
+  var key =
+      header ? first?.keyChange ?? score.keySignature : score.keySignature;
+  var meter =
+      header ? first?.timeChange ?? score.timeSignature : score.timeSignature;
+  final signatures = !header
+      ? ''
+      : _keySignatureCells(key) +
+          (meter == null ? '' : _timeSignatureCells(meter));
+  out.write([metronome, signatures].where((part) => part.isNotEmpty).join(' '));
   var clef = score.clef;
   var readsUp = false; // direction indicated to the reader
   _ValueRange? valueRange;
@@ -68,6 +80,7 @@ String scoreToBraille(Score score) {
   final (trillStarts, trillEnds) = _trillMarks(score);
   final (slideStarts, slideEnds, slideBars) = _slideMarks(score);
   final (pedalDown, pedalUp, pedalChanges) = _pedalMarks(score);
+  final voiceSlurs = _voiceSlurs(score);
   var elementIndex = 0;
   var barNumber = score.measures.firstOrNull?.pickup == true ? 0 : 1;
   var followingChordLine = false;
@@ -153,7 +166,7 @@ String scoreToBraille(Score score) {
     }
     // Keep an inline signature separate from the music cells that follow.
     final signature = StringBuffer();
-    if (m > 0) {
+    if (m > 0 || !header) {
       if (measure.keyChange case final newKey?) {
         signature.write(_keyChangeCells(key, newKey));
         key = newKey;
@@ -218,8 +231,15 @@ String scoreToBraille(Score score) {
     }
     barNumber += restRun == null ? 1 : count!;
     final tupletMarks = _tupletMarks(measure);
+    final split = restRun == null ? _partMeasureSplit(measure) : null;
     for (var i = 0; i < elements.length; i++, elementIndex++) {
       final element = elements[i];
+      // A part-measure in-accord opens: the bar divides here.
+      if (split != null && i == split.from && i > 0) {
+        buffer.write(_measureDivisionSign);
+        previous = null;
+        afterWordSign = false;
+      }
       while (clefIndex < inlineClefs.length &&
           inlineClefs[clefIndex].$2.onset <= onset) {
         clef = inlineClefs[clefIndex++].$2.clef;
@@ -457,18 +477,37 @@ String scoreToBraille(Score score) {
         buffer.write(end);
         previous = null;
       }
+      // The second voice's share of the divided stretch, after the first's;
+      // then the bar goes on undivided.
+      if (split != null && i == split.to) {
+        final tuplets = _tupletMarks(measure, voice: 1);
+        buffer.write(_partInAccordSign);
+        buffer.write(_inAccordPart(
+            split.part,
+            {
+              for (final MapEntry(:key, :value) in tuplets.entries)
+                if (key >= split.partStart) key - split.partStart: value,
+            },
+            key,
+            ascending: readsUp,
+            dynamics: dynamics,
+            slurs: voiceSlurs));
+        if (i + 1 < elements.length) buffer.write(_measureDivisionSign);
+        previous = null;
+        afterWordSign = false;
+      }
     }
     writeTemposThrough(onset, followedByMusic: false);
     // Further voices follow the first as full-measure in-accord parts, each
     // after the in-accord sign; the next bar's first note restates its octave.
-    for (var v = 1; v < 4; v++) {
+    for (var v = split == null ? 1 : 2; v < 4; v++) {
       final part = measure.voiceAt(v);
       if (!part.any((e) => e is NoteElement || e is RestElement && !e.hidden)) {
         continue;
       }
       buffer.write(_inAccordSign);
       buffer.write(_inAccordPart(part, _tupletMarks(measure, voice: v), key,
-          ascending: readsUp));
+          ascending: readsUp, dynamics: dynamics, slurs: voiceSlurs));
       previous = null;
     }
     // A later clef may apply only to other voices within this bar.
@@ -503,13 +542,86 @@ String scoreToBraille(Score score) {
   return out.toString();
 }
 
+/// A bar whose second (and last) voice sounds over only a stretch of it,
+/// which the first voice's notes begin and end with: the first voice's
+/// first and last indices over the stretch, and the second voice's elements
+/// there (from its index [partStart]). Null for any other bar, which keeps
+/// full-measure in-accord.
+({int from, int to, int partStart, List<MusicElement> part})? _partMeasureSplit(
+    Measure measure) {
+  final lower = measure.voice2;
+  if (lower.isEmpty || measure.voice3.isNotEmpty || measure.voice4.isNotEmpty) {
+    return null;
+  }
+  bool silent(MusicElement e) => e is RestElement && e.hidden;
+  final first = lower.indexWhere((e) => !silent(e));
+  final last = lower.lastIndexWhere((e) => !silent(e));
+  if (first < 0) return null;
+  if (lower.sublist(first, last + 1).any(silent)) return null;
+  var t = Fraction.zero;
+  Fraction? a, b;
+  for (var i = 0; i < lower.length; i++) {
+    if (i == first) a = t;
+    t += measure.effectiveDurationAt(i, voice: 1);
+    if (i == last) b = t;
+  }
+  t = Fraction.zero;
+  int? from, to;
+  for (var i = 0; i < measure.elements.length; i++) {
+    if (t == a) from = i;
+    t += measure.effectiveDurationAt(i);
+    if (t == b) to = i;
+  }
+  if (from == null || to == null) return null;
+  if (from == 0 && to == measure.elements.length - 1) return null;
+  return (
+    from: from,
+    to: to,
+    partStart: first,
+    part: lower.sublist(first, last + 1),
+  );
+}
+
+/// The slurs within one of the further voices (2–4), as the cells after
+/// each note: `⠉` after every note of a short slur, a doubled `⠉⠉` after
+/// the first of four or more and `⠉` before the last.
+Map<String, String> _voiceSlurs(Score score) {
+  if (score.slurs.isEmpty) return const {};
+  final out = <String, String>{};
+  for (var v = 1; v < 4; v++) {
+    final ids = [
+      for (final m in score.measures)
+        for (final e in m.voiceAt(v))
+          if (e is NoteElement && e.id != null) e.id!,
+    ];
+    if (ids.isEmpty) continue;
+    final order = {for (final (i, id) in ids.indexed) id: i};
+    for (final slur in score.slurs) {
+      final start = order[slur.startId], end = order[slur.endId];
+      if (start == null || end == null || start >= end) continue;
+      if (end - start >= 4) {
+        out[ids[start]] = '⠉⠉';
+        out[ids[end - 1]] = '⠉';
+      } else {
+        for (var j = start; j < end; j++) {
+          out.putIfAbsent(ids[j], () => '⠉');
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /// The cells of one in-accord part: its notes, chords and rests with their
-/// values, accidentals, octave marks and ties. The part starts afresh: its
-/// first note carries an octave mark, a value sign is restated where needed,
-/// and accidentals hold only within the part.
+/// values, accidentals, octave marks, ties, slurs ([slurs]) and dynamics
+/// ([dynamics]). The part starts afresh: its first note carries an octave
+/// mark, a value sign is restated where needed, and accidentals hold only
+/// within the part.
 String _inAccordPart(
     List<MusicElement> elements, Map<int, String> tuplets, KeySignature key,
-    {required bool ascending}) {
+    {required bool ascending,
+    Map<String, List<DynamicLevel>> dynamics = const {},
+    Map<String, String> slurs = const {}}) {
   final out = StringBuffer();
   final accidentals = <int, int>{};
   Pitch? previous;
@@ -540,13 +652,19 @@ String _inAccordPart(
                 forced: element.showAccidental == true,
                 tiedFromPrevious: incomingTies.contains(pitch));
         final (_, ref) = ordered.first;
+        // A dynamic goes before its note, which then restates its octave.
+        final levels = dynamics[element.id] ?? const [];
+        for (final level in levels) {
+          out.write(_dynamicCells(level));
+        }
+        if (levels.isNotEmpty) previous = null;
         final octave =
             _needsOctaveMark(previous, ref) ? _octaveMark(ref.octave) : '';
         _writeMusicCells(
             out,
             '$tuplet$valueSign${accidentalFor(ref)}$octave'
             '${_noteCell(ref.step, base)}',
-            afterWordSign: false);
+            afterWordSign: levels.isNotEmpty);
         out.write(_augmentationDots(element.duration.dots));
         var previousTone = ref;
         for (final (index, (_, tone)) in ordered.skip(1).indexed) {
@@ -559,6 +677,7 @@ String _inAccordPart(
               _intervalSign((_diatonic(ref) - _diatonic(tone)).abs() % 7));
           previousTone = tone;
         }
+        out.write(slurs[element.id] ?? '');
         if (tied.length > 1) {
           out.write(_chordTie);
         } else if (tied.isNotEmpty) {
@@ -590,11 +709,18 @@ String _multiRestCells(int count) {
 /// line. A pragmatic sequential layout — every part is preserved, where the
 /// single-Score [scoreToBraille] kept only the first. [partNames] override the
 /// per-part heading (falls back to the part's instrument name, then `Part N`).
+///
+/// Two staves joined by a brace (a keyboard part) are one section, written
+/// in parallels by [grandStaffToBraille] under the upper staff's heading.
 String multiPartToBraille(MultiPartScore score, {List<String>? partNames}) {
   final parts = score.parts;
   if (parts.length <= 1) {
     return parts.isEmpty ? '' : scoreToBraille(parts.first);
   }
+  final keyboards = {
+    for (final b in score.brackets)
+      if (b.kind == StaffBracketKind.brace && b.last == b.first + 1) b.first,
+  };
   final buffer = StringBuffer();
   for (var i = 0; i < parts.length; i++) {
     if (i > 0) buffer.write('\n\n');
@@ -604,9 +730,112 @@ String multiPartToBraille(MultiPartScore score, {List<String>? partNames}) {
         ? partNames[i]
         : (parts[i].metadata.instrument ?? 'Part ${i + 1}');
     buffer.writeln(heading); // print line identifying the part
-    buffer.write(scoreToBraille(parts[i]));
+    if (keyboards.contains(i)) {
+      buffer.write(grandStaffToBraille(parts[i], parts[i + 1]));
+      i++;
+    } else {
+      buffer.write(scoreToBraille(parts[i]));
+    }
   }
   return buffer.toString();
+}
+
+/// A keyboard part's [upper] and [lower] staves in section-by-section
+/// format: the key and meter once, then parallels of [barsPerParallel]
+/// bars, each its bar number and the right hand (`⠨⠜`) on one line, the
+/// left hand (`⠸⠜`) on the next, a blank line between parallels. Each line
+/// restates its first note's octave. Both staves must have the same bars.
+String grandStaffToBraille(Score upper, Score lower,
+    {int barsPerParallel = 4}) {
+  if (upper.measures.length != lower.measures.length) {
+    throw ArgumentError('the two staves must have the same bars');
+  }
+  final first = upper.measures.firstOrNull;
+  final metronome = _metronomeCells(_barlineTempo(first) ?? upper.tempo);
+  final key = first?.keyChange ?? upper.keySignature;
+  final meter = first?.timeChange ?? upper.timeSignature;
+  final out = StringBuffer([
+    metronome,
+    _keySignatureCells(key) + (meter == null ? '' : _timeSignatureCells(meter)),
+  ].where((part) => part.isNotEmpty).join(' '));
+  final pickup = first?.pickup ?? false;
+  for (var start = 0; start < upper.measures.length; start += barsPerParallel) {
+    final end = min(start + barsPerParallel, upper.measures.length);
+    final number = start + (pickup ? 0 : 1);
+    if (out.isNotEmpty) out.write('\n\n');
+    out.write('$_numberSign${_upperDigits(number)} $_rightHand');
+    out.writeln(_scoreBraille(_sliceOf(upper, start, end), header: false));
+    out.write(_leftHand);
+    out.write(_scoreBraille(_sliceOf(lower, start, end), header: false));
+  }
+  return out.toString();
+}
+
+/// [braille] set in lines of at most [width] cells: each line breaks
+/// between bars (at a blank cell) and its run-over lines are indented by
+/// [runoverIndent] cells. A bar longer than a line is divided, the music
+/// hyphen `⠐` ending each part but the last. Existing line breaks stay.
+String brailleLines(String braille, {int width = 40, int runoverIndent = 2}) {
+  if (width <= runoverIndent + 1) {
+    throw ArgumentError.value(width, 'width', 'leaves no room for music');
+  }
+  final indent = ' ' * runoverIndent;
+  final out = <String>[];
+  for (final source in braille.split('\n')) {
+    var line = '';
+    void flush() {
+      out.add(line);
+      line = indent;
+    }
+
+    for (var word in source.split(' ').where((w) => w.isNotEmpty)) {
+      final lead = line.isEmpty || line == indent ? '' : ' ';
+      if (line.length + lead.length + word.length <= width) {
+        line += '$lead$word';
+        continue;
+      }
+      if (line.isNotEmpty && line != indent) flush();
+      // A bar longer than a line: divided, each part but the last ending
+      // in the music hyphen.
+      while (line.length + word.length > width) {
+        final room = width - line.length - 1;
+        line += '${word.substring(0, room)}⠐';
+        word = word.substring(room);
+        flush();
+      }
+      line += word;
+    }
+    out.add(line);
+  }
+  return out.join('\n');
+}
+
+const _rightHand = '⠨⠜';
+const _leftHand = '⠸⠜';
+
+/// Bars [start]..[end] of [score] as a score of their own, opening in the
+/// key, meter and clef in force at [start].
+Score _sliceOf(Score score, int start, int end) {
+  var key = score.keySignature;
+  var meter = score.timeSignature;
+  var clef = score.clef;
+  for (final m in score.measures.take(start)) {
+    key = m.keyChange ?? key;
+    meter = m.timeChange ?? meter;
+    clef = m.clefChange ?? clef;
+    if (m.inlineClefs.isNotEmpty) {
+      clef = (m.inlineClefs.toList()
+            ..sort((a, b) => a.onset.compareTo(b.onset)))
+          .last
+          .clef;
+    }
+  }
+  return score.copyWith(
+    measures: score.measures.sublist(start, end),
+    keySignature: key,
+    timeSignature: meter,
+    clef: clef,
+  );
 }
 
 /// A braille cell from its raised dot numbers (1–6). `_cell([1,4,5])` → ⠙.
@@ -622,6 +851,12 @@ final _noteTie = _cell([4]) + _cell([1, 4]);
 
 /// The full-measure in-accord sign, between the parts of a bar.
 final _inAccordSign = _cell([1, 2, 6]) + _cell([3, 4, 5]);
+
+/// The part-measure in-accord sign, between the parts of a divided stretch.
+final _partInAccordSign = _cell([5]) + _cell([2]);
+
+/// The measure-division sign, around a part-measure in-accord.
+final _measureDivisionSign = _cell([4, 6]) + _cell([1, 3]);
 final _chordTie = _cell([4, 6]) + _cell([1, 4]);
 
 const _wordSign = '⠜';

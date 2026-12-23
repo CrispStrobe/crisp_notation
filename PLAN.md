@@ -58,9 +58,9 @@ maintainer decision · `[blocked]` on something outside this repo.
   control, not shippable) reads, writes and plays all of them the same;
   4 still write differently a second time, all from unbalanced slurs or a
   restated key in the source. `[cheap]`
-- **B6 Braille tail** — part-measure in-accord (`⠐⠂` / `⠨⠅`) where voices
-  share only part of a bar; slurs/dynamics in in-accord parts; multi-staff
-  (grand staff) output; line and page format rules. `[mid]`
+- **B6 Braille tail** — page format (page numbers, running heads), bar-over-
+  bar keyboard format, part-measure in-accord for three or more voices or a
+  stretch that splits a note, and hairpins within voices 2–4. `[mid]`
 - **B7 Worded dynamics tail** — a golden and gallery scene (on the Mac);
   check a written `.mscx` with `other-dynamics` opens in MuseScore. ABC has
   no worded dynamics (a `"_poco"!f!` reading would change existing tunes).

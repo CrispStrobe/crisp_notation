@@ -1298,7 +1298,7 @@ void main() {
           scoreToBraille(scoreFromMusicXml(scoreToMusicXml(score))), expected);
     });
 
-    test('expression marks only follow anchors in the exported voice', () {
+    test('a further voice keeps its own dynamics and slurs only', () {
       final plain = Score.simple(notes: 'c4:q d4 ; e3 f3');
       final score = plain.copyWith(dynamics: [
         const DynamicMarking('e2', DynamicLevel.f),
@@ -1311,7 +1311,10 @@ void main() {
         const Slur('e0', 'e3'),
         const Slur('e1', 'e0'),
       ]);
-      expect(scoreToBraille(score), scoreToBraille(plain));
+      // Voice 2's f (⠜⠋) and its slur (⠉) are written in its in-accord
+      // part; its hairpins and the slurs between voices are not.
+      expect(scoreToBraille(plain), '⠐⠹⠱⠣⠜⠸⠫⠻');
+      expect(scoreToBraille(score), '⠐⠹⠱⠣⠜⠜⠋⠸⠫⠉⠻');
     });
 
     test('MusicXML preserves multiple dynamics at one anchor', () {

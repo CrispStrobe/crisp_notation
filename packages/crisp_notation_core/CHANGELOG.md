@@ -4,6 +4,11 @@
 
 ### Behaviour changes
 
+- Braille: a further voice's own dynamics and slurs are written in its
+  in-accord part (they were dropped), a bar whose second voice sounds only
+  over part of it is written as part-measure in-accord, and
+  `multiPartToBraille` writes a braced two-staff part as keyboard
+  parallels instead of two sections.
 - `withOssia` staves are drawn at cue size by default; pass `cue: false`
   for the old full-size staff.
 - `Score.barNumberAt` counts every bar a multi-measure rest stands for (it
@@ -30,6 +35,13 @@
 
 ### Changes
 
+- Braille: part-measure in-accord (`⠨⠅` … `⠐⠂` …) where a second voice
+  sounds over only a stretch of a bar; dynamics and slurs within voices 2–4
+  in their in-accord parts; `grandStaffToBraille`, keyboard parallels of
+  the right hand over the left, which `multiPartToBraille` now uses for a
+  braced pair; and `brailleLines`, which sets braille in lines of a width
+  (40 cells by default), breaking between bars and dividing an over-long
+  bar with the music hyphen.
 - Cutaway staves: `MultiPartScore.cutawayParts` / `StaffSystem.cutawayStaves`
   draw a part only over the bars where it has notes (re-entering with its
   clef and key) and drop it from systems where it has none, keeping its
