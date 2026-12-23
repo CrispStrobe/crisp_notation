@@ -2,7 +2,8 @@
 //
 // - a slur bracket after a command (`e4\fermata)`, `c4\trill(`, `c4^\p(`)
 //   was left a word of its own and the slur lost;
-// - `instrumentName = #"Guitar I"` (a Scheme string) read as `#`;
+// - `instrumentName = #"Guitar I"` (a Scheme string) read as `#`, and a
+//   lone staff's name was not read at all;
 // - a first bar with a meter of its own (unlike the score's) was written
 //   under the score's meter, so LilyPond re-barred it. kern and MuseScore
 //   lost that meter the same way.
@@ -37,6 +38,14 @@ void main() {
 >> }''');
     expect(parts.parts.map((p) => p.metadata.instrument),
         ['Guitar I', 'Guitar II']);
+  });
+
+  test('a lone staff keeps its instrument name', () {
+    final s = Score.simple(notes: 'c4:q d4:q e4:q f4:q');
+    final named =
+        s.copyWith(metadata: s.metadata.copyWith(instrument: 'Violin'));
+    expect(scoreFromLilyPond(scoreToLilyPond(named)).metadata.instrument,
+        'Violin');
   });
 
   final base = Score.simple(

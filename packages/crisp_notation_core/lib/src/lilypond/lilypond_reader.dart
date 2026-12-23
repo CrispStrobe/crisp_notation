@@ -530,7 +530,8 @@ Score scoreFromLilyPond(String ly, {bool playback = false, int? piece}) {
   // A multi-staff source is its FIRST staff here. Read as one sequence,
   // every staff's bars were appended after the previous staff's: a vocal
   // line with a piano accompaniment came back three times as long.
-  if (_collectStaves(ast).length >= 2) {
+  final staves = _collectStaves(ast);
+  if (staves.length >= 2) {
     return multiPartFromLilyPond(ly, playback: playback, piece: piece)
         .parts
         .first;
@@ -550,8 +551,14 @@ Score scoreFromLilyPond(String ly, {bool playback = false, int? piece}) {
   // A lone staff hears the score's `\midi { \transposition c }` too: a guitar
   // piece with no `\new Staff` (or one staff) read at written pitch, an
   // octave above what LilyPond plays.
+  // A lone `\new Staff \with { instrumentName = … }` names the instrument,
+  // as each staff of several does.
+  final header = _headerMetadata(ast);
+  final instrument = staves.singleOrNull?.instrument;
   return reader.buildScore([...ast, ..._scoreTranspositions(ast)],
-      metadata: _headerMetadata(ast));
+      metadata: instrument == null
+          ? header
+          : header.copyWith(instrument: instrument));
 }
 
 /// Whether [ly] was written for LilyPond before 2.18 (its `\version`), when
