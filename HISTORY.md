@@ -49,7 +49,7 @@ parallel spines and after tuplets; mid-bar clefs after tuplets and nested
 tuplets over the same notes in every codec; LilyPond slurs after commands,
 Scheme-string instrument names and a first bar's own meter; MusicXML span
 numbers allocated by overlap; fine cents and own accidental signs in MEI
-and LilyPond. See
+and LilyPond; cue-size ossia staves; page spacers and text frames. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

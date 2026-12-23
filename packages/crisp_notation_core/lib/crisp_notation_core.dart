@@ -38,7 +38,13 @@ export 'src/layout/physical_size.dart';
 export 'src/layout/score_layout.dart';
 export 'src/layout/staff_system.dart';
 export 'src/layout/tab_layout.dart';
-export 'src/layout/title_block.dart' show titleBlockHeight;
+export 'src/layout/title_block.dart'
+    show
+        PositionedTextFrame,
+        TextFrame,
+        TitleAnchor,
+        TitleLine,
+        titleBlockHeight;
 export 'src/lilypond/lilypond_reader.dart';
 export 'src/lilypond/lilypond_writer.dart';
 export 'src/mei/mei_reader.dart';

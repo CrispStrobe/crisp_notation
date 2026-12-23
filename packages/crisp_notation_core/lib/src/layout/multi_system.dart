@@ -810,6 +810,10 @@ StaffSystemSystems layoutStaffSystemSystems(
         for (var p = 0; p < visible.length; p++)
           if (document.partialStaves.contains(visible[p])) p,
       },
+      cueStaves: {
+        for (var p = 0; p < visible.length; p++)
+          if (document.cueStaves.contains(visible[p])) p,
+      },
       crossStaffChords: document.crossStaffChords,
     );
   }

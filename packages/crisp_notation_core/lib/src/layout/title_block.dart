@@ -90,6 +90,104 @@ class TitleLine {
   return (lines: lines, height: y + 1.4);
 }
 
+/// A block of free text set between two systems: a note to the performer,
+/// a movement's heading, a verse printed under the music. [text]'s lines
+/// (split at newlines) are set at [size] (an em, in staff spaces), hanging
+/// from the left edge, the middle or the right edge as [anchor] says.
+class TextFrame {
+  /// The text, one line per newline.
+  final String text;
+
+  /// Em size in staff spaces.
+  final double size;
+
+  /// Where the lines hang: the content box's left edge, middle or right.
+  final TitleAnchor anchor;
+
+  /// Creates a frame.
+  const TextFrame(this.text,
+      {this.size = 1.0, this.anchor = TitleAnchor.start});
+
+  /// The frame's lines between [left] and [right] (staff spaces), baselines
+  /// from the frame's top, and the height it takes.
+  ({List<TitleLine> lines, double height}) linesBetween(
+      {required double left, required double right}) {
+    final x = switch (anchor) {
+      TitleAnchor.start => left,
+      TitleAnchor.middle => (left + right) / 2,
+      TitleAnchor.end => right,
+    };
+    final lines = <TitleLine>[];
+    var y = 0.5 + size;
+    for (final line in metadataLines(text)) {
+      lines.add(TitleLine(line, x, y, size, anchor: anchor));
+      y += size * 1.25;
+    }
+    return (lines: lines, height: lines.isEmpty ? 0 : y - size * 0.25 + 0.5);
+  }
+
+  /// The height the frame takes, in staff spaces.
+  double get height => linesBetween(left: 0, right: 0).height;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextFrame &&
+      other.text == text &&
+      other.size == size &&
+      other.anchor == anchor;
+
+  @override
+  int get hashCode => Object.hash(text, size, anchor);
+
+  @override
+  String toString() => 'TextFrame("$text")';
+}
+
+/// A [TextFrame] placed on a page: its [top], in staff spaces from the
+/// content box's top, and its [lines] relative to that top (x from the
+/// content box's left edge).
+class PositionedTextFrame {
+  /// The frame.
+  final TextFrame frame;
+
+  /// Distance from the content box's top to the frame's top.
+  final double top;
+
+  /// The frame's lines, laid out across the content width.
+  final List<TitleLine> lines;
+
+  /// Creates a positioned frame.
+  const PositionedTextFrame(this.frame, this.top, this.lines);
+}
+
+/// The page spacers and text frames above the systems that open at their
+/// bars, for the paginators.
+class FramesAbove {
+  /// Extra room above the system opening at each bar.
+  final Map<int, double> spacers;
+
+  /// The frame above the system opening at each bar.
+  final Map<int, TextFrame> frames;
+
+  /// Wraps a document's [spacers] and [frames].
+  const FramesAbove(this.spacers, this.frames);
+
+  /// The room taken above the system opening at [bar].
+  double height(int bar) => (spacers[bar] ?? 0) + (frames[bar]?.height ?? 0);
+
+  /// Places what stands above the system opening at [bar], from [y] down,
+  /// adding its frame (laid across [width]) to [out]; the system's top.
+  double place(int bar, double y, double width, List<PositionedTextFrame> out) {
+    y += spacers[bar] ?? 0;
+    if (frames[bar] case final frame?) {
+      final (:lines, :height) = frame.linesBetween(left: 0, right: width);
+      out.add(PositionedTextFrame(frame, y, lines));
+      y += height;
+    }
+    return y;
+  }
+}
+
 /// The copyright lines, centred on [centerX], from a block top at 0.
 ({List<TitleLine> lines, double height}) footerOf(ScoreMetadata metadata,
     {required double centerX}) {

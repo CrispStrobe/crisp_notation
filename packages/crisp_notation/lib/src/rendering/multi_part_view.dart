@@ -602,14 +602,16 @@ class RenderMultiPartView extends RenderBox implements ElementRegionProvider {
       final systemTopY = _systemTopY(placed);
       for (var i = 0; i < system.staves.length; i++) {
         final partOriginY = systemTopY + system.staffTop(i) * _staffSpace;
-        // Distance from the tap to this part's staff centre (its y = 2 line).
-        final centreY = partOriginY + 2 * _staffSpace;
+        // Distance from the tap to this part's staff centre (its middle
+        // line, lower on a cue-size staff).
+        final centreY = partOriginY + system.staffPositionY(i, 4) * _staffSpace;
         final dy = (local.dy - centreY).abs();
         if (dy >= bestDy) continue;
         final yStaff = (local.dy - partOriginY) / _staffSpace;
         final xStaff = (local.dx - _originX) / _staffSpace;
         // Same quantization as the single-part view: position 8 = top line.
-        final staffPosition = (8 - 2 * yStaff).round().clamp(-6, 14);
+        final staffPosition =
+            system.staffPositionAt(i, yStaff).round().clamp(-6, 14);
         var localMeasure = 0;
         for (final m in system.staves[i].measureRegions) {
           if (m.startX <= xStaff) {
@@ -772,6 +774,10 @@ class RenderMultiPartView extends RenderBox implements ElementRegionProvider {
     if (_pageIndex < 0 || _pageIndex >= layout.pages.length) return;
     final page = layout.pages[_pageIndex];
     final originX = offset.dx + _metrics.marginLeft * _staffSpace;
+    _painter.paintTextFrames(
+        canvas,
+        Offset(originX, offset.dy + _metrics.marginTop * _staffSpace),
+        page.frames);
     // The dragged element leaves the normal pass; the preview re-draws it.
     final live = _liveDragActive;
     if (live) _painter.suppressIds = {..._suppressElementIds, _dragId!};
@@ -903,7 +909,8 @@ class RenderMultiPartView extends RenderBox implements ElementRegionProvider {
         if (tStaff < 0) return;
         final targetOriginY = topY(tSystem) +
             tSystem.system.layout.staffTop(tStaff) * _staffSpace;
-        final targetY = (8 - target.target.staffPosition) / 2;
+        final targetY = tSystem.system.layout
+            .staffPositionY(tStaff, target.target.staffPosition);
         final dx = _dragNow!.dx - _dragStart!.dx;
         _painter.paintElement(
           canvas,
@@ -954,13 +961,15 @@ class RenderMultiPartView extends RenderBox implements ElementRegionProvider {
         MusicFonts.metadataOrNull(_theme.musicFont)?.bBoxOf(glyph).width ??
             1.18;
     final x = region.startX + 0.6; // just inside the measure
-    final y = (8 - target.staffPosition) / 2;
+    final y = system.staffPositionY(staffIndex, target.staffPosition);
+    final scale = system.staffScale(staffIndex);
     _painter.paintGlyph(
       canvas,
       Offset(originX, partOriginY),
       glyph,
-      math.Point(x - width / 2, y),
+      math.Point(x - width * scale / 2, y),
       _theme.highlightColor.withValues(alpha: 0.45),
+      glyphScale: scale,
     );
   }
 

@@ -22,8 +22,10 @@ import 'staff_system.dart';
 extension PartialStaves on MultiPartScore {
   /// This document with an ossia staff above part [part]: [measures] are the
   /// alternative bars, placed from bar [start] on. Bars outside them are
-  /// rests, which the partial staff never draws.
-  MultiPartScore withOssia(int part, int start, List<Measure> measures) {
+  /// rests, which the partial staff never draws. The staff is drawn at cue
+  /// size unless [cue] is false.
+  MultiPartScore withOssia(int part, int start, List<Measure> measures,
+      {bool cue = true}) {
     final src = parts[part];
     if (start < 0 || start + measures.length > src.measures.length) {
       throw RangeError('the ossia must lie within the part\'s bars');
@@ -45,7 +47,7 @@ extension PartialStaves on MultiPartScore {
       lyrics: const [],
       annotations: const [],
     );
-    return _inserted(part, ossia, owner: part);
+    return _inserted(part, ossia, owner: part, cue: cue);
   }
 
   /// This document with part [part]'s second voice moved, in [measures], onto
@@ -151,8 +153,11 @@ extension PartialStaves on MultiPartScore {
       brackets: withLower.brackets,
       barlineGroups: withLower.barlineGroups,
       partialParts: withLower.partialParts,
+      cueParts: withLower.cueParts,
       systemBreaks: withLower.systemBreaks,
       pageBreaks: withLower.pageBreaks,
+      spacers: withLower.spacers,
+      textFrames: withLower.textFrames,
       crossStaffChords: withLower.crossStaffChords,
     );
   }
@@ -161,7 +166,9 @@ extension PartialStaves on MultiPartScore {
   /// the later parts down), belonging to part [owner] — the part it is drawn
   /// with. A bracket or barline group that contains the owner grows to
   /// include it, except that an ossia stays outside a group its owner starts.
-  MultiPartScore _inserted(int at, Score staff, {required int owner}) {
+  /// A [cue] staff is drawn at cue size.
+  MultiPartScore _inserted(int at, Score staff,
+      {required int owner, bool cue = false}) {
     (int, int) grown(int first, int last) =>
         (first >= at ? first + 1 : first, last >= owner ? last + 1 : last);
     return MultiPartScore(
@@ -178,10 +185,16 @@ extension PartialStaves on MultiPartScore {
       ],
       systemBreaks: systemBreaks,
       pageBreaks: pageBreaks,
+      spacers: spacers,
+      textFrames: textFrames,
       crossStaffChords: crossStaffChords,
       partialParts: {
         for (final p in partialParts) p >= at ? p + 1 : p,
         at,
+      },
+      cueParts: {
+        for (final p in cueParts) p >= at ? p + 1 : p,
+        if (cue) at,
       },
     );
   }

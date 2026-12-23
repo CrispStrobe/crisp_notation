@@ -129,6 +129,11 @@ class StaffSystem {
   /// systemic barlines.
   final Set<int> partialStaves;
 
+  /// Indices of staves drawn at cue size, [cueStaffScale] of a staff space:
+  /// an ossia. Their notes still stand in the columns of the staves around
+  /// them; their bottom line sits where a full staff's would.
+  final Set<int> cueStaves;
+
   /// Chords written across two adjacent staves (a piano part) on one stem,
   /// by element id; drawn where both halves sit on neighbouring staves.
   final List<CrossStaffChord> crossStaffChords;
@@ -142,6 +147,7 @@ class StaffSystem {
     this.systemBreaks = const {},
     this.pageBreaks = const {},
     this.partialStaves = const {},
+    this.cueStaves = const {},
     this.crossStaffChords = const [],
   }) : assert(staves.length > 0, 'a system needs at least one staff');
 
@@ -165,6 +171,7 @@ class StaffSystem {
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
         partialStaves: partialStaves,
+        cueStaves: cueStaves,
         crossStaffChords: crossStaffChords,
       );
 
@@ -178,6 +185,7 @@ class StaffSystem {
       _setEquals(other.systemBreaks, systemBreaks) &&
       _setEquals(other.pageBreaks, pageBreaks) &&
       _setEquals(other.partialStaves, partialStaves) &&
+      _setEquals(other.cueStaves, cueStaves) &&
       _listEquals(other.crossStaffChords, crossStaffChords);
 
   @override
@@ -189,6 +197,7 @@ class StaffSystem {
       Object.hashAllUnordered(systemBreaks),
       Object.hashAllUnordered(pageBreaks),
       Object.hashAll(partialStaves),
+      Object.hashAllUnordered(cueStaves),
       Object.hashAll(crossStaffChords));
 
   @override
@@ -227,6 +236,85 @@ double _inkGap(ScoreLayout upper, ScoreLayout lower) {
 /// The least distance kept between one staff's ink and the next one's.
 const _inkClearance = 1.2;
 
+/// The size of a cue-size staff's staff space ([StaffSystem.cueStaves]),
+/// relative to a full staff's.
+const cueStaffScale = 0.75;
+
+/// [layout] shrunk by [k] about its left end and bottom staff line (y = 4):
+/// every coordinate, glyph, line and text, its hit regions and its ink.
+ScoreLayout _shrunk(ScoreLayout layout, double k) {
+  final dy = 4 * (1 - k);
+  math.Point<double> at(math.Point<double> p) =>
+      math.Point(p.x * k, p.y * k + dy);
+  final ink = layout.inkProfile;
+  return ScoreLayout(
+    width: layout.width * k,
+    height: layout.height * k,
+    top: layout.top * k + dy,
+    primitives: [
+      for (final p in layout.primitives)
+        switch (p) {
+          GlyphPrimitive() => GlyphPrimitive(p.smuflName, at(p.position),
+              scale: p.scale * k, elementId: p.elementId),
+          LinePrimitive() => LinePrimitive(at(p.from), at(p.to),
+              thickness: p.thickness * k,
+              round: p.round,
+              elementId: p.elementId),
+          TextPrimitive() => TextPrimitive(p.text, at(p.position),
+              size: p.size * k,
+              italic: p.italic,
+              bold: p.bold,
+              elementId: p.elementId),
+          BeamPrimitive() => BeamPrimitive(at(p.start), at(p.end),
+              thickness: p.thickness * k, elementId: p.elementId),
+          CurvePrimitive() => CurvePrimitive(
+              at(p.start), at(p.control1), at(p.control2), at(p.end),
+              thickness: p.thickness * k),
+        },
+    ],
+    regions: [
+      for (final r in layout.regions)
+        ElementRegion(
+            r.elementId,
+            math.Rectangle(r.bounds.left * k, r.bounds.top * k + dy,
+                r.bounds.width * k, r.bounds.height * k)),
+    ],
+    measureRegions: [
+      for (final m in layout.measureRegions)
+        MeasureRegion(m.index, startX: m.startX * k, endX: m.endX * k),
+    ],
+    crossStaffStubs: {
+      for (final MapEntry(:key, :value) in layout.crossStaffStubs.entries)
+        key: CrossStaffStub(
+            stemX: value.stemX * k,
+            attachY: value.attachY * k + dy,
+            beamCount: value.beamCount),
+    },
+    inkProfile: ink == null ? null : _shrunkInk(ink, k, dy),
+  );
+}
+
+/// [ink] shrunk by [k] (and moved down by [dy]), resampled to its own
+/// column width so it still stacks against an unshrunk staff's.
+InkProfile _shrunkInk(InkProfile ink, double k, double dy) {
+  final w = ink.columnWidth;
+  final n = ink.tops.length;
+  final tops = List<double?>.filled(n, null);
+  final bottoms = List<double?>.filled(n, null);
+  for (var c = 0; c < n; c++) {
+    final top = ink.tops[c], bottom = ink.bottoms[c];
+    if (top == null || bottom == null) continue;
+    final first = (c * k).floor().clamp(0, n - 1);
+    final last = ((c + 1) * k).floor().clamp(0, n - 1);
+    for (var d = first; d <= last; d++) {
+      final t = top * k + dy, b = bottom * k + dy;
+      if (tops[d] == null || t < tops[d]!) tops[d] = t;
+      if (bottoms[d] == null || b > bottoms[d]!) bottoms[d] = b;
+    }
+  }
+  return InkProfile(w, tops, bottoms);
+}
+
 /// The laid-out system: one [ScoreLayout] per staff (all sharing leading width,
 /// per-measure widths and total width, so barlines align), stacked with
 /// [gapBelow] staff spaces between the bottom line of one staff and the top
@@ -263,6 +351,33 @@ class StaffSystemLayout {
 
   /// Shared total width in staff spaces.
   double get width => staves.first.width;
+
+  /// The system's opening line at x = 0, which joins its full staves (a
+  /// partial staff, which opens with bars of its own, stands apart), or
+  /// null when fewer than two staves are full.
+  ({double top, double bottom})? get openingLine {
+    final full = [
+      for (var i = 0; i < staves.length; i++)
+        if (!source.partialStaves.contains(i)) i,
+    ];
+    if (full.length < 2) return null;
+    return (top: staffTop(full.first), bottom: staffTop(full.last) + 4);
+  }
+
+  /// The size of staff [i]'s staff space, in the system's: [cueStaffScale]
+  /// for a cue-size staff, else 1.
+  double staffScale(int i) =>
+      source.cueStaves.contains(i) ? cueStaffScale : 1.0;
+
+  /// The y, in staff [i]'s own coordinates, of staff position [position]
+  /// (0 = bottom line, 8 = top line). A cue-size staff keeps its bottom
+  /// line at y = 4, so its top line is lower than a full staff's y = 0.
+  double staffPositionY(int i, num position) =>
+      4 - staffScale(i) * position / 2;
+
+  /// The staff position at y in staff [i]'s own coordinates, the inverse of
+  /// [staffPositionY].
+  double staffPositionAt(int i, double y) => 2 * (4 - y) / staffScale(i);
 
   /// The system-space y of staff [i]'s top line (y = 0 in its own coords).
   double staffTop(int i) {
@@ -488,23 +603,53 @@ StaffSystemLayout layoutStaffSystem(
       }
     }
   }
+  // A cue-size staff is laid out with every given x enlarged by 1/k, then
+  // shrunk by k as a whole: its glyphs, stems and lines keep their own
+  // proportions, and its columns land on everyone else's. A column is a
+  // head's left edge, so the smaller heads move right by half what they
+  // lose, to stand centred over the full-size ones.
+  final headWidth = settings.metadata.bBoxOf('noteheadBlack').width;
+  ScoreLayout layoutOne(int i, List<Map<Fraction, double>>? columns) {
+    final k = system.cueStaves.contains(i) ? cueStaffScale : 1.0;
+    final nudge = headWidth * (1 - k) / 2;
+    final layout = engine.layout(
+        withStems(system.staves[i], force[i]), settings,
+        deferredStems: defer[i],
+        drawTempoMarks: settings.drawTempoMarks && i == tempoStaff,
+        leadingWidth: leading / k,
+        measureWidths: measureWidths == null
+            ? null
+            : [for (final w in measureWidths) w / k],
+        forcedColumns: columns == null
+            ? null
+            : [
+                for (final c in columns)
+                  {
+                    // The last column closes the bar: no head stands there.
+                    for (final e in c.entries)
+                      e.key: k == 1.0
+                          ? e.value
+                          : (e.value +
+                                  (e.key == c.keys.reduce(_later)
+                                      ? 0
+                                      : nudge)) /
+                              k,
+                  },
+              ],
+        measurePrefixes: [for (final p in prefixes) p / k],
+        numberVerses: numberVerses,
+        drawTimeSignature: drawTimeSignature,
+        finalBarline: finalBarline,
+        targetWidth: targetWidth == null ? null : targetWidth / k,
+        spacingStretch: spacingStretch,
+        showNoteNames: showNoteNames,
+        showNoteOctaves: showNoteOctaves,
+        noteNameStyle: noteNameStyle);
+    return k == 1.0 ? layout : _shrunk(layout, k);
+  }
+
   List<ScoreLayout> layoutAll(List<Map<Fraction, double>>? columns) => [
-        for (var i = 0; i < system.staves.length; i++)
-          engine.layout(withStems(system.staves[i], force[i]), settings,
-              deferredStems: defer[i],
-              drawTempoMarks: settings.drawTempoMarks && i == tempoStaff,
-              leadingWidth: leading,
-              measureWidths: measureWidths,
-              forcedColumns: columns,
-              measurePrefixes: prefixes,
-              numberVerses: numberVerses,
-              drawTimeSignature: drawTimeSignature,
-              finalBarline: finalBarline,
-              targetWidth: targetWidth,
-              spacingStretch: spacingStretch,
-              showNoteNames: showNoteNames,
-              showNoteOctaves: showNoteOctaves,
-              noteNameStyle: noteNameStyle),
+        for (var i = 0; i < system.staves.length; i++) layoutOne(i, columns),
       ];
   var staves = layoutAll(columns);
   // The columns are an estimate of each staff's ink; where a staff still
@@ -559,7 +704,8 @@ StaffSystemLayout layoutStaffSystem(
 
   for (final i in system.partialStaves) {
     if (i < staves.length) {
-      staves[i] = _clippedToActiveBars(staves[i], system.staves[i]);
+      staves[i] = _clippedToActiveBars(staves[i], system.staves[i],
+          lineTop: system.cueStaves.contains(i) ? 4 * (1 - cueStaffScale) : 0);
     }
   }
 
@@ -576,7 +722,10 @@ StaffSystemLayout layoutStaffSystem(
 /// hit region outside them is dropped. Each run keeps the barlines that bound
 /// it; the bars' x positions are unchanged, so the notes stay aligned with
 /// the staves around it.
-ScoreLayout _clippedToActiveBars(ScoreLayout layout, Score staff) {
+///
+/// [lineTop] is the staff's top line, y = 0 unless it is cue-size.
+ScoreLayout _clippedToActiveBars(ScoreLayout layout, Score staff,
+    {double lineTop = 0}) {
   final regions = layout.measureRegions;
   final active = <int>[
     for (var i = 0; i < regions.length && i < staff.measures.length; i++)
@@ -586,8 +735,8 @@ ScoreLayout _clippedToActiveBars(ScoreLayout layout, Score staff) {
   final bars = <double>[
     for (final l in layout.primitives.whereType<LinePrimitive>())
       if (l.from.x == l.to.x &&
-          math.min(l.from.y, l.to.y) <= 0 &&
-          math.max(l.from.y, l.to.y) >= 4)
+          math.min(l.from.y, l.to.y) <= lineTop + 1e-6 &&
+          math.max(l.from.y, l.to.y) >= 4 - 1e-6)
         l.from.x,
   ]..sort();
   final runs = <(double, double)>[];
@@ -749,6 +898,10 @@ StaffSystem _withEmptyStavesHidden(StaffSystem system, {Set<int>? only}) {
       for (var p = 0; p < visible.length; p++)
         if (system.partialStaves.contains(visible[p])) p,
     },
+    cueStaves: {
+      for (var p = 0; p < visible.length; p++)
+        if (system.cueStaves.contains(visible[p])) p,
+    },
     crossStaffChords: system.crossStaffChords,
   );
 }
@@ -756,6 +909,8 @@ StaffSystem _withEmptyStavesHidden(StaffSystem system, {Set<int>? only}) {
 bool _staffHasNotes(Score staff) => staff.measures.any(_measureHasNotes);
 
 double _max(double a, double b) => a > b ? a : b;
+
+Fraction _later(Fraction a, Fraction b) => a > b ? a : b;
 
 bool _listEquals<T>(List<T> a, List<T> b) {
   if (a.length != b.length) return false;

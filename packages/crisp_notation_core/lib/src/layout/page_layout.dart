@@ -7,6 +7,7 @@ import 'dart:math' show max, min;
 import '../model/score.dart';
 import 'layout_settings.dart';
 import 'multi_system.dart';
+import 'title_block.dart';
 
 /// The page box and its margins, all in staff-space units (the caller converts
 /// from physical sizes via the spatium). The content box — where systems are
@@ -71,8 +72,12 @@ class PageLayout {
   /// Whether this page's systems were spread to fill the content height.
   final bool justified;
 
+  /// The text frames on this page (`layoutPages(textFrames:)`).
+  final List<PositionedTextFrame> frames;
+
   /// Creates a page layout.
-  const PageLayout({required this.systems, required this.justified});
+  const PageLayout(
+      {required this.systems, required this.justified, this.frames = const []});
 }
 
 /// A score broken into systems and paginated.
@@ -110,6 +115,10 @@ class PagedLayout {
 /// [firstPageTop] staff spaces at the top of the first page stay free for
 /// the title block (see `titleBlockHeight`).
 ///
+/// [spacers] (extra room, in staff spaces) and [textFrames] (free text)
+/// stand above the system that opens at their bar; the bar always opens
+/// one.
+///
 /// [extraFingerings] draws fingering marks the score does not itself carry (see
 /// [LayoutEngine.layout]) — so a printed part can show fingerings computed at
 /// export time without them being baked into the [Score].
@@ -126,13 +135,21 @@ PagedLayout layoutPages(
   Set<int> pageBreaks = const {},
   Map<String, List<int>> extraFingerings = const {},
   double firstPageTop = 0,
+  Map<int, double> spacers = const {},
+  Map<int, TextFrame> textFrames = const {},
 }) {
-  // A forced page break implies a forced system break at the same measure.
+  // A forced page break implies a forced system break at the same measure,
+  // as a spacer or a text frame does.
   final multi = layoutSystems(score, settings,
       maxWidth: metrics.contentWidth,
       justify: justify,
       justifyLast: justifyLast,
-      systemBreaks: {...systemBreaks, ...pageBreaks},
+      systemBreaks: {
+        ...systemBreaks,
+        ...pageBreaks,
+        ...spacers.keys,
+        ...textFrames.keys,
+      },
       extraFingerings: extraFingerings);
   final contentHeight = metrics.contentHeight;
   // The first page gives [firstPageTop] to the title block.
@@ -141,6 +158,9 @@ PagedLayout layoutPages(
   // then spreads them. Packed at the full [systemGap], a Lied set three
   // systems a page with a fourth's worth of white between them.
   final packGap = min(systemGap, minSystemGap);
+  final above = FramesAbove(spacers, textFrames);
+  double heightOf(SystemLayout s) =>
+      above.height(s.firstMeasure) + s.layout.height;
 
   // Greedy vertical packing first: fill each page, keeping at least one
   // system, starting a fresh page at an explicit page break.
@@ -154,7 +174,7 @@ PagedLayout layoutPages(
           pageBreaks.contains(multi.systems[i].firstMeasure)) {
         break;
       }
-      final systemHeight = multi.systems[i].layout.height;
+      final systemHeight = heightOf(multi.systems[i]);
       final needed =
           onPage.isEmpty ? systemHeight : used + packGap + systemHeight;
       if (onPage.isNotEmpty && needed > room(ranges.length)) break;
@@ -174,7 +194,7 @@ PagedLayout layoutPages(
     if (last.length == 1 &&
         previous.length >= 3 &&
         !pageBreaks.contains(last.first.firstMeasure) &&
-        moved!.layout.height + packGap + last.first.layout.height <=
+        heightOf(moved!) + packGap + heightOf(last.first) <=
             room(ranges.length - 1)) {
       previous.removeLast();
       last.insert(0, moved);
@@ -188,7 +208,9 @@ PagedLayout layoutPages(
           p == 0 ? firstPageTop : 0,
           systemGap,
           packGap,
-          justifyVertically && p < ranges.length - 1 && ranges[p].length >= 2),
+          justifyVertically && p < ranges.length - 1 && ranges[p].length >= 2,
+          above,
+          metrics.contentWidth),
   ];
 
   return PagedLayout(
@@ -205,8 +227,11 @@ PageLayout _positionPage(
   double systemGap,
   double minGap,
   bool justify,
+  FramesAbove above,
+  double width,
 ) {
-  final inked = onPage.fold<double>(0, (h, s) => h + s.layout.height);
+  final inked = onPage.fold<double>(
+      0, (h, s) => h + above.height(s.firstMeasure) + s.layout.height);
   final naturalHeight = inked + systemGap * (onPage.length - 1);
   final extra = justify ? (contentHeight - naturalHeight) : 0.0;
   // Justified, the gaps share all the room left (at least [minGap], which is
@@ -222,10 +247,13 @@ PageLayout _positionPage(
           : min(systemGap, max(fit, minGap));
 
   final positioned = <PositionedSystem>[];
+  final frames = <PositionedTextFrame>[];
   var y = top;
   for (final system in onPage) {
+    y = above.place(system.firstMeasure, y, width, frames);
     positioned.add(PositionedSystem(system: system, top: y));
     y += system.layout.height + gap;
   }
-  return PageLayout(systems: positioned, justified: justify && extra > 0);
+  return PageLayout(
+      systems: positioned, justified: justify && extra > 0, frames: frames);
 }

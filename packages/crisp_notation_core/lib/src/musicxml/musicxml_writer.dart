@@ -74,12 +74,16 @@ String multiPartToMusicXml(MultiPartScore score, {List<String>? partNames}) {
         : _part(id, parts[i]);
     if (units[u].length == 1 && score.partialParts.contains(i)) {
       // A partial staff (ossia, divisi) is MusicXML's ossia staff type. Per
-      // the schema `<staff-details>` follows the clef in `<attributes>`.
+      // the schema `<staff-details>` follows the clef in `<attributes>`. A
+      // cue-size one gives its size, in percent.
       final at = xml.indexOf('</clef>');
       if (at >= 0) {
         final cut = at + '</clef>'.length;
+        final size = score.cueParts.contains(i)
+            ? '<staff-size>${(cueStaffScale * 100).round()}</staff-size>'
+            : '';
         xml = '${xml.substring(0, cut)}'
-            '<staff-details><staff-type>ossia</staff-type></staff-details>'
+            '<staff-details><staff-type>ossia</staff-type>$size</staff-details>'
             '${xml.substring(cut)}';
       }
     }

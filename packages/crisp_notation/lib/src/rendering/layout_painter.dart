@@ -76,6 +76,30 @@ class LayoutPainter {
     });
   }
 
+  /// Paints a page's text [frames], where [origin] is the pixel position of
+  /// the content box's top-left: each line hangs from its x by its anchor,
+  /// its baseline at its y.
+  void paintTextFrames(
+      Canvas canvas, Offset origin, List<PositionedTextFrame> frames) {
+    for (final frame in frames) {
+      for (final line in frame.lines) {
+        final painter = textPainter(line.text, theme.staffColor, line.size);
+        final baseline =
+            painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+        final dx = switch (line.anchor) {
+          TitleAnchor.start => 0.0,
+          TitleAnchor.middle => painter.width / 2,
+          TitleAnchor.end => painter.width,
+        };
+        painter.paint(
+            canvas,
+            origin +
+                Offset(line.x * scale - dx,
+                    (frame.top + line.y) * scale - baseline));
+      }
+    }
+  }
+
   static final Set<String> _warnedGlyphs = {};
 
   static void _warnUnknownGlyph(String name) {

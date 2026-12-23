@@ -17,6 +17,16 @@ bool setEquals<T>(Set<T> a, Set<T> b) {
   return a.length == b.length && a.containsAll(b);
 }
 
+/// Compares two maps entry by entry.
+bool mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (final MapEntry(:key, :value) in a.entries) {
+    if (!b.containsKey(key) || b[key] != value) return false;
+  }
+  return true;
+}
+
 /// The lines of an instrument name as printed left of its staves. A name
 /// can carry its own line breaks (a MusicXML `part-name` of "Singstimme",
 /// newline, "Voice", as MuseScore writes it); set on one line the break

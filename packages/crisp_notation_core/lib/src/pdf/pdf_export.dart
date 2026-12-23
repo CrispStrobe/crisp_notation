@@ -68,6 +68,7 @@ Uint8List pagedLayoutToPdf(
   for (final page in paged.pages) {
     final out = _Page(m.width, m.height, pointsPerSpace, faces);
     if (pages.isEmpty && metadata != null) out.drawHeading(metadata, m);
+    out.drawFrames(page.frames, m);
     for (final positioned in page.systems) {
       final layout = positioned.system.layout;
       out.drawLayout(
@@ -134,6 +135,7 @@ Uint8List multiPartPagesToPdf(
   for (final page in paged.pages) {
     final out = _Page(m.width, m.height, pointsPerSpace, faces);
     if (pages.isEmpty && metadata != null) out.drawHeading(metadata, m);
+    out.drawFrames(page.frames, m);
     for (final positioned in page.systems) {
       final system = positioned.system;
       final y = m.marginTop + positioned.top - system.layout.top;
@@ -267,10 +269,8 @@ class _Page {
         line(dx + x, dy + span.top, dx + x, dy + span.bottom, 0.16);
       }
     }
-    final staves = layout.staves.length;
-    if (staves > 1) {
-      line(dx, dy + layout.staffTop(0), dx,
-          dy + layout.staffTop(staves - 1) + 4, 0.16);
+    if (layout.openingLine case (:final top, :final bottom)?) {
+      line(dx, dy + top, dx, dy + bottom, 0.16);
     }
     final brackets = layout.source.brackets;
     int depthOf(StaffBracket x) => brackets
@@ -282,7 +282,7 @@ class _Page {
         .length;
     final maxDepth = brackets.map(depthOf).fold(0, (m, d) => d > m ? d : m);
     for (final group in brackets) {
-      if (group.last >= staves) continue;
+      if (group.last >= layout.staves.length) continue;
       final shift = (maxDepth - depthOf(group)) * 0.6;
       final top = dy + layout.staffTop(group.first);
       final bottom = dy + layout.staffTop(group.last) + 4;
@@ -333,6 +333,16 @@ class _Page {
 
   /// [metadata]'s title block at the top of the content box (where the
   /// layout kept room for it) and its copyright in the bottom margin.
+  /// A page's text frames, in its content box.
+  void drawFrames(List<PositionedTextFrame> frames, PageMetrics m) {
+    for (final f in frames) {
+      for (final l in f.lines) {
+        text(l.text, m.marginLeft + l.x, m.marginTop + f.top + l.y, l.size,
+            anchor: l.anchor);
+      }
+    }
+  }
+
   void drawHeading(ScoreMetadata metadata, PageMetrics m) {
     final block = titleBlockOf(metadata,
         left: m.marginLeft, right: m.width - m.marginRight);

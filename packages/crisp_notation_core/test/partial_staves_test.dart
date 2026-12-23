@@ -42,10 +42,15 @@ void main() {
       ];
 
   group('ossia', () {
-    final ossia = doc.withOssia(0, 2, [
-      bar('oss', 0, step: Step.e),
-      bar('oss', 1, step: Step.g),
-    ]);
+    // Full size: the clipping and alignment below measure in whole spaces.
+    final ossia = doc.withOssia(
+        0,
+        2,
+        [
+          bar('oss', 0, step: Step.e),
+          bar('oss', 1, step: Step.g),
+        ],
+        cue: false);
 
     test('is a partial staff above its part', () {
       expect(ossia.parts, hasLength(3));
@@ -189,6 +194,67 @@ void main() {
     final back = multiPartScoreFromMusicXml(xml);
     expect(back.partialParts, {1});
     expect(back.parts, hasLength(3));
+  });
+
+  group('a cue-size ossia', () {
+    final ossia = doc.withOssia(0, 2, [
+      bar('oss', 0, step: Step.e),
+      bar('oss', 1, step: Step.g),
+    ]);
+    final l = layoutStaffSystem(ossia.toStaffSystem(), settings);
+    final staff = l.staves[0];
+
+    test('is the default for an ossia, not for a divisi staff', () {
+      expect(ossia.cueParts, {0});
+      expect(doc.withDivisi(0, {1}).cueParts, isEmpty);
+      expect(l.staffScale(0), cueStaffScale);
+      expect(l.staffScale(1), 1.0);
+    });
+
+    test('has its lines a cue space apart, its bottom line at y = 4', () {
+      final ys = {
+        for (final p in staff.primitives.whereType<LinePrimitive>())
+          if (p.elementId == null &&
+              p.from.y == p.to.y &&
+              (p.to.x - p.from.x).abs() > 2)
+            p.from.y,
+      }.toList()
+        ..sort();
+      expect(ys, [
+        for (var i = 4; i >= 0; i--) closeTo(4 - i * cueStaffScale, 1e-9),
+      ]);
+      expect(l.staffPositionY(0, 8), closeTo(4 - 4 * cueStaffScale, 1e-9));
+      expect(l.staffPositionAt(0, l.staffPositionY(0, 3)), closeTo(3, 1e-9));
+      expect(l.staffPositionY(1, 8), 0);
+    });
+
+    test('draws small glyphs centred over the notes they stand above', () {
+      final heads = [
+        for (final g in staff.primitives.whereType<GlyphPrimitive>())
+          if (g.elementId == 'oss.0.2' && g.smuflName.startsWith('notehead')) g,
+      ];
+      expect(heads.single.scale, closeTo(cueStaffScale, 1e-9));
+      double centre(ScoreLayout s, String id) {
+        final head = s.primitives.whereType<GlyphPrimitive>().firstWhere(
+            (g) => g.elementId == id && g.smuflName.startsWith('notehead'));
+        final w = settings.metadata.bBoxOf(head.smuflName).width;
+        return head.position.x + w * head.scale / 2;
+      }
+
+      expect(centre(staff, 'oss.0.2'),
+          closeTo(centre(l.staves[1], 'vn.2.2'), 0.01));
+      // Its barlines stay on the full staves'.
+      final bars = l.staves[1].measureRegions;
+      expect(staff.measureRegions[3].endX, closeTo(bars[3].endX, 1e-6));
+    });
+
+    test('survives MusicXML as a staff size', () {
+      final xml = multiPartToMusicXml(ossia);
+      expect(xml, contains('<staff-size>75</staff-size>'));
+      final back = multiPartScoreFromMusicXml(xml);
+      expect(back.cueParts, {0});
+      expect(back.partialParts, {0});
+    });
   });
 
   test('a document without partial staves lays out as before', () {

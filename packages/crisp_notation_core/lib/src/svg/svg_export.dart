@@ -325,13 +325,12 @@ void _emitStaffSystem(
             'x2="${_n(x)}" y2="${_n(span.bottom)}" stroke-width="0.16"/>');
       }
     }
-    if (staves > 1) {
-      // The system's opening line joins every staff, whatever the barline
-      // groups (a voice's barlines stand apart from the piano's; its opening
-      // line does not).
-      b.writeln('<line x1="0" y1="${_n(layout.staffTop(0))}" '
-          'x2="0" y2="${_n(layout.staffTop(staves - 1) + 4)}" '
-          'stroke-width="0.16"/>');
+    // The system's opening line joins every full staff, whatever the
+    // barline groups (a voice's barlines stand apart from the piano's; its
+    // opening line does not).
+    if (layout.openingLine case (:final top, :final bottom)?) {
+      b.writeln('<line x1="0" y1="${_n(top)}" '
+          'x2="0" y2="${_n(bottom)}" stroke-width="0.16"/>');
     }
     _emitBrackets(b, layout, color, glyphFontFamily);
     b.writeln('</g>');

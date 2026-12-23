@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `MultiPartView` draws the document's text frames between its systems.
+- Taps, drag targets and the ghost note follow a cue-size ossia staff's
+  smaller lines.
 - Use the CLI score readers and render options in the Flutter PNG harness, including historical notation.
 - Document rendering, score editing, playback highlights, and export in Flutter.
 

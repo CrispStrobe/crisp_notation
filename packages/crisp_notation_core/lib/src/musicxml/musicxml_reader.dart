@@ -436,19 +436,20 @@ StaffSystem staffSystemFromMusicXml(String xml) {
   final systemBreaks = <int>{};
   final pageBreaks = <int>{};
   final partial = <int>{};
+  final cue = <int>{};
   final crossStaffChords = <List<CrossStaffChord>>[];
   for (final part in parts) {
     final n =
         int.tryParse(_firstAttributes(part)?.childText('staves') ?? '1') ?? 1;
     // `<staff-type>ossia</staff-type>`: a staff drawn only where it has
     // music (see [StaffSystem.partialStaves]).
-    if (n == 1 &&
-        _firstAttributes(part)
-                ?.child('staff-details')
-                ?.childText('staff-type') ==
-            'ossia') {
+    final details = _firstAttributes(part)?.child('staff-details');
+    if (n == 1 && details?.childText('staff-type') == 'ossia') {
       partial.add(staves.length);
     }
+    // `<staff-size>` under 100 percent: a staff drawn at cue size.
+    final size = double.tryParse(details?.childText('staff-size') ?? '');
+    if (n == 1 && size != null && size < 100) cue.add(staves.length);
     partStart.add(staves.length);
     partSpan.add(n);
     final first = staves.length;
@@ -489,6 +490,7 @@ StaffSystem staffSystemFromMusicXml(String xml) {
     systemBreaks: systemBreaks,
     pageBreaks: pageBreaks,
     partialStaves: partial,
+    cueStaves: cue,
     crossStaffChords: [for (final c in crossStaffChords) ...c],
   );
 }

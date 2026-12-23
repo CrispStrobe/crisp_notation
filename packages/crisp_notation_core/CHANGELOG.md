@@ -4,6 +4,8 @@
 
 ### Behaviour changes
 
+- `withOssia` staves are drawn at cue size by default; pass `cue: false`
+  for the old full-size staff.
 - `Score.barNumberAt` counts every bar a multi-measure rest stands for (it
   counted the rest as one bar), matching what MusicXML export writes.
 - An MEI opening bar with `@n="0"` reads as a pickup, as MusicXML
@@ -28,6 +30,18 @@
 
 ### Changes
 
+- Page spacers and text frames: `MultiPartScore.spacers` (extra room above
+  a system) and `MultiPartScore.textFrames` (a `TextFrame` of free text),
+  each keyed by the bar whose system they stand above; `layoutPages` takes
+  the same as arguments. Both paginators reserve their room, and each page
+  lists its `PositionedTextFrame`s, which the PDF writer draws.
+- Cue-size ossia staves: `withOssia` draws its staff at `cueStaffScale`
+  (0.75) of a staff space, notes centred over the staff it belongs to and
+  barlines on the system's (`cue: false` keeps a full-size one).
+  `MultiPartScore.cueParts` / `StaffSystem.cueStaves` name such staves,
+  `StaffSystemLayout.staffScale`, `staffPositionY` and `staffPositionAt` map
+  their lines, and MusicXML carries them as `<staff-size>`. The system's
+  opening line in SVG and PDF no longer runs through a partial staff.
 - Fine microtones in MEI and LilyPond. MEI has no attribute for a cents
   offset, so `Pitch.cents` rides on the note's `@type` as `cents:N`. LilyPond
   writes it as a Scheme pitch, `$(ly:make-pitch 0 0 7/100)`, and both read

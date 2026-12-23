@@ -52,11 +52,6 @@ maintainer decision · `[blocked]` on something outside this repo.
   (owner, 2026-12-22).
 - **A2 Empty-bar removal / cutaway staves** (2.3 tail) — hide an empty
   stretch of one staff mid-system. `[mid]`
-- **A3 Cue-size ossia staves** (2.3 tail) — draw `withOssia` staves at cue
-  size. `[mid]`
-- **A4 Page spacers and text frames** (2.5 tail) — extra vertical space
-  between given systems and free text blocks between systems (the title
-  block exists; arbitrary frames do not). `[mid]`
 - **A6 Multi-voice accidental-aware columns** (§2.9 refinement) — notehead
   alignment across staves when multi-voice staves carry accidentals. `[mid]`
 

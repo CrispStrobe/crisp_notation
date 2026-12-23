@@ -30,7 +30,10 @@ layout caching stay valid.
 
 Use `linkedPart` and `withLinkedPart` to edit one part while carrying
 score-wide measure structure across the other parts. Use `withOssia` or
-`withDivisi` for staves that appear only where they have music. When a system
+`withDivisi` for staves that appear only where they have music; an ossia is
+drawn at cue size (`cueParts`, `StaffSystem.cueStaves`, `cueStaffScale` of a
+staff space, its bottom line where a full staff's would be, and
+`StaffSystemLayout.staffPositionY` maps its lines). When a system
 hides staves, the corresponding layout keeps a mapping back to document part
 indices.
 
@@ -75,7 +78,12 @@ Wrapped layouts use a shared width in staff spaces. In `layoutSystems`,
 when justification is enabled. Pagination packs systems within the page
 content box, with margins and optional vertical justification. Set
 `firstPageTop` to reserve room for a title block. The multipart paged
-layout can also reserve a first-system indent for part names.
+layout can also reserve a first-system indent for part names. Page spacers
+(`spacers`, extra room in staff spaces) and free text (`textFrames`, a
+`TextFrame` each) stand above the system that opens at their bar, which
+always opens one: `MultiPartScore` carries them, `layoutPages` takes them
+as arguments, and each page lists its `PositionedTextFrame`s for the PDF
+writer and the Flutter page view to draw.
 
 SVG can embed an engraving font. Supply the font bytes when writing PDF,
 and use `PdfTextFont` for lyrics and markings that need a custom text font.

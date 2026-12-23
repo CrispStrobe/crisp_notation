@@ -20,6 +20,7 @@ import 'layout_settings.dart';
 import 'multi_system.dart';
 import 'page_layout.dart';
 import 'staff_system.dart';
+import 'title_block.dart';
 
 /// A whole piece as N [parts] (each a [Score] with the same measure count and
 /// meter). Line-breaks into multi-staff systems and paginates as one document,
@@ -43,11 +44,23 @@ class MultiPartScore {
   /// on systems where they have any (see [StaffSystem.partialStaves]).
   final Set<int> partialParts;
 
+  /// Indices of parts drawn at cue size: an ossia from [withOssia] (see
+  /// [StaffSystem.cueStaves]).
+  final Set<int> cueParts;
+
   /// Preferred source system breaks, by zero-based measure index.
   final Set<int> systemBreaks;
 
   /// Required page breaks, by zero-based measure index.
   final Set<int> pageBreaks;
+
+  /// Extra room, in staff spaces, above the system that opens at each bar
+  /// (a page spacer). The bar always opens a system.
+  final Map<int, double> spacers;
+
+  /// Free text set above the system that opens at each bar (bar 0: under
+  /// the title block). The bar always opens a system.
+  final Map<int, TextFrame> textFrames;
 
   /// Chords across two adjacent staves (a piano part) on one stem, by
   /// element id (see [StaffSystem.crossStaffChords]).
@@ -59,8 +72,11 @@ class MultiPartScore {
     this.brackets = const [],
     this.barlineGroups = const [],
     this.partialParts = const {},
+    this.cueParts = const {},
     this.systemBreaks = const {},
     this.pageBreaks = const {},
+    this.spacers = const {},
+    this.textFrames = const {},
     this.crossStaffChords = const [],
   }) : assert(parts.length > 0, 'a document needs at least one part');
 
@@ -82,6 +98,7 @@ class MultiPartScore {
                       BarlineGroup(i, i)
                   ],
         partialParts: system.partialStaves,
+        cueParts: system.cueStaves,
         systemBreaks: system.systemBreaks,
         pageBreaks: system.pageBreaks,
         crossStaffChords: system.crossStaffChords,
@@ -104,6 +121,7 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialStaves: partialParts,
+        cueStaves: cueParts,
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
         crossStaffChords: crossStaffChords,
@@ -116,8 +134,11 @@ class MultiPartScore {
         brackets: brackets,
         barlineGroups: barlineGroups,
         partialParts: partialParts,
+        cueParts: cueParts,
         systemBreaks: systemBreaks,
         pageBreaks: pageBreaks,
+        spacers: spacers,
+        textFrames: textFrames,
         crossStaffChords: crossStaffChords,
       );
 
@@ -129,10 +150,14 @@ class MultiPartScore {
       listEquals(other.barlineGroups, barlineGroups) &&
       other.partialParts.length == partialParts.length &&
       other.partialParts.containsAll(partialParts) &&
+      other.cueParts.length == cueParts.length &&
+      other.cueParts.containsAll(cueParts) &&
       other.systemBreaks.length == systemBreaks.length &&
       other.systemBreaks.containsAll(systemBreaks) &&
       other.pageBreaks.length == pageBreaks.length &&
       other.pageBreaks.containsAll(pageBreaks) &&
+      mapEquals(other.spacers, spacers) &&
+      mapEquals(other.textFrames, textFrames) &&
       listEquals(other.crossStaffChords, crossStaffChords);
 
   @override
@@ -141,8 +166,13 @@ class MultiPartScore {
       Object.hashAll(brackets),
       Object.hashAll(barlineGroups),
       Object.hashAll(partialParts.toList()..sort()),
+      Object.hashAllUnordered(cueParts),
       Object.hashAllUnordered(systemBreaks),
       Object.hashAllUnordered(pageBreaks),
+      Object.hashAllUnordered(
+          [for (final e in spacers.entries) Object.hash(e.key, e.value)]),
+      Object.hashAllUnordered(
+          [for (final e in textFrames.entries) Object.hash(e.key, e.value)]),
       Object.hashAll(crossStaffChords));
 
   @override
@@ -172,8 +202,12 @@ class MultiPartPageLayout {
   /// Whether this page's systems were spread to fill the content height.
   final bool justified;
 
+  /// The text frames on this page ([MultiPartScore.textFrames]).
+  final List<PositionedTextFrame> frames;
+
   /// Creates a page layout.
-  const MultiPartPageLayout({required this.systems, required this.justified});
+  const MultiPartPageLayout(
+      {required this.systems, required this.justified, this.frames = const []});
 }
 
 /// A multi-part document broken into systems and paginated.
@@ -211,6 +245,9 @@ class MultiPartPagedLayout {
 ///
 /// [firstPageTop] staff spaces at the top of the first page stay free for
 /// the title block (see `titleBlockHeight`).
+///
+/// The document's [MultiPartScore.spacers] and [MultiPartScore.textFrames]
+/// open a system at their bar and take their room above it.
 MultiPartPagedLayout layoutMultiPartPages(
   MultiPartScore document,
   LayoutSettings settings, {
@@ -232,7 +269,11 @@ MultiPartPagedLayout layoutMultiPartPages(
     document.toStaffSystem(),
     settings,
     maxWidth: metrics.contentWidth,
-    systemBreaks: document.pageBreaks,
+    systemBreaks: {
+      ...document.pageBreaks,
+      ...document.spacers.keys,
+      ...document.textFrames.keys,
+    },
     staffGap: staffGap,
     justify: justify,
     justifyLast: justifyLast,
@@ -249,6 +290,9 @@ MultiPartPagedLayout layoutMultiPartPages(
   // then spreads them. Packed at the full [systemGap], a Lied set three
   // systems a page with a fourth's worth of white between them.
   final packGap = min(systemGap, minSystemGap);
+  final above = FramesAbove(document.spacers, document.textFrames);
+  double heightOf(StaffSystemSystem s) =>
+      above.height(s.firstMeasure) + s.layout.height;
 
   // Greedy vertical packing, then no widowed last system (as `layoutPages`).
   final ranges = <List<StaffSystemSystem>>[];
@@ -257,7 +301,7 @@ MultiPartPagedLayout layoutMultiPartPages(
     final onPage = <StaffSystemSystem>[];
     var used = 0.0;
     while (i < wrapped.systems.length) {
-      final systemHeight = wrapped.systems[i].layout.height;
+      final systemHeight = heightOf(wrapped.systems[i]);
       final needed =
           onPage.isEmpty ? systemHeight : used + packGap + systemHeight;
       if (onPage.isNotEmpty &&
@@ -277,7 +321,7 @@ MultiPartPagedLayout layoutMultiPartPages(
     if (last.length == 1 &&
         previous.length >= 3 &&
         !document.pageBreaks.contains(last.first.firstMeasure) &&
-        previous.last.layout.height + packGap + last.first.layout.height <=
+        heightOf(previous.last) + packGap + heightOf(last.first) <=
             room(ranges.length - 1)) {
       last.insert(0, previous.removeLast());
     }
@@ -290,7 +334,9 @@ MultiPartPagedLayout layoutMultiPartPages(
           p == 0 ? firstPageTop : 0,
           systemGap,
           packGap,
-          justifyVertically && p < ranges.length - 1 && ranges[p].length >= 2),
+          justifyVertically && p < ranges.length - 1 && ranges[p].length >= 2,
+          above,
+          metrics.contentWidth),
   ];
 
   return MultiPartPagedLayout(
@@ -307,8 +353,11 @@ MultiPartPageLayout _positionPage(
   double systemGap,
   double minGap,
   bool justify,
+  FramesAbove above,
+  double width,
 ) {
-  final inked = onPage.fold<double>(0, (h, s) => h + s.layout.height);
+  final inked = onPage.fold<double>(
+      0, (h, s) => h + above.height(s.firstMeasure) + s.layout.height);
   final naturalHeight = inked + systemGap * (onPage.length - 1);
   final extra = justify ? (contentHeight - naturalHeight) : 0.0;
   // Justified, the gaps share all the room left (at least [minGap], which is
@@ -324,11 +373,13 @@ MultiPartPageLayout _positionPage(
           : min(systemGap, max(fit, minGap));
 
   final positioned = <PositionedMultiPartSystem>[];
+  final frames = <PositionedTextFrame>[];
   var y = top;
   for (final system in onPage) {
+    y = above.place(system.firstMeasure, y, width, frames);
     positioned.add(PositionedMultiPartSystem(system: system, top: y));
     y += system.layout.height + gap;
   }
   return MultiPartPageLayout(
-      systems: positioned, justified: justify && extra > 0);
+      systems: positioned, justified: justify && extra > 0, frames: frames);
 }
