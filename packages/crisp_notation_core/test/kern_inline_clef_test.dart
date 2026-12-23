@@ -1,7 +1,7 @@
 // Mid-bar clefs in Humdrum: a `*clef` between data records changes the clef
 // at the time it is reached. A spine with a `**dynam` beside it dropped
-// them on writing, and one after triplets (`12`) read back late, timed by
-// the written values — both found sweeping 7,255 NIFC kern files.
+// them on writing, and one after triplets (`12`) was read and written
+// timed by the written values — both found sweeping 7,255 NIFC kern files.
 
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
@@ -39,6 +39,8 @@ void main() {
     expect(s.measures.first.inlineClefs,
         [InlineClefChange(Fraction(1, 4), Clef.bass)]);
     final once = scoreToKern(s);
+    expect(scoreFromKern(once).measures.first.inlineClefs,
+        s.measures.first.inlineClefs);
     expect(scoreToKern(scoreFromKern(once)), once);
   });
 }

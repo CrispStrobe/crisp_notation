@@ -273,7 +273,7 @@ String scoreToKern(Score score) {
           pendingClefs.isNotEmpty && !(elapsedAt < pendingClefs.first.onset)) {
         lines.add('*clef${_clefCodes[pendingClefs.removeAt(0).clef]}');
       }
-      elapsedAt = elapsedAt + element.duration.toFraction();
+      elapsedAt = elapsedAt + measure.effectiveDurationAt(i);
       for (final text in annById[element.id] ?? const <String>[]) {
         lines.add(_localComment(text));
       }
@@ -577,7 +577,7 @@ void _kernWithExtraSpines(List<String> lines, Score score,
         lines.add(
             across('*clef${_clefCodes[pendingClefs.removeAt(0).clef]}', '*'));
       }
-      elapsedAt = elapsedAt + element.duration.toFraction();
+      elapsedAt = elapsedAt + measure.effectiveDurationAt(i);
       final tok = _token(score.measures, m, 0, i,
           slurStart: slurStarts[element.id] ?? '',
           slurEnd: slurEnds[element.id] ?? '',
