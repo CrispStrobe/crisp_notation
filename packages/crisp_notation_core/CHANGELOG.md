@@ -4,6 +4,10 @@
 
 ### Behaviour changes
 
+- LilyPond: several top-level pieces with the same number of staves read as
+  those staves played through, piece after piece (a movement and its coda,
+  a score split around a text frame). They were read side by side as
+  parts of their own, often of different lengths.
 - `Articulation` gains `harmonic`; an exhaustive `switch` over it in app
   code needs a case for it.
 - ABC `w:` lines read `_` as a held syllable. It was kept as text, so
@@ -47,7 +51,11 @@
   MuseScore's `buzzroll` tremolo and LilyPond `:32^"flz."` (MEI and
   MuseScore carry no stroke count).
 - LilyPond: a top-level `\markup` between two pieces reads as a text frame
-  above the later piece's first bar (`multiPartFromLilyPond`).
+  above the later piece's first bar (`multiPartFromLilyPond`), and
+  `multiPartToLilyPond` writes a text frame that way: the score splits into
+  one `\score` per stretch, each later one after a `\markup` per line of
+  its frame, where no tie, span or repeat crosses (a frame elsewhere is
+  dropped).
 - MuseScore vertical frames (`<VBox>`) between bars read as
   `MultiPartScore.textFrames` (`multiPartScoreFromMscx`) and are written
   back before their bar (`multiPartToMscx`); the opening title frame stays

@@ -697,6 +697,8 @@ String _staffBlock(Score score, {String? nameOverride}) {
 /// labels.
 String multiPartToLilyPond(MultiPartScore multiPart,
     {List<String>? partNames}) {
+  final starts = _pieceStarts(multiPart);
+  if (starts.isNotEmpty) return _piecesToLilyPond(multiPart, starts, partNames);
   final parts = multiPart.parts;
   if (parts.isEmpty) {
     return scoreToLilyPond(Score(clef: Clef.treble, measures: const []));
@@ -743,6 +745,123 @@ String multiPartToLilyPond(MultiPartScore multiPart,
     ..writeln('  \\layout { }')
     ..writeln('}');
   return out.toString();
+}
+
+/// The bars at which [doc] can be written as a new piece, a `\markup` of
+/// its text frame before it: frames after the first bar where nothing
+/// crosses — no tie, no span (slur, hairpin, ottava, trill, glissando,
+/// portamento, pedal, beam) and no repeat. A frame elsewhere is dropped.
+List<int> _pieceStarts(MultiPartScore doc) {
+  if (doc.textFrames.isEmpty) return const [];
+  final count = doc.measureCount;
+  final starts = <int>[];
+  for (final bar in doc.textFrames.keys.toList()..sort()) {
+    if (bar <= 0 || bar >= count) continue;
+    if (doc.parts.every((part) => _splits(part, bar))) starts.add(bar);
+  }
+  return starts;
+}
+
+/// Whether nothing in [score] crosses from bar `bar - 1` into [bar].
+bool _splits(Score score, int bar) {
+  if (bar >= score.measures.length) return false;
+  final barOf = <String, int>{};
+  for (final (m, measure) in score.measures.indexed) {
+    for (final e in measure.voices.expand((v) => v)) {
+      if (e.id != null) barOf[e.id!] = m;
+    }
+  }
+  final before = score.measures[bar - 1];
+  for (final voice in before.voices) {
+    if (voice.lastOrNull case final NoteElement last
+        when last.tieToNext || last.tiedPitches.isNotEmpty) {
+      return false;
+    }
+  }
+  final spans = <(String, String)>[
+    for (final x in score.slurs) (x.startId, x.endId),
+    for (final x in score.hairpins) (x.startId, x.endId),
+    for (final x in score.ottavas) (x.startId, x.endId),
+    for (final x in score.trillExtensions) (x.startId, x.endId),
+    for (final x in score.glissandos) (x.startId, x.endId),
+    for (final x in score.portamentos) (x.startId, x.endId),
+    for (final x in score.pedals) (x.startId, x.endId),
+    for (final x in score.beamSpans) (x.startId, x.endId),
+    for (final x in score.crossMeasureBeams) (x.startId, x.endId),
+  ];
+  for (final (a, b) in spans) {
+    final from = barOf[a], to = barOf[b];
+    if (from != null && to != null && from < bar && to >= bar) return false;
+  }
+  // A repeat open across the split, or one that goes back past it.
+  var open = false;
+  for (final (m, measure) in score.measures.indexed) {
+    if (m == bar && open) return false;
+    if (measure.startRepeat) open = true;
+    if (measure.endRepeat) {
+      if (m >= bar && !open) return false;
+      open = false;
+    }
+    // Nor may a piece open on an ending.
+    if (m == bar && measure.voltaPasses.isNotEmpty) return false;
+  }
+  return true;
+}
+
+/// [doc] as one `\score` per stretch between [starts], each after a
+/// top-level `\markup` for the frame that opens it (one per line).
+String _piecesToLilyPond(
+    MultiPartScore doc, List<int> starts, List<String>? partNames) {
+  final bounds = [0, ...starts, doc.measureCount];
+  final out = StringBuffer();
+  for (var k = 0; k + 1 < bounds.length; k++) {
+    final piece = MultiPartScore(
+      [for (final p in doc.parts) _barsOf(p, bounds[k], bounds[k + 1])],
+      brackets: doc.brackets,
+      barlineGroups: doc.barlineGroups,
+      partialParts: doc.partialParts,
+      cutawayParts: doc.cutawayParts,
+      cueParts: doc.cueParts,
+      crossStaffChords: doc.crossStaffChords,
+    );
+    var text = multiPartToLilyPond(piece, partNames: partNames);
+    if (k > 0) {
+      // The version and the header belong to the file, written once.
+      text = text.replaceFirst(RegExp(r'^\\version[^\n]*\n'), '').replaceFirst(
+          RegExp(r'^\\header \{\n[\s\S]*?\n\}\n', multiLine: true), '');
+      for (final line in doc.textFrames[bounds[k]]!.text.split('\n')) {
+        if (line.trim().isEmpty) continue;
+        out.writeln('\\markup { ${_lyString(line.trim())} }');
+      }
+    }
+    out.write(text);
+  }
+  return out.toString();
+}
+
+/// Bars [start]..[end] of [score] as a score of their own, opening in the
+/// key, meter, clef and tempo in force at [start].
+Score _barsOf(Score score, int start, int end) {
+  var key = score.keySignature;
+  var meter = score.timeSignature;
+  var clef = score.clef;
+  var tempo = score.tempo;
+  for (final m in score.measures.take(start)) {
+    key = m.keyChange ?? key;
+    meter = m.timeChange ?? meter;
+    clef = m.clefChange ?? clef;
+    tempo = m.tempoChange ?? tempo;
+    for (final c in m.inlineClefs) {
+      clef = c.clef;
+    }
+  }
+  return score.copyWith(
+    measures: score.measures.sublist(start, end),
+    keySignature: key,
+    timeSignature: meter,
+    clef: clef,
+    tempo: tempo,
+  );
 }
 
 /// [mark] as written after its note: `\p`, or for a worded dynamic a

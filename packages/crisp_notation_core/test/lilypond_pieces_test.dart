@@ -151,18 +151,22 @@ v = { e'1 }
       expect(() => scoreFromLilyPond(r"{ c'1 }", piece: 1), throwsRangeError);
     });
 
-    test('without piece: the reading is unchanged', () {
+    test('without piece: pieces with the same staves play through', () {
       const ly = r'''
 \score { \new Staff { c'1 } \layout { } }
 \score { \new Staff { d'1 } \layout { } }
 ''';
-      // Two scores, two staves: read together as before.
-      expect(multiPartFromLilyPond(ly).parts, hasLength(2));
+      // Two scores of one staff each: that staff, played through (they were
+      // two parts side by side).
+      expect(_partPitches(multiPartFromLilyPond(ly)), [
+        [60, 62]
+      ]);
       expect(multiPartFromLilyPond(ly, piece: 0).parts, hasLength(1));
-      // So are two scores sharing a staff name.
+      // So do two pieces of one staff that each set their own clef: the
+      // tune, then the bass (side by side they were parts of different
+      // lengths).
       expect(_partPitches(multiPartFromLilyPond(_twoPieces)), [
-        [60, 62, 64, 65],
-        [48, 43]
+        [60, 62, 64, 65, 48, 43]
       ]);
     });
   });

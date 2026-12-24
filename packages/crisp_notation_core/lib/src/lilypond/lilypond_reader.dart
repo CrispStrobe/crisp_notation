@@ -1191,6 +1191,39 @@ String? _instrumentInBlock(LyBlock block) {
 /// any `\addlyrics` — is absorbed into it until the next staff/group boundary.
 /// Containers (`StaffGroup`/`PianoStaff`/…) and `\score`/blocks recurse.
 List<_StaffContent> _collectStaves(List<LyNode> ast) {
+  // Several pieces with the same staves (a suite's movements, or a score
+  // split around a text frame) are those staves played through: each
+  // staff's music runs on from piece to piece. Read side by side they were
+  // parts of their own, as many as the pieces had staves in all.
+  final pieces = [
+    for (final n in ast)
+      if (n is LyScore) n
+  ];
+  if (pieces.length >= 2) {
+    final rest = [
+      for (final n in ast)
+        if (n is! LyScore) n
+    ];
+    final perPiece = [
+      for (final piece in pieces) _staffContentsOf([...rest, piece]),
+    ];
+    final count = perPiece.first.length;
+    if (count >= 1 && perPiece.every((p) => p.length == count)) {
+      return [
+        for (var j = 0; j < count; j++)
+          _StaffContent(
+            [for (final p in perPiece) ...p[j].nodes],
+            perPiece.first[j].instrument,
+            name: perPiece.first[j].name,
+          )..dynamics.addAll([for (final p in perPiece) ...p[j].dynamics]),
+      ];
+    }
+  }
+  return _staffContentsOf(ast);
+}
+
+/// The staves of [ast], each piece's side by side (see [_collectStaves]).
+List<_StaffContent> _staffContentsOf(List<LyNode> ast) {
   final out = <_StaffContent>[];
 
   // Top-level variables: a score commonly names its staves in variables
