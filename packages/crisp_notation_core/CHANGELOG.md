@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Name the teaching enum `BowedTeachingInstrument` so clients can import
+  their own `BowedInstrument` alongside the core library.
+
 - Fill gaps in extracted voices on request, honor supplied string and finger
   constraints, and restate string labels after rests.
 

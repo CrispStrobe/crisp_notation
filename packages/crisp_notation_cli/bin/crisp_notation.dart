@@ -201,8 +201,8 @@ int _teach(List<String> args) {
       !['musicxml', 'xml'].contains(files.last.split('.').last.toLowerCase())) {
     throw _CliError('teach needs input and output.musicxml');
   }
-  final instruments =
-      BowedInstrument.values.where((v) => v.name == options['instrument']);
+  final instruments = BowedTeachingInstrument.values
+      .where((v) => v.name == options['instrument']);
   if (instruments.isEmpty) {
     throw _CliError('choose --instrument violin, viola, cello or bass');
   }

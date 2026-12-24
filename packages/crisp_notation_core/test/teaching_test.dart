@@ -1,13 +1,18 @@
 import 'package:crisp_notation_core/crisp_notation_core.dart';
 import 'package:test/test.dart';
 
+import 'support/consumer_bowed_instrument.dart';
+
 void main() {
+  test('teaching API coexists with an unprefixed consumer BowedInstrument', () {
+    expect(BowedInstrument.cello.name, BowedTeachingInstrument.cello.name);
+  });
   Score drill(String notes) =>
       Score.simple(timeSignature: TimeSignature.fourFour, notes: notes);
   test('closed first position and technical strings survive MusicXML', () {
     final input = drill('d3:q f3 g3 a3');
-    final out =
-        teachingEdition(input, BowedInstrument.cello, romanStrings: true)!;
+    final out = teachingEdition(input, BowedTeachingInstrument.cello,
+        romanStrings: true)!;
     expect(out.stops.map((s) => s.finger), [0, 2, 4, 0]);
     expect(out.score.annotations.map((a) => a.text), ['II', 'I']);
     final round = scoreFromMusicXml(scoreToMusicXml(out.score));
@@ -22,7 +27,7 @@ void main() {
   test('tied notes keep their string and only one bow and finger', () {
     final out = teachingEdition(
         drill('a3:h~ a3:h').copyWith(lyrics: const [Lyric('e0', 'hold')]),
-        BowedInstrument.cello,
+        BowedTeachingInstrument.cello,
         bowings: true)!;
     expect(out.stops.first, out.stops.last);
     expect(out.score.lyrics.single.extender, isTrue);
@@ -33,27 +38,28 @@ void main() {
   });
   test('range bounds, second position and register search', () {
     final high = drill('e4:w');
-    expect(teachingEdition(high, BowedInstrument.cello), isNull);
+    expect(teachingEdition(high, BowedTeachingInstrument.cello), isNull);
     expect(
-        teachingEdition(high, BowedInstrument.cello, maxPosition: 2)!
+        teachingEdition(high, BowedTeachingInstrument.cello, maxPosition: 2)!
             .stops
             .single
             .position,
         2);
-    for (final instrument in BowedInstrument.values) {
+    for (final instrument in BowedTeachingInstrument.values) {
       final result =
           teachingEdition(drill('c6:w'), instrument, transpose: true)!;
       expect(result.stops.single.finger, 0);
       expect(result.shift, lessThan(0));
       expect(result.score.clef, instrument.clef);
       expect(result.score.transposition?.octaves,
-          instrument == BowedInstrument.bass ? 1 : null);
+          instrument == BowedTeachingInstrument.bass ? 1 : null);
     }
     expect(
-        teachingEdition(drill('c2:h c6:h'), BowedInstrument.cello,
+        teachingEdition(drill('c2:h c6:h'), BowedTeachingInstrument.cello,
             transpose: true),
         isNull);
-    expect(() => teachingEdition(drill('c3+e3:w'), BowedInstrument.cello),
+    expect(
+        () => teachingEdition(drill('c3+e3:w'), BowedTeachingInstrument.cello),
         throwsFormatException);
   });
 
@@ -61,12 +67,13 @@ void main() {
       () {
     final input =
         drill('d3:q e3 f3 g3').copyWith(slurs: [const Slur('e0', 'e2')]);
-    final notes = teachingEdition(input, BowedInstrument.cello, bowings: true)!
-        .score
-        .measures
-        .single
-        .elements
-        .cast<NoteElement>();
+    final notes =
+        teachingEdition(input, BowedTeachingInstrument.cello, bowings: true)!
+            .score
+            .measures
+            .single
+            .elements
+            .cast<NoteElement>();
     expect(notes[0].articulations, contains(Articulation.downBow));
     expect(notes[1].articulations, isEmpty);
     expect(notes[2].articulations, isEmpty);
@@ -78,7 +85,8 @@ void main() {
       ])
     ]);
     expect(
-        (teachingEdition(override, BowedInstrument.cello, bowings: true)!
+        (teachingEdition(override, BowedTeachingInstrument.cello,
+                    bowings: true)!
                 .score
                 .measures
                 .first
@@ -107,7 +115,7 @@ void main() {
     expect(picked.measures.single.voice2, isEmpty);
     expect(() => teachingVoice(input, 3), throwsFormatException);
     expect(
-        () => teachingEdition(picked, BowedInstrument.cello,
+        () => teachingEdition(picked, BowedTeachingInstrument.cello,
             transpose: true, semitones: 1),
         throwsFormatException);
   });
@@ -136,19 +144,19 @@ void main() {
   });
   test('a marked violin fourth finger takes priority over an open string', () {
     final song = drill('a4:w=4');
-    final out =
-        teachingEdition(song, BowedInstrument.violin, keepFingering: true)!;
+    final out = teachingEdition(song, BowedTeachingInstrument.violin,
+        keepFingering: true)!;
     expect(out.stops.single.finger, 4);
     expect(out.stops.single.string, 3);
     final impossible = song.copyWith(tabVoicings: const [
       TabVoicing('e0', [1])
     ]);
     expect(
-        teachingEdition(impossible, BowedInstrument.violin,
+        teachingEdition(impossible, BowedTeachingInstrument.violin,
             keepFingering: true),
         isNull);
     expect(
-        teachingEdition(impossible, BowedInstrument.violin)!
+        teachingEdition(impossible, BowedTeachingInstrument.violin)!
             .stops
             .single
             .finger,
@@ -156,9 +164,9 @@ void main() {
   });
   test('reapplying lessons keeps one string cue per entrance', () {
     final song = drill('d3:q d3 r:q d3');
-    final out = teachingEdition(song, BowedInstrument.cello)!;
-    final again =
-        teachingEdition(out.score, BowedInstrument.cello, keepFingering: true)!;
+    final out = teachingEdition(song, BowedTeachingInstrument.cello)!;
+    final again = teachingEdition(out.score, BowedTeachingInstrument.cello,
+        keepFingering: true)!;
     expect(again.score.annotations.map((a) => a.elementId), ['e0', 'e3']);
     expect(
         again.score.measures.single.elements

@@ -12,7 +12,7 @@ import 'theory/transposition.dart';
 
 /// Open pitches in written MIDI order from string I to IV.
 /// Bass input and output use written pitches (one octave above sounding).
-enum BowedInstrument {
+enum BowedTeachingInstrument {
   /// Violin in fifths.
   violin([76, 69, 62, 55], Clef.treble),
 
@@ -30,7 +30,7 @@ enum BowedInstrument {
 
   /// Conventional reading clef.
   final Clef clef;
-  const BowedInstrument(this.open, this.clef);
+  const BowedTeachingInstrument(this.open, this.clef);
 }
 
 /// One playable choice. String numbers start at 1 on the highest string.
@@ -148,7 +148,8 @@ final _restValues = [
 /// closed cello hand shape, low/high second violin/viola, or Simandl bass.
 /// Position 2 moves this pattern up a whole tone. Open strings can ring
 /// in either position. A tied continuation never changes the chosen stop.
-TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
+TeachingEdition? teachingEdition(
+    Score source, BowedTeachingInstrument instrument,
     {bool transpose = false,
     int? semitones,
     int maxPosition = 1,
@@ -208,8 +209,8 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
   }
   if (notes.isEmpty) return null;
   final pattern = switch (instrument) {
-    BowedInstrument.cello => const {2: 1, 3: 2, 4: 3, 5: 4},
-    BowedInstrument.bass => const {2: 1, 3: 2, 4: 4},
+    BowedTeachingInstrument.cello => const {2: 1, 3: 2, 4: 3, 5: 4},
+    BowedTeachingInstrument.bass => const {2: 1, 3: 2, 4: 4},
     _ => const {2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4},
   };
   final pitches = notes.map((n) => n.pitches.single.midiNumber).toList();
@@ -431,7 +432,7 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
         clef: instrument.clef,
         metadata: score.metadata.copyWith(
             instrument: instrument.name, midiProgram: 40 + instrument.index),
-        transposition: instrument == BowedInstrument.bass
+        transposition: instrument == BowedTeachingInstrument.bass
             ? const Transposition(Interval.perfectUnison, octaves: 1)
             : null,
         measures: [
