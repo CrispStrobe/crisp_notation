@@ -93,6 +93,19 @@ void main() {
     expect(scoreFromMusicXml(xml).clef, Clef.bass);
   });
 
+  test('teach accepts a named signature and rejects conflicting requests',
+      () async {
+    final path = '${tmp.path}/named.musicxml';
+    final args = ['teach', samplePath, path, '--instrument', 'cello', '--key'];
+    final r = await run([...args, 'D']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final xml = File(path).readAsStringSync();
+    expect(scoreFromMusicXml(xml).keySignature.fifths, 2);
+    expect((await run([...args, 'Z'])).exitCode, isNot(0));
+    expect((await run([...args, 'D', '--shift', '1'])).exitCode, isNot(0));
+    expect(File(path).readAsStringSync(), xml);
+  });
+
   test('one staff wraps to width and paged SVG embeds the explicit music font',
       () async {
     final input = '${tmp.path}/lines.musicxml';

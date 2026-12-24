@@ -8,6 +8,7 @@ import 'theory/clef.dart';
 import 'theory/duration.dart';
 import 'theory/fraction.dart';
 import 'theory/interval.dart';
+import 'theory/key_signature.dart';
 import 'theory/transposition.dart';
 
 /// Open pitches in written MIDI order from string I to IV.
@@ -144,14 +145,46 @@ final _restValues = [
     for (var dots = 0; dots <= 2; dots++) NoteDuration(base, dots: dots)
 ]..sort((a, b) => b.toFraction().compareTo(a.toFraction()));
 
+// Reduce each group of seven fifths to a chromatic unison, then move
+// the remaining fifths within one octave. This preserves the requested
+// spelling even for enharmonic changes such as Gb to F#.
+Score _moveSignature(Score score, int fifths, int shift) {
+  const withinOctave = [
+    Interval.perfectUnison,
+    Interval.perfectFifth,
+    Interval.majorSecond,
+    Interval.majorSixth,
+    Interval.majorThird,
+    Interval.majorSeventh,
+    Interval.augmentedFourth
+  ];
+  void move(Interval interval) {
+    score = score.transposedBy(interval, descending: fifths < 0);
+    shift -= fifths.sign * interval.semitones;
+  }
+
+  for (var i = 0; i < fifths.abs() ~/ 7; i++) {
+    move(const Interval(IntervalQuality.augmented, 1));
+  }
+  if (fifths % 7 != 0) move(withinOctave[fifths.abs() % 7]);
+  assert(shift % 12 == 0);
+  for (var i = 0; i < shift.abs() ~/ 12; i++) {
+    score = score.transposedBy(Interval.perfectOctave, descending: shift < 0);
+  }
+  return score;
+}
+
 /// Find a minimum-cost path through a monophonic melody. Position 1 uses
 /// closed cello hand shape, low/high second violin/viola, or Simandl bass.
 /// Position 2 moves this pattern up a whole tone. Open strings can ring
 /// in either position. A tied continuation never changes the chosen stop.
+/// [targetKey] searches playable octaves in the requested initial signature
+/// while retaining the source mode. It excludes [transpose] and [semitones].
 TeachingEdition? teachingEdition(
     Score source, BowedTeachingInstrument instrument,
     {bool transpose = false,
     int? semitones,
+    KeySignature? targetKey,
     int maxPosition = 1,
     bool preferOpen = true,
     bool keepFingering = false,
@@ -159,8 +192,15 @@ TeachingEdition? teachingEdition(
     bool bowings = false,
     bool replaceStringLabels = false,
     bool romanStrings = false}) {
-  if (transpose && semitones != null) {
-    throw const FormatException('Choose automatic or fixed transposition');
+  if (targetKey != null &&
+      (!source.keySignature.isStandard || !targetKey.isStandard)) {
+    throw const FormatException('Key selection requires standard signatures');
+  }
+  final fifths =
+      targetKey == null ? null : targetKey.fifths - source.keySignature.fifths;
+  final search = transpose || targetKey != null;
+  if ((search && semitones != null) || (transpose && targetKey != null)) {
+    throw const FormatException('Choose only one transposition method');
   }
   if (maxPosition < 1 || maxPosition > 2) {
     throw RangeError.range(maxPosition, 1, 2);
@@ -217,11 +257,12 @@ TeachingEdition? teachingEdition(
   final low = pitches.reduce((a, b) => a < b ? a : b),
       high = pitches.reduce((a, b) => a > b ? a : b);
   TeachingEdition? best;
-  final from = transpose ? instrument.open.last - low : (semitones ?? 0);
-  final to = transpose
+  final from = search ? instrument.open.last - low : (semitones ?? 0);
+  final to = search
       ? instrument.open.first + pattern.keys.last + 2 * (maxPosition - 1) - high
       : (semitones ?? 0);
   for (var shift = from; shift <= to; shift++) {
+    if (fifths != null && (shift - 7 * fifths) % 12 != 0) continue;
     final layers = <Map<StringStop, (int, StringStop?)>>[];
     for (final (i, pitch) in pitches.indexed) {
       final layer = <StringStop, (int, StringStop?)>{};
@@ -283,26 +324,31 @@ TeachingEdition? teachingEdition(
     var score = source.transposition == null
         ? source
         : source.transposedBy(Interval.perfectUnison, keepTransposition: false);
-    const intervals = [
-      Interval.perfectUnison,
-      Interval.minorSecond,
-      Interval.majorSecond,
-      Interval.minorThird,
-      Interval.majorThird,
-      Interval.perfectFourth,
-      Interval.augmentedFourth,
-      Interval.perfectFifth,
-      Interval.minorSixth,
-      Interval.majorSixth,
-      Interval.minorSeventh,
-      Interval.majorSeventh
-    ];
-    for (var j = 0; j < shift.abs() ~/ 12; j++) {
-      score = score.transposedBy(Interval.perfectOctave, descending: shift < 0);
-    }
-    if (shift.abs() % 12 != 0) {
-      score = score.transposedBy(intervals[shift.abs() % 12],
-          descending: shift < 0);
+    if (fifths != null) {
+      score = _moveSignature(score, fifths, shift);
+    } else {
+      const intervals = [
+        Interval.perfectUnison,
+        Interval.minorSecond,
+        Interval.majorSecond,
+        Interval.minorThird,
+        Interval.majorThird,
+        Interval.perfectFourth,
+        Interval.augmentedFourth,
+        Interval.perfectFifth,
+        Interval.minorSixth,
+        Interval.majorSixth,
+        Interval.minorSeventh,
+        Interval.majorSeventh
+      ];
+      for (var j = 0; j < shift.abs() ~/ 12; j++) {
+        score =
+            score.transposedBy(Interval.perfectOctave, descending: shift < 0);
+      }
+      if (shift.abs() % 12 != 0) {
+        score = score.transposedBy(intervals[shift.abs() % 12],
+            descending: shift < 0);
+      }
     }
     // Free text may be a rehearsal mark. Only remove conventional labels
     // when the caller identifies the source as an annotated string part.
@@ -401,7 +447,8 @@ TeachingEdition? teachingEdition(
           id: id,
           pitches: n.pitches,
           duration: n.duration,
-          showAccidental: shift == 0 ? n.showAccidental : null,
+          showAccidental:
+              shift == 0 && (fifths ?? 0) == 0 ? n.showAccidental : null,
           tieToNext: n.tieToNext,
           tiedPitches: n.tiedPitches,
           articulations: marks,

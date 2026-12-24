@@ -33,7 +33,7 @@ Usage: crisp_notation <command> [arguments]
 Commands:
   teach     <in> <out.musicxml> --instrument cello|violin|viola|bass
             [--part N] [--voice N] [--fill-rests] [--keep-fingering]
-            [--auto-key | --shift N]
+            [--auto-key | --key D | --shift N]
             [--max-position 1|2] [--neutral-open]
             [--note-names] [--bowings] [--roman-strings] [--replace-string-labels]
   info      <in>                       Summarize a score (clef, meter, sizes)
@@ -239,9 +239,31 @@ int _teach(List<String> args) {
       ? staff
       : teachingVoice(staff, voice,
           fillRests: options.containsKey('fill-rests'));
+  const keys = [
+    'Cb',
+    'Gb',
+    'Db',
+    'Ab',
+    'Eb',
+    'Bb',
+    'F',
+    'C',
+    'G',
+    'D',
+    'A',
+    'E',
+    'B',
+    'F#',
+    'C#'
+  ];
+  final key = options['key'];
+  if (key != null && !keys.contains(key)) {
+    throw _CliError('--key expects a major signature name such as D, Bb or F#');
+  }
   final result = teachingEdition(input, instruments.single,
       transpose: options.containsKey('auto-key'),
       semitones: number('shift'),
+      targetKey: key == null ? null : KeySignature(keys.indexOf(key) - 7),
       maxPosition: pos,
       preferOpen: !options.containsKey('neutral-open'),
       keepFingering: options.containsKey('keep-fingering'),

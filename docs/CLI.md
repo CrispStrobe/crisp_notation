@@ -359,7 +359,22 @@ produces an error.
 
 Extraction retains lyrics, tuplets, slurs, dynamics,
 hairpins, chord symbols and text tied to the selected elements. It drops
-other score-level spans. Use either a fixed semitone shift or automatic search.
+other score-level spans. Choose at most one of
+`--shift N`, `--auto-key` and `--key NAME`.
+
+Use `--key D` to keep two sharps and search only for the easiest playable
+octave. For example, to prepare the first voice in D major from a major-key
+score, run
+
+```sh
+crisp_notation teach song.mscz lesson.musicxml --instrument cello --part 1 --voice 1 --key D
+```
+
+Name the initial signature by its major key using English pitch names
+from `Cb` through `C#` (including `Bb` and `F#`). The mode stays unchanged.
+For a minor-key source, `--key D` therefore gives B minor. Later key changes
+move with the melody. Custom signatures require a different transposition
+option.
 
 Choose violin, viola, cello or bass. The default keeps the written pitches.
 With `--auto-key`, dynamic programming compares playable semitone shifts

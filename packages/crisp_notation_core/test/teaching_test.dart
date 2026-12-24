@@ -9,6 +9,84 @@ void main() {
   });
   Score drill(String notes) =>
       Score.simple(timeSignature: TimeSignature.fourFour, notes: notes);
+  test('target signature chooses a playable octave with correct spelling', () {
+    final song =
+        drill('eb4:q f4 g4 ab4').copyWith(keySignature: const KeySignature(-3));
+    final out = teachingEdition(song, BowedTeachingInstrument.cello,
+        targetKey: const KeySignature(2))!;
+    expect(out.shift, -13);
+    expect(out.score.keySignature.fifths, 2);
+    expect(out.stops.map((s) => s.finger), [0, 1, 3, 4]);
+    expect(
+        out.score.measures.single.elements
+            .whereType<NoteElement>()
+            .elementAt(2)
+            .pitches
+            .single,
+        const Pitch(Step.f, alter: 1, octave: 3));
+    expect(
+        () => teachingEdition(song, BowedTeachingInstrument.cello,
+            targetKey: const KeySignature(2), transpose: true),
+        throwsFormatException);
+    expect(
+        () => teachingEdition(song, BowedTeachingInstrument.cello,
+            targetKey: const KeySignature.custom([])),
+        throwsFormatException);
+  });
+  test('enharmonic target changes spelling at equal sounding pitch', () {
+    final song = drill('gb3:w').copyWith(keySignature: const KeySignature(-6));
+    final out = teachingEdition(song, BowedTeachingInstrument.cello,
+        targetKey: const KeySignature(6))!;
+    expect(out.shift, 0);
+    expect(out.score.keySignature.fifths, 6);
+    expect(
+        (out.score.measures.single.elements.single as NoteElement)
+            .pitches
+            .single,
+        const Pitch(Step.f, alter: 1, octave: 3));
+  });
+  test('all standard signature pairs retain the tonic letter and alteration',
+      () {
+    const tonics = [
+      'cb',
+      'gb',
+      'db',
+      'ab',
+      'eb',
+      'bb',
+      'f',
+      'c',
+      'g',
+      'd',
+      'a',
+      'e',
+      'b',
+      'f#',
+      'c#'
+    ];
+    for (final (i, from) in tonics.indexed) {
+      final song =
+          drill('${from}4:w').copyWith(keySignature: KeySignature(i - 7));
+      for (final (j, to) in tonics.indexed) {
+        final out = teachingEdition(song, BowedTeachingInstrument.cello,
+            maxPosition: 2, targetKey: KeySignature(j - 7))!;
+        Pitch tonic(Score s) =>
+            (s.measures.single.elements.single as NoteElement).pitches.single;
+        final pitch = tonic(out.score), expected = tonic(drill('${to}3:w'));
+        expect((
+          out.score.keySignature.fifths,
+          pitch.step,
+          pitch.alter,
+          pitch.midiNumber
+        ), (
+          j - 7,
+          expected.step,
+          expected.alter,
+          tonic(song).midiNumber + out.shift
+        ), reason: '$from to $to');
+      }
+    }
+  });
   test('closed first position and technical strings survive MusicXML', () {
     final input = drill('d3:q f3 g3 a3');
     final out = teachingEdition(input, BowedTeachingInstrument.cello,

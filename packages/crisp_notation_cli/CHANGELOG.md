@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept `teach --key D` and other standard signature names for octave search.
+
 - Support --fill-rests and --keep-fingering when preparing lessons.
 
 - Select a one-based staff and melody voice in teach and allow fixed semitone shifts.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow `teachingEdition` to select a playable octave in a given `targetKey`.
+
 - Name the teaching enum `BowedTeachingInstrument` so clients can import
   their own `BowedInstrument` alongside the core library.
 
