@@ -32,7 +32,8 @@ Usage: crisp_notation <command> [arguments]
 
 Commands:
   teach     <in> <out.musicxml> --instrument cello|violin|viola|bass
-            [--auto-key] [--max-position 1|2] [--neutral-open]
+            [--part N] [--voice N] [--auto-key | --shift N]
+            [--max-position 1|2] [--neutral-open]
             [--note-names] [--bowings] [--roman-strings] [--replace-string-labels]
   info      <in>                       Summarize a score (clef, meter, sizes)
   timeline  <in> [--bpm N] [--no-expand]
@@ -207,13 +208,31 @@ int _teach(List<String> args) {
     throw _CliError('--max-position must be 1 or 2');
   }
   final doc = loadScoreDocument(files.first, options);
-  if (doc != null && doc.parts.length != 1 && !options.containsKey('single')) {
-    throw _CliError(
-        'choose a monophonic melody or use --single for the first part');
+  int? number(String name) {
+    if (!options.containsKey(name)) return null;
+    return int.tryParse(options[name]!) ??
+        (throw _CliError('--$name requires an integer'));
   }
-  final input = doc?.parts.first ?? loadScoreFile(files.first, options);
+
+  final part = number('part'), voice = number('voice');
+  if (part != null && (part < 1 || part > (doc?.parts.length ?? 1))) {
+    throw _CliError('invalid --part index (one-based)');
+  }
+  if (voice != null && (voice < 1 || voice > 4)) {
+    throw _CliError('--voice must be 1 to 4');
+  }
+  if (doc != null &&
+      doc.parts.length != 1 &&
+      part == null &&
+      !options.containsKey('single')) {
+    throw _CliError('select a staff with --part N');
+  }
+  final staff =
+      doc?.parts[(part ?? 1) - 1] ?? loadScoreFile(files.first, options);
+  final input = voice == null ? staff : teachingVoice(staff, voice);
   final result = teachingEdition(input, instruments.single,
       transpose: options.containsKey('auto-key'),
+      semitones: number('shift'),
       maxPosition: pos,
       preferOpen: !options.containsKey('neutral-open'),
       noteNames: options.containsKey('note-names'),

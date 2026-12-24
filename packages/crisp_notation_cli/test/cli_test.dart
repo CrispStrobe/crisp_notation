@@ -127,6 +127,37 @@ void main() {
     expect(svg, contains('data:font/otf;base64,'));
     expect('scale(12.0)'.allMatches(svg).length, 3);
   });
+  test('teach reads a staff and voice directly and honors a fixed shift',
+      () async {
+    final source = '${tmp.path}/voices.musicxml',
+        dest = '${tmp.path}/solo.musicxml';
+    final score = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'd4:w ; a4:w');
+    File(source)
+        .writeAsStringSync(multiPartToMusicXml(MultiPartScore([score, score])));
+    final result = await run([
+      'teach',
+      source,
+      dest,
+      '--instrument',
+      'cello',
+      '--part',
+      '2',
+      '--voice',
+      '2',
+      '--shift',
+      '-12'
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final solo = scoreFromMusicXml(File(dest).readAsStringSync());
+    expect(
+        (solo.measures.single.elements.single as NoteElement)
+            .pitches
+            .single
+            .midiNumber,
+        57);
+    expect(solo.measures.single.voice2, isEmpty);
+  });
   test('info summarizes the score', () async {
     final r = await run(['info', samplePath]);
     expect(r.exitCode, 0);

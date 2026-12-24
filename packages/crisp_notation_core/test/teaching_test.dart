@@ -20,9 +20,12 @@ void main() {
     expect(input.annotations, isEmpty);
   });
   test('tied notes keep their string and only one bow and finger', () {
-    final out = teachingEdition(drill('a3:h~ a3:h'), BowedInstrument.cello,
+    final out = teachingEdition(
+        drill('a3:h~ a3:h').copyWith(lyrics: const [Lyric('e0', 'hold')]),
+        BowedInstrument.cello,
         bowings: true)!;
     expect(out.stops.first, out.stops.last);
+    expect(out.score.lyrics.single.extender, isTrue);
     final notes = out.score.measures.single.elements.cast<NoteElement>();
     expect(notes.first.articulations, contains(Articulation.downBow));
     expect(notes.last.fingerings, isEmpty);
@@ -51,6 +54,61 @@ void main() {
             transpose: true),
         isNull);
     expect(() => teachingEdition(drill('c3+e3:w'), BowedInstrument.cello),
+        throwsFormatException);
+  });
+
+  test('a slur takes one bow and an explicit up bow sets the next direction',
+      () {
+    final input =
+        drill('d3:q e3 f3 g3').copyWith(slurs: [const Slur('e0', 'e2')]);
+    final notes = teachingEdition(input, BowedInstrument.cello, bowings: true)!
+        .score
+        .measures
+        .single
+        .elements
+        .cast<NoteElement>();
+    expect(notes[0].articulations, contains(Articulation.downBow));
+    expect(notes[1].articulations, isEmpty);
+    expect(notes[2].articulations, isEmpty);
+    expect(notes[3].articulations, contains(Articulation.upBow));
+    final override = input.copyWith(measures: [
+      input.measures.first.copyWith(elements: [
+        notes.first.copyWith(articulations: {Articulation.upBow}),
+        ...notes.skip(1).map((n) => n.copyWith(articulations: {}))
+      ])
+    ]);
+    expect(
+        (teachingEdition(override, BowedInstrument.cello, bowings: true)!
+                .score
+                .measures
+                .first
+                .elements
+                .last as NoteElement)
+            .articulations,
+        contains(Articulation.downBow));
+  });
+  test('word boundaries span bars independently for each verse', () {
+    final input = drill('d3:w | e3:h f3').copyWith(lyrics: const [
+      Lyric('e0', 'a', hyphenToNext: true),
+      Lyric('e0', 'one', verse: 2),
+      Lyric('e1', 'b', hyphenToNext: true),
+      Lyric('e1', 'two', verse: 2),
+      Lyric('e2', 'c')
+    ]);
+    final xml = scoreToMusicXml(input);
+    expect(RegExp(r'<syllabic>([a-z]+)').allMatches(xml).map((m) => m[1]),
+        ['begin', 'single', 'middle', 'single', 'end']);
+  });
+  test('voice selection retains only its lyrics and rejects missing bars', () {
+    final input = drill('d3:w ; a3:w')
+        .copyWith(lyrics: const [Lyric('e0', 'one'), Lyric('e1', 'two')]);
+    final picked = teachingVoice(input, 2);
+    expect(picked.lyrics.single.text, 'two');
+    expect(picked.measures.single.voice2, isEmpty);
+    expect(() => teachingVoice(input, 3), throwsFormatException);
+    expect(
+        () => teachingEdition(picked, BowedInstrument.cello,
+            transpose: true, semitones: 1),
         throwsFormatException);
   });
 }

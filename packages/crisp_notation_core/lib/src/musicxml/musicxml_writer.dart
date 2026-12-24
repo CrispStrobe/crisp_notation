@@ -1592,7 +1592,7 @@ class _PartWriter {
             out.write('<notations>${tieMarks.join()}'
                 '${_technicalXml(technicalMarks)}</notations>');
           }
-          if (p == 0 && id != null) out.write(_lyricXml(id));
+          if (p == 0 && id != null) out.write(_lyricXml(id, voice));
           out.writeln('</note>');
         }
       }
@@ -1823,7 +1823,10 @@ class _PartWriter {
   String _technicalXml(List<String> marks) =>
       marks.isEmpty ? '' : '<technical>${marks.join()}</technical>';
 
-  String _lyricXml(String id) {
+  // A hyphen joins adjacent syllables in the same part, voice and verse.
+  final _unfinishedWords = <(String, int)>{};
+
+  String _lyricXml(String id, String voice) {
     final lyrics = _lyricsById[id];
     if (lyrics == null) return '';
     // Syllables in the same verse on this one note are an elision group — one
@@ -1837,8 +1840,16 @@ class _PartWriter {
       final syllables = byVerse[verse]!;
       // The group's hyphen leads on from it: the reader gives it to the last
       // syllable, but two lyrics of one verse on a note may carry it on any.
-      final syllabic =
-          syllables.any((l) => l.hyphenToNext) ? 'begin' : 'single';
+      final row = (voice, verse);
+      final previous = _unfinishedWords.remove(row);
+      final next = syllables.any((l) => l.hyphenToNext);
+      if (next) _unfinishedWords.add(row);
+      final syllabic = switch ((previous, next)) {
+        (true, true) => 'middle',
+        (true, false) => 'end',
+        (false, true) => 'begin',
+        (false, false) => 'single'
+      };
       final extend = syllables.last.extender ? '<extend/>' : '';
       out.write('<lyric number="$verse"><syllabic>$syllabic</syllabic>');
       for (var i = 0; i < syllables.length; i++) {

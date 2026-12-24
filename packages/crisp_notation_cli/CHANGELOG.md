@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select a one-based staff and melody voice in teach and allow fixed semitone shifts.
+
 - Add the teach command, teaching layout preset, strict breaks, adjustable
   system gaps, local text font discovery and wrapped or paged single-staff SVG.
 

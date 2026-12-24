@@ -2,6 +2,7 @@
 library;
 
 import 'model/element.dart';
+import 'model/measure.dart';
 import 'model/score.dart';
 import 'theory/clef.dart';
 import 'theory/interval.dart';
@@ -41,18 +42,69 @@ typedef TeachingEdition = ({
   List<StringStop> stops
 });
 
+/// Extract a one-based melody voice, retaining its lyrics, tuplets, slurs,
+/// dynamics, hairpins, chord symbols and text. Reject silent missing voices
+/// instead of shifting later bars earlier in time.
+Score teachingVoice(Score source, int voice) {
+  if (voice < 1 || voice > 4) throw RangeError.range(voice, 1, 4);
+  final ids = <String>{};
+  final measures = <Measure>[];
+  for (final (index, m) in source.measures.indexed) {
+    final elements = m.voiceAt(voice - 1);
+    if (elements.isEmpty && m.voices.any((v) => v.isNotEmpty)) {
+      throw FormatException('Voice $voice is absent in bar ${index + 1}');
+    }
+    ids.addAll(elements.map((e) => e.id).whereType<String>());
+    measures.add(m.copyWith(
+        elements: elements,
+        voice2: const [],
+        voice3: const [],
+        voice4: const [],
+        tuplets: [
+          for (final t in m.tupletsForVoice(voice - 1))
+            TupletSpan(t.startIndex, t.endIndex,
+                actual: t.actual, normal: t.normal, hidden: t.hidden)
+        ]));
+  }
+  bool span(String a, String b) => ids.contains(a) && ids.contains(b);
+  return Score(
+      clef: source.clef,
+      keySignature: source.keySignature,
+      timeSignature: source.timeSignature,
+      metadata: source.metadata,
+      tempo: source.tempo,
+      transposition: source.transposition,
+      measures: measures,
+      annotations:
+          source.annotations.where((a) => ids.contains(a.elementId)).toList(),
+      chordSymbols:
+          source.chordSymbols.where((a) => ids.contains(a.elementId)).toList(),
+      lyrics: source.lyrics.where((a) => ids.contains(a.elementId)).toList(),
+      dynamics:
+          source.dynamics.where((a) => ids.contains(a.elementId)).toList(),
+      slurs: source.slurs.where((a) => span(a.startId, a.endId)).toList(),
+      hairpins: source.hairpins.where((a) => span(a.startId, a.endId)).toList(),
+      beamSpans:
+          source.beamSpans.where((a) => span(a.startId, a.endId)).toList(),
+      beamsExplicit: source.beamsExplicit);
+}
+
 /// Find a minimum-cost path through a monophonic melody. Position 1 uses
 /// closed cello hand shape, low/high second violin/viola, or Simandl bass.
 /// Position 2 moves this pattern up a whole tone. Open strings can ring
 /// in either position. A tied continuation never changes the chosen stop.
 TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
     {bool transpose = false,
+    int? semitones,
     int maxPosition = 1,
     bool preferOpen = true,
     bool noteNames = false,
     bool bowings = false,
     bool replaceStringLabels = false,
     bool romanStrings = false}) {
+  if (transpose && semitones != null) {
+    throw const FormatException('Choose automatic or fixed transposition');
+  }
   if (maxPosition < 1 || maxPosition > 2) {
     throw RangeError.range(maxPosition, 1, 2);
   }
@@ -82,10 +134,10 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
   final low = pitches.reduce((a, b) => a < b ? a : b),
       high = pitches.reduce((a, b) => a > b ? a : b);
   TeachingEdition? best;
-  final from = transpose ? instrument.open.last - low : 0;
+  final from = transpose ? instrument.open.last - low : (semitones ?? 0);
   final to = transpose
       ? instrument.open.first + pattern.keys.last + 2 * (maxPosition - 1) - high
-      : 0;
+      : (semitones ?? 0);
   for (var shift = from; shift <= to; shift++) {
     final layers = <Map<StringStop, (int, StringStop?)>>[];
     for (final (i, pitch) in pitches.indexed) {
@@ -178,7 +230,23 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
       for (final m in score.measures)
         for (final e in m.elements) e.id
     };
-    var i = 0, attack = 0;
+    final insideSlur = <int>{};
+    if (bowings) {
+      final indices = {
+        for (final (i, n) in notes.indexed)
+          if (n.id != null) n.id!: i
+      };
+      for (final slur in score.slurs) {
+        final start = indices[slur.startId], end = indices[slur.endId];
+        if (start != null && end != null) {
+          for (var j = start + 1; j <= end; j++) {
+            insideSlur.add(j);
+          }
+        }
+      }
+    }
+    var i = 0;
+    var down = true;
     NoteElement mark(NoteElement n) {
       final index = i++, stop = stops[index];
       final tied = index > 0 && notes[index - 1].hasOutgoingTie;
@@ -217,18 +285,50 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
         annotations.add(Annotation(id, label.join(' '), bold: true));
       }
       final marks = {...n.articulations};
-      if (!tied &&
-          bowings &&
-          !marks.contains(Articulation.upBow) &&
-          !marks.contains(Articulation.downBow)) {
-        marks.add(attack.isEven ? Articulation.downBow : Articulation.upBow);
+      if (bowings) {
+        if (marks.contains(Articulation.upBow)) {
+          down = true;
+        } else if (marks.contains(Articulation.downBow)) {
+          down = false;
+        } else if (!tied && !insideSlur.contains(index)) {
+          marks.add(down ? Articulation.downBow : Articulation.upBow);
+          down = !down;
+        }
       }
-      if (!tied) attack++;
-      return n.copyWith(
-          id: id, fingerings: tied ? [] : [stop.finger], articulations: marks);
+      // The source may have forced stems for two voices on a single staff.
+      // Let the new clef and register determine stem directions.
+      return NoteElement(
+          id: id,
+          pitches: n.pitches,
+          duration: n.duration,
+          showAccidental: shift == 0 ? n.showAccidental : null,
+          tieToNext: n.tieToNext,
+          tiedPitches: n.tiedPitches,
+          articulations: marks,
+          ornament: n.ornament,
+          fingerings: tied ? [] : [stop.finger],
+          arpeggio: n.arpeggio,
+          tremolo: n.tremolo,
+          flutterTongue: n.flutterTongue,
+          notehead: n.notehead,
+          noteheadsByPitch: n.noteheadsByPitch,
+          velocity: n.velocity);
     }
 
+    final sustained = {
+      for (final n in notes)
+        if (n.hasOutgoingTie) n.id
+    };
     score = score.copyWith(
+        lyrics: [
+          for (final l in score.lyrics)
+            if (sustained.contains(l.elementId) &&
+                !l.elidesToNext &&
+                !l.hyphenToNext)
+              Lyric(l.elementId, l.text, verse: l.verse, extender: true)
+            else
+              l
+        ],
         clef: instrument.clef,
         metadata: score.metadata.copyWith(
             instrument: instrument.name, midiProgram: 40 + instrument.index),

@@ -348,6 +348,13 @@ crisp_notation render lesson.musicxml lesson.pdf --teaching --text-font auto
 crisp_notation render lesson.musicxml lesson.svg --teaching --pages --text-font auto
 ```
 
+For a melody inside a larger score use one-based staff and voice numbers.
+For example, `--part 1 --voice 1 --shift -12` extracts the top voice of
+the first staff and moves it down an octave. A missing voice in a populated
+bar produces an error. Extraction retains lyrics, tuplets, slurs, dynamics,
+hairpins, chord symbols and text tied to the selected elements. It drops
+other score-level spans. Use either a fixed semitone shift or automatic search.
+
 Choose violin, viola, cello or bass. The default keeps the written pitches.
 With `--auto-key`, dynamic programming compares playable semitone shifts
 across the instrument's register. It charges for stopped notes, crossings,
@@ -360,8 +367,8 @@ check for unrelated text with those labels. Structured rehearsal marks remain.
 First position uses a closed hand on cello and a 1–2–4 bass pattern.
 `--max-position 2` also tries a whole-tone shift and prints position changes.
 `--neutral-open` removes the open-string preference. `--note-names` adds written
-pitch labels. `--bowings` suggests alternating strokes per attack, retaining
-existing bow marks. These are practice suggestions and ignore slur phrasing.
+pitch labels. `--bowings` suggests alternating strokes, keeping tied or slurred notes
+on the same stroke and following explicit bow marks. Review phrasing with a teacher.
 The solver handles one voice without chords, microtones or grace notes.
 It can decline a melody when the hand patterns cannot cover it.
 

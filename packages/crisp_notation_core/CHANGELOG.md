@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Extract a melody voice, follow slurs in bowing suggestions and retain word
+  boundaries across bars in MusicXML lyrics.
+
 - Add bowed-string teaching editions, paged SVG and strict source line breaks.
   Reserve space for verse text and extenders and encode WinAnsi punctuation.
 
