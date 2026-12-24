@@ -71,6 +71,158 @@ void main() {
 
   tearDownAll(() => tmp.deleteSync(recursive: true));
 
+  test('teach can choose register and writes technical string numbers',
+      () async {
+    final path = '${tmp.path}/lesson.musicxml';
+    final r = await run([
+      'teach',
+      samplePath,
+      path,
+      '--instrument',
+      'cello',
+      '--auto-key',
+      '--roman-strings',
+      '--note-names',
+      '--bowings'
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final xml = File(path).readAsStringSync();
+    expect(xml, contains('<string>'));
+    expect(xml, contains('<fingering>'));
+    expect(xml, contains('<down-bow'));
+    expect(scoreFromMusicXml(xml).clef, Clef.bass);
+  });
+
+  test('teach accepts a named signature and rejects conflicting requests',
+      () async {
+    final path = '${tmp.path}/named.musicxml';
+    final args = ['teach', samplePath, path, '--instrument', 'cello', '--key'];
+    final r = await run([...args, 'D']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final xml = File(path).readAsStringSync();
+    expect(scoreFromMusicXml(xml).keySignature.fifths, 2);
+    expect((await run([...args, 'Z'])).exitCode, isNot(0));
+    expect((await run([...args, 'D', '--shift', '1'])).exitCode, isNot(0));
+    expect(File(path).readAsStringSync(), xml);
+  });
+
+  test('teach prints attack counts and protects output on impossible limits',
+      () async {
+    final path = '${tmp.path}/limited.musicxml';
+    final args = [
+      'teach',
+      samplePath,
+      path,
+      '--instrument',
+      'cello',
+      '--stats',
+      '--max-finger'
+    ];
+    final r = await run([...args, '4', '--auto-key']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(r.stdout, contains('Strings used:'));
+    expect(r.stdout, contains('Attacks (open, 1, 2, 3, 4):'));
+    final xml = File(path).readAsStringSync();
+    for (final value in ['0', '5', 'x']) {
+      expect((await run([...args, value, '--auto-key'])).exitCode, isNot(0));
+      expect(File(path).readAsStringSync(), xml);
+    }
+  });
+  test('one staff wraps to width and paged SVG embeds the explicit music font',
+      () async {
+    final input = '${tmp.path}/lines.musicxml';
+    final song = Score.simple(
+        timeSignature: TimeSignature.fourFour,
+        notes: List.filled(6, 'd3:q e3 f3 g3').join(' | '));
+    File(input).writeAsStringSync(scoreToMusicXml(song));
+    final path = '${tmp.path}/wrapped.svg';
+    final font =
+        File('../crisp_notation/assets/fonts/Bravura.otf').absolute.path;
+    final r =
+        await run(['render', input, path, '--width', '28', '--font', font]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final wrapped = File(path).readAsStringSync();
+    expect(wrapped, contains('data:font/otf;base64,'));
+    expect('<g transform='.allMatches(wrapped).length, greaterThan(1));
+    File(input).writeAsStringSync(multiPartToMusicXml(
+        MultiPartScore([song], systemBreaks: {2}, pageBreaks: {4})));
+    final paged = await run([
+      'render',
+      input,
+      path,
+      '--pages',
+      '--font',
+      font,
+      '--system-gap',
+      '3'
+    ]);
+    expect(paged.exitCode, 0, reason: '${paged.stderr}');
+    final svg = File(path).readAsStringSync();
+    expect(svg, contains('id="page-2"'));
+    expect(svg, contains('data:font/otf;base64,'));
+    expect('scale(12.0)'.allMatches(svg).length, 3);
+  });
+  test('teach reads a staff and voice directly and honors a fixed shift',
+      () async {
+    final source = '${tmp.path}/voices.musicxml',
+        dest = '${tmp.path}/solo.musicxml';
+    final score = Score.simple(
+        timeSignature: TimeSignature.fourFour, notes: 'd4:w ; a4:w');
+    File(source)
+        .writeAsStringSync(multiPartToMusicXml(MultiPartScore([score, score])));
+    final result = await run([
+      'teach',
+      source,
+      dest,
+      '--instrument',
+      'cello',
+      '--part',
+      '2',
+      '--voice',
+      '2',
+      '--shift',
+      '-12'
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final solo = scoreFromMusicXml(File(dest).readAsStringSync());
+    expect(
+        (solo.measures.single.elements.single as NoteElement)
+            .pitches
+            .single
+            .midiNumber,
+        57);
+    expect(solo.measures.single.voice2, isEmpty);
+  });
+  test(
+      'teach enforces finger and string constraints without overwriting on failure',
+      () async {
+    final input = '${tmp.path}/locked.musicxml',
+        out = '${tmp.path}/checked.musicxml';
+    final score =
+        Score.simple(timeSignature: TimeSignature.fourFour, notes: 'a4:w=4');
+    final args = [
+      'teach',
+      input,
+      out,
+      '--instrument',
+      'violin',
+      '--keep-fingering',
+      '--voice',
+      '1',
+      '--fill-rests'
+    ];
+    File(input).writeAsStringSync(scoreToMusicXml(score));
+    final result = await run(args);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final before = File(out).readAsStringSync();
+    expect(before, contains('<string>3</string>'));
+    File(input)
+        .writeAsStringSync(scoreToMusicXml(score.copyWith(tabVoicings: const [
+      TabVoicing('e0', [1])
+    ])));
+    expect((await run(args)).exitCode, 1);
+    expect(File(out).readAsStringSync(), before);
+  });
   test('info summarizes the score', () async {
     final r = await run(['info', samplePath]);
     expect(r.exitCode, 0);

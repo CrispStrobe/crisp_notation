@@ -336,3 +336,94 @@ in staff spaces. The parser reports unknown keys.
 It requires a native CrispEmbed library and a recognition model.
 See the [recognition guide](OMR.md) for model selection, full-page scans,
 and the reusable Dart API.
+
+## Prepare a bowed-string teaching edition
+
+Start with a single melody. The following commands create editable MusicXML,
+then print it and export the paper pages in one SVG.
+
+```sh
+crisp_notation teach melody.musicxml lesson.musicxml --instrument cello --auto-key --roman-strings
+crisp_notation render lesson.musicxml lesson.pdf --teaching --text-font auto
+crisp_notation render lesson.musicxml lesson.svg --teaching --pages --text-font auto
+```
+
+For a melody inside a larger score use one-based staff and voice numbers.
+For example, `--part 1 --voice 1 --shift -12` extracts the top voice of
+the first staff and moves it down an octave. A missing voice in a populated
+bar produces an error by default. With `--fill-rests`, a missing or short
+voice receives trailing rests up to the longest voice on that staff in the
+same bar. This preserves pickups and tuplet timing. It cannot infer an
+unmarked entrance inside a bar. A voice absent from the entire staff still
+produces an error.
+
+Extraction retains lyrics, tuplets, slurs, dynamics,
+hairpins, chord symbols and text tied to the selected elements. It drops
+other score-level spans. Choose at most one of
+`--shift N`, `--auto-key` and `--key NAME`.
+
+Use `--key D` to keep two sharps and search only for the easiest playable
+octave. For example, to prepare the first voice in D major from a major-key
+score, run
+
+```sh
+crisp_notation teach song.mscz lesson.musicxml --instrument cello --part 1 --voice 1 --key D
+```
+
+Name the initial signature by its major key using English pitch names
+from `Cb` through `C#` (including `Bb` and `F#`). The mode stays unchanged.
+For a minor-key source, `--key D` therefore gives B minor. Later key changes
+move with the melody. Custom signatures require a different transposition
+option.
+
+Choose violin, viola, cello or bass. The default keeps the written pitches.
+With `--auto-key`, dynamic programming compares playable semitone shifts
+across the instrument's register. It charges for stopped notes, crossings,
+skipped strings and shifts. Equal scores favor the smallest transposition.
+Bass pitches use the written octave.
+
+For learners who have not started using the fourth finger, run
+
+```sh
+crisp_notation teach melody.musicxml lesson.musicxml --instrument cello --auto-key --max-finger 3 --stats
+```
+
+The upper limit applies during the search, including when you specify a
+key or preserve existing fingerings. Use 0 for open strings only. The
+default is 4. If there is no solution the command leaves the output untouched.
+
+With `--stats`, compare the initial signature, number of strings, string
+crossings and attacks per finger. Tied continuations do not count as new
+attacks. A string change after a rest is excluded from the crossing count.
+The cost still takes repositioning between phrases into account.
+The command replaces existing fingering
+and string assignments by default. Use `--keep-fingering` to constrain the
+solver to existing single finger digits and technical string numbers while
+filling the unmarked notes. If those choices conflict, the command fails
+before writing its output. Tied continuations share the initial finger.
+String cues appear again after rests. Add `--replace-string-labels` for an already annotated
+part. This removes above-staff words A, B, C, D, E, G and I through IV, so
+check for unrelated text with those labels. Structured rehearsal marks remain.
+
+First position uses a closed hand on cello and a 1–2–4 bass pattern.
+`--max-position 2` also tries a whole-tone shift and prints position changes.
+`--neutral-open` removes the open-string preference. `--note-names` adds written
+pitch labels. `--bowings` suggests alternating strokes, keeping tied or slurred notes
+on the same stroke and following explicit bow marks. Review phrasing with a teacher.
+The solver handles one voice without chords, microtones or grace notes.
+It can decline a melody when the hand patterns cannot cover it.
+
+`--teaching` sets 7 pt print spacing, 14 px SVG spacing, a three-space system
+gap, strict source breaks and final-line justification. Explicit sizes override
+the preset. Use `--respect-breaks` alone to force imported line breaks in the
+document renderer. Page breaks always start a system. With `--pages`, single-staff
+SVG uses the paper geometry and gives each stacked page its own group. For
+continuous single-staff SVG, `--width` wraps in staff spaces. A single oversized
+measure can exceed that target.
+
+`--text-font auto` looks for NotoSans-Regular.ttf beside the executable and
+then for common local fonts. For reproducible output pass a specific font
+with the needed glyphs. Check its embedding permissions before distributing
+the file. The default PDF faces support WinAnsi punctuation, including en
+and em dashes. Other scripts require a suitable text font. Supply Bravura
+with `--font` when it is absent from the installation.

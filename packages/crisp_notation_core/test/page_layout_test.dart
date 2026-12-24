@@ -21,6 +21,38 @@ void main() {
         notes: List.filled(count, 'c5:q d5 e5 f5').join(' | '),
       );
 
+  test('a requested phrase break holds even on wide paper', () {
+    final doc =
+        MultiPartScore([longScore(4)], systemBreaks: {2}, pageBreaks: {3});
+    final pages = layoutMultiPartPages(doc, settings,
+        metrics: const PageMetrics(width: 180, height: 180),
+        respectSystemBreaks: true,
+        systemGap: 3);
+    expect(
+        pages.pages
+            .map((p) => p.systems.map((s) => s.system.firstMeasure).toList())
+            .toList(),
+        [
+          [0, 2],
+          [3]
+        ]);
+  });
+
+  test('each sustained syllable has a visible line in a four-verse setting',
+      () {
+    final song = longScore(1).copyWith(lyrics: [
+      for (final (i, word) in ['a', 'two', 'three', 'lengthy'].indexed)
+        Lyric('e0', word, verse: i + 1, extender: true),
+      for (var i = 1; i <= 4; i++) Lyric('e2', 'end', verse: i),
+    ]);
+    final layout = const LayoutEngine().layout(song, settings);
+    final lines = layout.primitives.whereType<LinePrimitive>().where((l) =>
+        l.elementId == 'e0' &&
+        l.from.y == l.to.y &&
+        l.from.y > 4 &&
+        l.to.x - l.from.x > 0.4);
+    expect(lines.map((l) => l.from.y).toSet(), hasLength(4));
+  });
   test('PageMetrics content box excludes the margins', () {
     const m = PageMetrics(
         width: 100, height: 140, marginLeft: 8, marginRight: 8, marginTop: 10);

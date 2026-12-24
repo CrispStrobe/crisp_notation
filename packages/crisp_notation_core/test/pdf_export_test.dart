@@ -396,8 +396,8 @@ void main() {
       expect(
           text, contains('/BaseFont /Times-Bold /Encoding /WinAnsiEncoding'));
       expect(text, isNot(contains('/ToUnicode')));
-      // Past Latin-1, Times has no glyph: ř, – and Ż print as `?`.
-      expect(contents(pdf).single, contains('(Dvo?\xe1k ? ?yczenie) Tj'));
+      // WinAnsi supports the en dash, but lacks ř and Ż.
+      expect(contents(pdf).single, contains('(Dvo?\xe1k \x96 ?yczenie) Tj'));
     });
   });
 }

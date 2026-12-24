@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Add `teach --max-finger` and `--stats` to compare practice options.
+
+- Accept `teach --key D` and other standard signature names for octave search.
+
+- Support --fill-rests and --keep-fingering when preparing lessons.
+
+- Select a one-based staff and melody voice in teach and allow fixed semitone shifts.
+
+- Add the teach command, teaching layout preset, strict breaks, adjustable
+  system gaps, local text font discovery and wrapped or paged single-staff SVG.
+
 - Convert to GABC chant (`.gabc`, `--to gabc`).
 - Set a PDF on the paper, staff size and margins a MusicXML file states
   when `--paper` and `--staff-pt` are not given.

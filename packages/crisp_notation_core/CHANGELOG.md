@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Support `maxFinger` during fingering search and expose `teachingStats`.
+
+- Allow `teachingEdition` to select a playable octave in a given `targetKey`.
+
+- Name the teaching enum `BowedTeachingInstrument` so clients can import
+  their own `BowedInstrument` alongside the core library.
+
+- Fill gaps in extracted voices on request, honor supplied string and finger
+  constraints, and restate string labels after rests.
+
+- Extract a melody voice, follow slurs in bowing suggestions and retain word
+  boundaries across bars in MusicXML lyrics.
+
+- Add bowed-string teaching editions, paged SVG and strict source line breaks.
+  Reserve space for verse text and extenders and encode WinAnsi punctuation.
+
 ### Behaviour changes
 
 - LilyPond: several top-level pieces with the same number of staves read as

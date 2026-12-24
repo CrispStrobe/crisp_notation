@@ -13,6 +13,7 @@ import 'dart:math';
 import '../internal/util.dart';
 import '../layout/grand_staff.dart';
 import '../layout/multi_system.dart';
+import '../layout/page_layout.dart';
 import '../layout/physical_size.dart';
 import '../layout/score_layout.dart';
 import '../layout/staff_system.dart';
@@ -667,3 +668,48 @@ String _escape(String text) => text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+
+/// Export a single-staff print layout as vertically stacked paper pages.
+/// Each page is an independently addressable group with the PDF margins.
+String pagedLayoutToSvg(PagedLayout layout,
+    {double staffSpace = 12,
+    ScoreMetadata? metadata,
+    String? fontFaceDataUri,
+    EmbeddedTextFont? embeddedTextFont}) {
+  final m = layout.metrics;
+  final b = StringBuffer();
+  final family =
+      _effectiveTextFontFamily(_defaultTextFontFamily, embeddedTextFont);
+  _svgOpen(
+      b,
+      m.width * staffSpace,
+      m.height * staffSpace * max(1, layout.pages.length),
+      'Bravura',
+      '#ffffff',
+      fontFaceDataUri,
+      staffSpace: staffSpace,
+      embeddedTextFont: embeddedTextFont);
+  for (final (index, page) in layout.pages.indexed) {
+    b.writeln(
+        '<g id="page-${index + 1}" transform="translate(${_n(m.marginLeft * staffSpace)} ${_n((index * m.height + m.marginTop) * staffSpace)})">');
+    if (index == 0 && metadata != null) {
+      _emitTitleBlock(
+          b, metadata, staffSpace, 0, m.contentWidth, '#000000', family);
+    }
+    for (final frame in page.frames) {
+      _emitTitleLines(b, frame.lines, staffSpace, frame.top, '#000000', family);
+    }
+    for (final line in page.systems) {
+      final l = line.system.layout;
+      _emitStaff(b, l, staffSpace, (line.top - l.top) * staffSpace, '#000000',
+          'Bravura', family, const {});
+    }
+    if (metadata != null) {
+      _footer(b, metadata, staffSpace, m.contentWidth * staffSpace,
+          m.contentHeight, '#000000', family);
+    }
+    b.writeln('</g>');
+  }
+  b.writeln('</svg>');
+  return b.toString();
+}

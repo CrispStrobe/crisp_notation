@@ -31,6 +31,11 @@ crisp_notation — music notation CLI
 Usage: crisp_notation <command> [arguments]
 
 Commands:
+  teach     <in> <out.musicxml> --instrument cello|violin|viola|bass
+            [--part N] [--voice N] [--fill-rests] [--keep-fingering]
+            [--auto-key | --key D | --shift N]
+            [--max-position 1|2] [--max-finger 0..4] [--neutral-open] [--stats]
+            [--note-names] [--bowings] [--roman-strings] [--replace-string-labels]
   info      <in>                       Summarize a score (clef, meter, sizes)
   timeline  <in> [--bpm N] [--no-expand]
                                        Print the playback timeline
@@ -103,6 +108,11 @@ render options:
                                        (default: Bravura from the CLI bundle)
   --width <spaces>                     Max system width in staff spaces for
                                        multi-part scores (default 120)
+  --text-font auto                     Find a local Unicode text font
+  --teaching                           Larger print, strict breaks, compact gaps
+  --respect-breaks                     Force every imported system break
+  --pages                              Single-staff SVG with paper margins
+  --system-gap <spaces>                Natural gap between systems
   --justify-last                       Stretch the final system to the right
                                        margin too, so all lines are equal
   --no-system-context                  Omit multi-staff instrument labels and
@@ -130,6 +140,8 @@ Future<int> _run(List<String> argv) async {
   final rest = argv.sublist(1);
   try {
     switch (command) {
+      case 'teach':
+        return _teach(rest);
       case 'info':
         return _info(rest);
       case 'timeline':
@@ -156,6 +168,18 @@ Future<int> _run(List<String> argv) async {
 
 /// Flags that never take a value (so they don't swallow a following argument).
 const _booleanFlags = {
+  'auto-key',
+  'neutral-open',
+  'stats',
+  'fill-rests',
+  'keep-fingering',
+  'note-names',
+  'bowings',
+  'roman-strings',
+  'replace-string-labels',
+  'teaching',
+  'pages',
+  'respect-breaks',
   'hide-empty',
   'tab',
   'no-embed-font',
@@ -171,6 +195,119 @@ const _booleanFlags = {
   'justify-last',
   'landscape',
 };
+
+int _teach(List<String> args) {
+  final (files, options) = _parse(args);
+  if (files.length != 2 ||
+      !['musicxml', 'xml'].contains(files.last.split('.').last.toLowerCase())) {
+    throw _CliError('teach needs input and output.musicxml');
+  }
+  final instruments = BowedTeachingInstrument.values
+      .where((v) => v.name == options['instrument']);
+  if (instruments.isEmpty) {
+    throw _CliError('choose --instrument violin, viola, cello or bass');
+  }
+  final pos = int.tryParse(options['max-position'] ?? '1');
+  if (pos == null || pos < 1 || pos > 2) {
+    throw _CliError('--max-position must be 1 or 2');
+  }
+  final doc = loadScoreDocument(files.first, options);
+  int? number(String name) {
+    if (!options.containsKey(name)) return null;
+    return int.tryParse(options[name]!) ??
+        (throw _CliError('--$name requires an integer'));
+  }
+
+  final part = number('part'), voice = number('voice');
+  if (part != null && (part < 1 || part > (doc?.parts.length ?? 1))) {
+    throw _CliError('invalid --part index (one-based)');
+  }
+  if (voice != null && (voice < 1 || voice > 4)) {
+    throw _CliError('--voice must be 1 to 4');
+  }
+  if (doc != null &&
+      doc.parts.length != 1 &&
+      part == null &&
+      !options.containsKey('single')) {
+    throw _CliError('select a staff with --part N');
+  }
+  final staff =
+      doc?.parts[(part ?? 1) - 1] ?? loadScoreFile(files.first, options);
+  if (voice == null && options.containsKey('fill-rests')) {
+    throw _CliError('--fill-rests requires --voice');
+  }
+  final input = voice == null
+      ? staff
+      : teachingVoice(staff, voice,
+          fillRests: options.containsKey('fill-rests'));
+  const keys = [
+    'Cb',
+    'Gb',
+    'Db',
+    'Ab',
+    'Eb',
+    'Bb',
+    'F',
+    'C',
+    'G',
+    'D',
+    'A',
+    'E',
+    'B',
+    'F#',
+    'C#'
+  ];
+  final key = options['key'];
+  if (key != null && !keys.contains(key)) {
+    throw _CliError('--key expects a major signature name such as D, Bb or F#');
+  }
+  final maxFinger = number('max-finger') ?? 4;
+  if (maxFinger < 0 || maxFinger > 4) {
+    throw _CliError('--max-finger must be 0 to 4');
+  }
+  final result = teachingEdition(input, instruments.single,
+      transpose: options.containsKey('auto-key'),
+      semitones: number('shift'),
+      targetKey: key == null ? null : KeySignature(keys.indexOf(key) - 7),
+      maxPosition: pos,
+      maxFinger: maxFinger,
+      preferOpen: !options.containsKey('neutral-open'),
+      keepFingering: options.containsKey('keep-fingering'),
+      noteNames: options.containsKey('note-names'),
+      bowings: options.containsKey('bowings'),
+      replaceStringLabels: options.containsKey('replace-string-labels'),
+      romanStrings: options.containsKey('roman-strings'));
+  if (result == null) {
+    throw _CliError('no playable fingering under these constraints');
+  }
+  final output = MultiPartScore([result.score],
+      systemBreaks: doc?.systemBreaks ?? const {},
+      pageBreaks: doc?.pageBreaks ?? const {});
+  File(files.last).writeAsStringSync(
+      multiPartToMusicXml(output, partNames: [instruments.single.name]));
+  stdout.writeln('Shift: ${result.shift} semitones, cost: ${result.cost}');
+  if (options.containsKey('stats')) {
+    final stats = teachingStats(result);
+    final signature = result.score.keySignature;
+    if (signature.isStandard) {
+      stdout.writeln(
+          'Key signature: ${keys[signature.fifths + 7]} major equivalent');
+    }
+    stdout.writeln(
+        'Strings used: ${stats.stringsUsed}, crossings: ${stats.crossings}');
+    stdout.writeln(
+        'Attacks (open, 1, 2, 3, 4): ${stats.attacksByFinger.join(', ')}');
+  }
+  return 0;
+}
+
+double _gap(Map<String, String> options) {
+  final value = double.tryParse(options['system-gap'] ?? '8');
+  if (value == null || !value.isFinite || value < 0) {
+    throw _CliError('--system-gap must be finite and nonnegative');
+  }
+  return value;
+}
 
 int _info(List<String> args) {
   final (positional, options) = _parse(args);
@@ -506,6 +643,13 @@ int _convert(List<String> args) {
 
 int _render(List<String> args) {
   final (positional, options) = _parse(args);
+  if (options.containsKey('teaching')) {
+    options['respect-breaks'] = '';
+    options['justify-last'] = '';
+    options.putIfAbsent('staff-pt', () => '7');
+    options.putIfAbsent('staff-space', () => '14');
+    options.putIfAbsent('system-gap', () => '3');
+  }
   if (positional.length < 2) {
     throw _CliError('render needs <in> <out.(svg|png|pdf)>');
   }
@@ -532,6 +676,35 @@ int _render(List<String> args) {
 
   final fontUri = _musicFontUri(options, metadataFile);
 
+  if (options.containsKey('pages')) {
+    final doc = loadScoreDocument(positional[0], options);
+    if (options.containsKey('tab') ||
+        doc != null && doc.parts.length > 1 && !options.containsKey('single')) {
+      throw _CliError('--pages requires a single notation staff');
+    }
+    final score = doc?.parts.first ?? loadScoreFile(positional[0], options);
+    final setup = score.metadata.pageSetup;
+    final metrics =
+        _pageMetrics(options, _pointsPerSpace(options, setup), setup: setup);
+    final meta = options.containsKey('no-title') ? null : score.metadata;
+    final layout = layoutPages(score, settings,
+        metrics: metrics,
+        systemGap: _gap(options),
+        systemBreaks: doc?.systemBreaks ?? const {},
+        pageBreaks: doc?.pageBreaks ?? const {},
+        spacers: doc?.spacers ?? const {},
+        textFrames: doc?.textFrames ?? const {},
+        justifyLast: options.containsKey('justify-last'),
+        firstPageTop: meta == null ? 0 : titleBlockHeight(meta));
+    final svg = pagedLayoutToSvg(layout,
+        staffSpace: staffSpace,
+        metadata: meta,
+        fontFaceDataUri: fontUri,
+        embeddedTextFont: embeddedTextFont);
+    File(outPath).writeAsStringSync(subsetSvgFonts(svg));
+    return 0;
+  }
+
   // Multi-part input (string quartet, orchestral score, SATB): render *every*
   // part, line-broken into stacked systems, unless the user forced tablature or
   // a single staff (`--single`). Falls through to the single-Score path below
@@ -540,12 +713,16 @@ int _render(List<String> args) {
   if (system != null) {
     final maxWidth = double.tryParse(options['width'] ?? '') ?? 120.0;
     final wrapped = layoutStaffSystemSystems(system, settings,
+        systemBreaks: options.containsKey('respect-breaks')
+            ? system.systemBreaks
+            : const {},
         maxWidth: maxWidth,
         justifyLast: options.containsKey('justify-last'),
         hideEmptyStaves: options.containsKey('hide-empty'));
     final systemContext = !options.containsKey('no-system-context');
     final showTitle = !options.containsKey('no-title');
     var svg = staffSystemSystemsToSvg(wrapped,
+        systemGap: _gap(options),
         staffSpace: staffSpace,
         fontFaceDataUri: fontUri,
         embeddedTextFont: embeddedTextFont,
@@ -564,6 +741,22 @@ int _render(List<String> args) {
   }
 
   final score = loadScoreFile(positional[0], options);
+  if (options.containsKey('width') && !options.containsKey('tab')) {
+    final width = double.tryParse(options['width']!);
+    if (width == null || !width.isFinite || width <= 0) {
+      throw _CliError('--width must be positive');
+    }
+    final wrapped = layoutSystems(score, settings,
+        maxWidth: width, justifyLast: options.containsKey('justify-last'));
+    final svg = scoreLinesToSvg(
+        [for (final line in wrapped.systems) line.layout],
+        staffSpace: staffSpace,
+        systemGap: _gap(options),
+        fontFaceDataUri: fontUri,
+        embeddedTextFont: embeddedTextFont);
+    File(outPath).writeAsStringSync(subsetSvgFonts(svg));
+    return 0;
+  }
   final ScoreLayout layout;
   if (options.containsKey('tab')) {
     layout = const TabLayoutEngine()
@@ -657,8 +850,21 @@ class _TextFont {
 /// font (rather than the wide generic estimate for SVG, or Times for PDF)
 /// that the SVG or PDF then embeds.
 _TextFont? _loadTextFont(Map<String, String> options) {
-  final path = options['text-font'];
+  var path = options['text-font'];
   if (path == null) return null;
+  if (path == 'auto') {
+    final candidates = [
+      '${File(Platform.resolvedExecutable).parent.path}/NotoSans-Regular.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
+      '/System/Library/Fonts/Supplemental/Arial.ttf',
+      if (Platform.isWindows)
+        '${Platform.environment['WINDIR'] ?? r'C:\Windows'}/Fonts/arial.ttf',
+    ];
+    path = candidates.firstWhere((p) => File(p).existsSync(),
+        orElse: () => throw _CliError(
+            'no automatic text font found, supply --text-font <file>'));
+  }
   final file = File(path);
   if (!file.existsSync()) throw _CliError('no font at $path');
   final bytes = file.readAsBytesSync();
@@ -773,6 +979,8 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
         extraLeft: system.brackets.isEmpty ? 0 : 1.8, setup: setup);
     final meta = system.staves.first.metadata;
     final paged = layoutMultiPartPages(document, settings,
+        respectSystemBreaks: options.containsKey('respect-breaks'),
+        systemGap: _gap(options),
         metrics: metrics,
         justifyLast: options.containsKey('justify-last'),
         hideEmptyStaves: options.containsKey('hide-empty'),
@@ -797,6 +1005,7 @@ int _renderPdf(String inPath, String outPath, Map<String, String> options) {
     } else {
       final metrics = _pageMetrics(options, k, setup: setup);
       final paged = layoutPages(score, settings,
+          systemGap: _gap(options),
           metrics: metrics,
           justifyLast: options.containsKey('justify-last'),
           firstPageTop: showTitle ? titleBlockHeight(score.metadata) : 0);
