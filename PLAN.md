@@ -69,8 +69,9 @@ maintainer decision · `[blocked]` on something outside this repo.
   of the residue historically was oracle artefacts. `[cheap]`
 - **B11 Frames in the codecs** — MuseScore `<VBox>` frames are read and
   written, and so are LilyPond top-level `\markup`s between pieces (where
-  nothing crosses the split); not yet: MuseScore `<Spacer>` (per staff, not per system), MusicXML (whose
-  `<credit>` is placed on a page, not between systems). `[mid]`
+  nothing crosses the split). Left: MusicXML, whose `<credit>` is placed
+  on a page, not between systems. (MuseScore `<Spacer>`s stay unread, as
+  decided.) `[mid]`
 - **B10 `.ptb` (PowerTab) import** — `[blocked]` on a freely-licensed corpus.
 
 ### C. Model & theory
