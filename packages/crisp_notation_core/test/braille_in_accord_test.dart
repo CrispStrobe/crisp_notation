@@ -57,7 +57,8 @@ void main() {
     RestElement gap(String id, NoteDuration d) =>
         RestElement(d, id: id, hidden: true);
     String bar(List<MusicElement> lower,
-            {List<Slur> slurs = const [],
+            {List<MusicElement> third = const [],
+            List<Slur> slurs = const [],
             List<DynamicMarking> dynamics = const [],
             List<Hairpin> hairpins = const []}) =>
         scoreToBraille(Score(
@@ -72,7 +73,7 @@ void main() {
               n('b', 'd5', q),
               n('c', 'e5', q),
               n('d', 'f5', q),
-            ], voice2: lower),
+            ], voice2: lower, voice3: third),
           ],
         ));
 
@@ -80,6 +81,20 @@ void main() {
       // C D ⠨⠅ E F ⠐⠂ G A — each part restating its octave.
       expect(bar([gap('r', h), n('x', 'g4', q), n('y', 'a4', q)]),
           '⠼⠙⠲ ⠨⠹⠱⠨⠅⠨⠫⠻⠐⠂⠐⠳⠪');
+    });
+
+    test('three voices over the same stretch divide it three ways', () {
+      expect(
+          bar([gap('r', h), n('x', 'g4', q), n('y', 'a4', q)],
+              third: [gap('s', h), n('u', 'c4', h)]),
+          '⠼⠙⠲ ⠨⠹⠱⠨⠅⠨⠫⠻⠐⠂⠐⠳⠪⠐⠂⠐⠝');
+    });
+
+    test('voices over different stretches keep full-measure in-accord', () {
+      final cells = bar([gap('r', h), n('x', 'g4', q), n('y', 'a4', q)],
+          third: [n('u', 'c4', h), gap('s', h)]);
+      expect('⠣⠜'.allMatches(cells), hasLength(2));
+      expect(cells, isNot(contains('⠨⠅')));
     });
 
     test('divides the first half, then the bar goes on', () {

@@ -60,8 +60,8 @@
   the hold back; two hand-written public-domain tunes join the ABC fidelity
   corpus (Amazing Grace, with its pickup and held syllables, and a
   two-staff Old Hundredth).
-- Braille: part-measure in-accord (`⠨⠅` … `⠐⠂` …) where a second voice
-  sounds over only a stretch of a bar; dynamics, slurs and hairpins within
+- Braille: part-measure in-accord (`⠨⠅` … `⠐⠂` …) where the further
+  voices sound over only the same stretch of a bar; dynamics, slurs and hairpins within
   voices 2–4 in their in-accord parts; `grandStaffToBraille`, keyboard
   parallels of the right hand over the left (section by section, or bar
   over bar with `barOverBar`), which `multiPartToBraille` now uses for a

@@ -478,22 +478,24 @@ String _scoreBraille(Score score, {bool header = true, List<String>? bars}) {
         buffer.write(end);
         previous = null;
       }
-      // The second voice's share of the divided stretch, after the first's;
-      // then the bar goes on undivided.
+      // Each further voice's share of the divided stretch, after the
+      // first's; then the bar goes on undivided.
       if (split != null && i == split.to) {
-        final tuplets = _tupletMarks(measure, voice: 1);
-        buffer.write(_partInAccordSign);
-        buffer.write(_inAccordPart(
-            split.part,
-            {
-              for (final MapEntry(:key, :value) in tuplets.entries)
-                if (key >= split.partStart) key - split.partStart: value,
-            },
-            key,
-            ascending: readsUp,
-            dynamics: dynamics,
-            slurs: voiceSlurs,
-            hairpins: voiceHairpins));
+        for (final (:voice, :start, :part) in split.parts) {
+          final tuplets = _tupletMarks(measure, voice: voice);
+          buffer.write(_partInAccordSign);
+          buffer.write(_inAccordPart(
+              part,
+              {
+                for (final MapEntry(:key, :value) in tuplets.entries)
+                  if (key >= start) key - start: value,
+              },
+              key,
+              ascending: readsUp,
+              dynamics: dynamics,
+              slurs: voiceSlurs,
+              hairpins: voiceHairpins));
+        }
         if (i + 1 < elements.length) buffer.write(_measureDivisionSign);
         previous = null;
         afterWordSign = false;
@@ -502,7 +504,7 @@ String _scoreBraille(Score score, {bool header = true, List<String>? bars}) {
     writeTemposThrough(onset, followedByMusic: false);
     // Further voices follow the first as full-measure in-accord parts, each
     // after the in-accord sign; the next bar's first note restates its octave.
-    for (var v = split == null ? 1 : 2; v < 4; v++) {
+    for (var v = split == null ? 1 : 4; v < 4; v++) {
       final part = measure.voiceAt(v);
       if (!part.any((e) => e is NoteElement || e is RestElement && !e.hidden)) {
         continue;
@@ -548,30 +550,41 @@ String _scoreBraille(Score score, {bool header = true, List<String>? bars}) {
   return out.toString();
 }
 
-/// A bar whose second (and last) voice sounds over only a stretch of it,
-/// which the first voice's notes begin and end with: the first voice's
-/// first and last indices over the stretch, and the second voice's elements
-/// there (from its index [partStart]). Null for any other bar, which keeps
-/// full-measure in-accord.
-({int from, int to, int partStart, List<MusicElement> part})? _partMeasureSplit(
-    Measure measure) {
-  final lower = measure.voice2;
-  if (lower.isEmpty || measure.voice3.isNotEmpty || measure.voice4.isNotEmpty) {
-    return null;
-  }
+/// A bar whose further voices (2–4) all sound over only the same stretch
+/// of it, which the first voice's notes begin and end with: the first
+/// voice's first and last indices over the stretch, and each further
+/// voice's elements there (from its index `start`). Null for any other bar,
+/// which keeps full-measure in-accord.
+({
+  int from,
+  int to,
+  List<({int voice, int start, List<MusicElement> part})> parts
+})? _partMeasureSplit(Measure measure) {
   bool silent(MusicElement e) => e is RestElement && e.hidden;
-  final first = lower.indexWhere((e) => !silent(e));
-  final last = lower.lastIndexWhere((e) => !silent(e));
-  if (first < 0) return null;
-  if (lower.sublist(first, last + 1).any(silent)) return null;
-  var t = Fraction.zero;
+  final parts = <({int voice, int start, List<MusicElement> part})>[];
   Fraction? a, b;
-  for (var i = 0; i < lower.length; i++) {
-    if (i == first) a = t;
-    t += measure.effectiveDurationAt(i, voice: 1);
-    if (i == last) b = t;
+  for (var v = 1; v < 4; v++) {
+    final voice = measure.voiceAt(v);
+    if (voice.isEmpty) continue;
+    final first = voice.indexWhere((e) => !silent(e));
+    final last = voice.lastIndexWhere((e) => !silent(e));
+    if (first < 0) return null;
+    if (voice.sublist(first, last + 1).any(silent)) return null;
+    var t = Fraction.zero;
+    Fraction? from, to;
+    for (var i = 0; i < voice.length; i++) {
+      if (i == first) from = t;
+      t += measure.effectiveDurationAt(i, voice: v);
+      if (i == last) to = t;
+    }
+    // Every further voice must divide the same stretch.
+    if (a != null && (from != a || to != b)) return null;
+    a = from;
+    b = to;
+    parts.add((voice: v, start: first, part: voice.sublist(first, last + 1)));
   }
-  t = Fraction.zero;
+  if (parts.isEmpty) return null;
+  var t = Fraction.zero;
   int? from, to;
   for (var i = 0; i < measure.elements.length; i++) {
     if (t == a) from = i;
@@ -580,12 +593,7 @@ String _scoreBraille(Score score, {bool header = true, List<String>? bars}) {
   }
   if (from == null || to == null) return null;
   if (from == 0 && to == measure.elements.length - 1) return null;
-  return (
-    from: from,
-    to: to,
-    partStart: first,
-    part: lower.sublist(first, last + 1),
-  );
+  return (from: from, to: to, parts: parts);
 }
 
 /// The slurs within one of the further voices (2–4), as the cells after

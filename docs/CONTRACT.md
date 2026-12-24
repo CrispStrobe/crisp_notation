@@ -115,10 +115,10 @@ every pitch. The final fragment carries the chord's original ties.
 Braille export writes voices 2–4 of a bar after voice 1 as full-measure
 in-accord parts (`⠣⠜`), each with its own accidentals, dynamics, slurs and
 hairpins within the voice and an octave mark on its first note; marks
-between voices are not written. A second voice that sounds over only a
-stretch of the bar (hidden rests elsewhere), beginning and ending with
-voice 1's notes, is a part-measure in-accord: `⠨⠅` around the stretch and
-`⠐⠂` between its parts. `grandStaffToBraille` writes a keyboard part's two
+between voices are not written. Further voices that all sound over only
+the same stretch of the bar (hidden rests elsewhere), beginning and ending
+with voice 1's notes, make a part-measure in-accord: `⠨⠅` around the
+stretch and `⠐⠂` before each further voice's part. `grandStaffToBraille` writes a keyboard part's two
 staves as parallels (`⠨⠜` right hand over `⠸⠜` left), section by section
 or, with `barOverBar`, each left-hand bar in its right-hand bar's column,
 and `multiPartToBraille` uses it for every braced pair; `brailleLines` sets
