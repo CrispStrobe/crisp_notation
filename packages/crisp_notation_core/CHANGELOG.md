@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support `maxFinger` during fingering search and expose `teachingStats`.
+
 - Allow `teachingEdition` to select a playable octave in a given `targetKey`.
 
 - Name the teaching enum `BowedTeachingInstrument` so clients can import

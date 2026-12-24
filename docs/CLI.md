@@ -380,7 +380,23 @@ Choose violin, viola, cello or bass. The default keeps the written pitches.
 With `--auto-key`, dynamic programming compares playable semitone shifts
 across the instrument's register. It charges for stopped notes, crossings,
 skipped strings and shifts. Equal scores favor the smallest transposition.
-Bass pitches use the written octave. The command replaces existing fingering
+Bass pitches use the written octave.
+
+For learners who have not started using the fourth finger, run
+
+```sh
+crisp_notation teach melody.musicxml lesson.musicxml --instrument cello --auto-key --max-finger 3 --stats
+```
+
+The upper limit applies during the search, including when you specify a
+key or preserve existing fingerings. Use 0 for open strings only. The
+default is 4. If there is no solution the command leaves the output untouched.
+
+With `--stats`, compare the initial signature, number of strings, string
+crossings and attacks per finger. Tied continuations do not count as new
+attacks. A string change after a rest is excluded from the crossing count.
+The cost still takes repositioning between phrases into account.
+The command replaces existing fingering
 and string assignments by default. Use `--keep-fingering` to constrain the
 solver to existing single finger digits and technical string numbers while
 filling the unmarked notes. If those choices conflict, the command fails

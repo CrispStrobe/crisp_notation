@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `teach --max-finger` and `--stats` to compare practice options.
+
 - Accept `teach --key D` and other standard signature names for octave search.
 
 - Support --fill-rests and --keep-fingering when preparing lessons.

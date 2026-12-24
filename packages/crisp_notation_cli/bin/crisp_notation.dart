@@ -34,7 +34,7 @@ Commands:
   teach     <in> <out.musicxml> --instrument cello|violin|viola|bass
             [--part N] [--voice N] [--fill-rests] [--keep-fingering]
             [--auto-key | --key D | --shift N]
-            [--max-position 1|2] [--neutral-open]
+            [--max-position 1|2] [--max-finger 0..4] [--neutral-open] [--stats]
             [--note-names] [--bowings] [--roman-strings] [--replace-string-labels]
   info      <in>                       Summarize a score (clef, meter, sizes)
   timeline  <in> [--bpm N] [--no-expand]
@@ -170,6 +170,7 @@ Future<int> _run(List<String> argv) async {
 const _booleanFlags = {
   'auto-key',
   'neutral-open',
+  'stats',
   'fill-rests',
   'keep-fingering',
   'note-names',
@@ -260,11 +261,16 @@ int _teach(List<String> args) {
   if (key != null && !keys.contains(key)) {
     throw _CliError('--key expects a major signature name such as D, Bb or F#');
   }
+  final maxFinger = number('max-finger') ?? 4;
+  if (maxFinger < 0 || maxFinger > 4) {
+    throw _CliError('--max-finger must be 0 to 4');
+  }
   final result = teachingEdition(input, instruments.single,
       transpose: options.containsKey('auto-key'),
       semitones: number('shift'),
       targetKey: key == null ? null : KeySignature(keys.indexOf(key) - 7),
       maxPosition: pos,
+      maxFinger: maxFinger,
       preferOpen: !options.containsKey('neutral-open'),
       keepFingering: options.containsKey('keep-fingering'),
       noteNames: options.containsKey('note-names'),
@@ -280,6 +286,18 @@ int _teach(List<String> args) {
   File(files.last).writeAsStringSync(
       multiPartToMusicXml(output, partNames: [instruments.single.name]));
   stdout.writeln('Shift: ${result.shift} semitones, cost: ${result.cost}');
+  if (options.containsKey('stats')) {
+    final stats = teachingStats(result);
+    final signature = result.score.keySignature;
+    if (signature.isStandard) {
+      stdout.writeln(
+          'Key signature: ${keys[signature.fifths + 7]} major equivalent');
+    }
+    stdout.writeln(
+        'Strings used: ${stats.stringsUsed}, crossings: ${stats.crossings}');
+    stdout.writeln(
+        'Attacks (open, 1, 2, 3, 4): ${stats.attacksByFinger.join(', ')}');
+  }
   return 0;
 }
 

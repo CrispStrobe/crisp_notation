@@ -87,6 +87,39 @@ void main() {
       }
     }
   });
+  test('attack counts ignore ties and crossings reset after rests', () {
+    final song = drill('d3:h g3:h~ | g3:q r:q d3:q a3:q');
+    final out = teachingEdition(song, BowedTeachingInstrument.cello)!;
+    final stats = teachingStats(out);
+    expect(stats.attacksByFinger, [3, 0, 0, 0, 1]);
+    expect(stats.crossings, 1);
+    expect(stats.stringsUsed, 2);
+    expect(teachingEdition(song, BowedTeachingInstrument.cello, maxFinger: 3),
+        isNull);
+  });
+  test('finger limit applies during search and respects locked digits', () {
+    const cello = BowedTeachingInstrument.cello;
+    final song = drill('g3:w');
+    expect(
+        teachingEdition(song, cello, maxFinger: 0, transpose: true)!
+            .stops
+            .single
+            .finger,
+        0);
+    expect(() => teachingEdition(song, cello, maxFinger: 5), throwsRangeError);
+    expect(() => teachingEdition(song, cello, maxFinger: -1), throwsRangeError);
+    final locked = drill('a4:w=4');
+    expect(
+        teachingEdition(locked, BowedTeachingInstrument.violin,
+            keepFingering: true, maxFinger: 3),
+        isNull);
+    expect(
+        teachingEdition(locked, BowedTeachingInstrument.violin, maxFinger: 3)!
+            .stops
+            .single
+            .finger,
+        0);
+  });
   test('closed first position and technical strings survive MusicXML', () {
     final input = drill('d3:q f3 g3 a3');
     final out = teachingEdition(input, BowedTeachingInstrument.cello,

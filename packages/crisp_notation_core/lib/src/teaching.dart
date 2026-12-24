@@ -45,6 +45,34 @@ typedef TeachingEdition = ({
   List<StringStop> stops
 });
 
+/// Count attacks by finger (index 0 is open) and changes between strings.
+/// A tie continuation is not another attack. A rest resets the crossing count.
+({List<int> attacksByFinger, int stringsUsed, int crossings}) teachingStats(
+    TeachingEdition edition) {
+  final counts = List.filled(5, 0);
+  final used = <int>{};
+  var crossings = 0, index = 0;
+  int? previous;
+  var tied = false;
+  for (final measure in edition.score.measures) {
+    for (final element in measure.elements) {
+      if (element is RestElement) previous = null;
+      if (element is! NoteElement) continue;
+      final stop = edition.stops[index++];
+      used.add(stop.string);
+      if (!tied) counts[stop.finger]++;
+      if (previous != null && previous != stop.string) crossings++;
+      previous = stop.string;
+      tied = element.hasOutgoingTie;
+    }
+  }
+  return (
+    attacksByFinger: counts,
+    stringsUsed: used.length,
+    crossings: crossings
+  );
+}
+
 /// Extract a one-based melody voice, retaining its lyrics, tuplets, slurs,
 /// dynamics, hairpins, chord symbols and text. With [fillRests], match the
 /// longest sounding voice in each bar without expanding pickups to full bars.
@@ -180,12 +208,15 @@ Score _moveSignature(Score score, int fifths, int shift) {
 /// in either position. A tied continuation never changes the chosen stop.
 /// [targetKey] searches playable octaves in the requested initial signature
 /// while retaining the source mode. It excludes [transpose] and [semitones].
+/// [maxFinger] limits the hand to the digits already learned, with 0 for
+/// open strings only. Existing constraints are never silently overridden.
 TeachingEdition? teachingEdition(
     Score source, BowedTeachingInstrument instrument,
     {bool transpose = false,
     int? semitones,
     KeySignature? targetKey,
     int maxPosition = 1,
+    int maxFinger = 4,
     bool preferOpen = true,
     bool keepFingering = false,
     bool noteNames = false,
@@ -201,6 +232,9 @@ TeachingEdition? teachingEdition(
   final search = transpose || targetKey != null;
   if ((search && semitones != null) || (transpose && targetKey != null)) {
     throw const FormatException('Choose only one transposition method');
+  }
+  if (maxFinger < 0 || maxFinger > 4) {
+    throw RangeError.range(maxFinger, 0, 4);
   }
   if (maxPosition < 1 || maxPosition > 2) {
     throw RangeError.range(maxPosition, 1, 2);
@@ -273,7 +307,7 @@ TeachingEdition? teachingEdition(
         for (var pos = 1; pos <= maxPosition; pos++) {
           final delta = pitch + shift - open;
           final finger = delta == 0 ? 0 : pattern[delta - 2 * (pos - 1)];
-          if (finger == null) continue;
+          if (finger == null || finger > maxFinger) continue;
           if (keepFingering &&
               notes[i].fingerings.isNotEmpty &&
               notes[i].fingerings.single != finger) {

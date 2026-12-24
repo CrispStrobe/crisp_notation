@@ -106,6 +106,28 @@ void main() {
     expect(File(path).readAsStringSync(), xml);
   });
 
+  test('teach prints attack counts and protects output on impossible limits',
+      () async {
+    final path = '${tmp.path}/limited.musicxml';
+    final args = [
+      'teach',
+      samplePath,
+      path,
+      '--instrument',
+      'cello',
+      '--stats',
+      '--max-finger'
+    ];
+    final r = await run([...args, '4', '--auto-key']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(r.stdout, contains('Strings used:'));
+    expect(r.stdout, contains('Attacks (open, 1, 2, 3, 4):'));
+    final xml = File(path).readAsStringSync();
+    for (final value in ['0', '5', 'x']) {
+      expect((await run([...args, value, '--auto-key'])).exitCode, isNot(0));
+      expect(File(path).readAsStringSync(), xml);
+    }
+  });
   test('one staff wraps to width and paged SVG embeds the explicit music font',
       () async {
     final input = '${tmp.path}/lines.musicxml';
