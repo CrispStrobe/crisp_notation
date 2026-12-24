@@ -993,7 +993,11 @@ String _element(MusicElement element, Map<String, String> slurStarts,
       '${note.arpeggio == null ? '' : '\\arpeggio'}';
   // A tremolo is a duration SUFFIX in LilyPond (`c4:32`), not a script: the
   // number is the subdivision it is beamed at, which is 2^(2+slashes).
-  final trem = note.tremolo == null ? '' : ':${4 << note.tremolo!}';
+  // Flutter-tonguing: its strokes (three by default), marked "flz.".
+  final strokes = note.tremolo ?? (note.flutterTongue ? 3 : null);
+  final trem = strokes == null
+      ? ''
+      : ':${4 << strokes}${note.flutterTongue ? '^"flz."' : ''}';
   // The notehead style is a `\tweak` PREFIX on the note.
   final headTweak = _lyHead[note.notehead] == null
       ? ''

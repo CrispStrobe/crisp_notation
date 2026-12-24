@@ -1791,6 +1791,7 @@ class _StaffReader {
       fingerings: _fingeringsOf(chord),
       arpeggio: _arpeggioOf(chord),
       tremolo: _tremoloOf(chord),
+      flutterTongue: chord.child('Tremolo')?.childText('subtype') == 'buzzroll',
       notehead: notehead,
       graceNotes: graceNotes,
       graceStyle: graceStyle,

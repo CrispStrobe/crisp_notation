@@ -53,7 +53,8 @@ and LilyPond; cue-size ossia staves; page spacers and text frames; cutaway stave
 in-accord, voice slurs and dynamics, keyboard parallels and line width;
 ABC held syllables (`_`) and two more fidelity tunes; string harmonics
 and the thumb fingering in every codec that spells them; MuseScore and
-LilyPond text frames; braille bar-over-bar parallels and pages. See
+LilyPond text frames; braille bar-over-bar parallels and pages;
+flutter-tonguing. See
 the core `CHANGELOG.md` *Unreleased* section.
 
 **Published:** crisp_notation_core 0.15.0 · crisp_notation 0.15.0 ·

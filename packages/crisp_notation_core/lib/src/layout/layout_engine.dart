@@ -2007,7 +2007,8 @@ class _LayoutBuilder {
     // v0.7.2: single-note tremolo — strokes centered on the stem, biased
     // toward the notehead. Only unbeamed, stemmed notes (deferred/beamed
     // stems and whole notes carry none).
-    final tremolo = element.tremolo;
+    // Flutter-tonguing draws three strokes unless it states its own.
+    final tremolo = element.tremolo ?? (element.flutterTongue ? 3 : null);
     if (tremolo != null && stemTipY != null) {
       final glyph = SmuflGlyph.tremoloStrokes(tremolo);
       final box = meta.bBoxOf(glyph);
@@ -2024,6 +2025,16 @@ class _LayoutBuilder {
         midY + (box.neY + box.swY) / 2,
         elementId: id,
       );
+    }
+
+    // Flutter-tonguing is named above the note, clear of its stem.
+    if (element.flutterTongue) {
+      final highest = min(_yOf(top), stemsDown ? _yOf(top) : stemTipY ?? 0);
+      final y = min(-1.0, highest - 0.8);
+      final x = stemX - (stemsDown ? -headWidth / 2 : headWidth / 2);
+      _primitives.add(TextPrimitive('flz.', Point(x, y),
+          size: 1.1, italic: true, elementId: id));
+      _ink.expand(x - 1.2, y - 1.0, x + 1.2, y + 0.3);
     }
 
     // Rule 10: augmentation dots right of the notehead; a dot for a

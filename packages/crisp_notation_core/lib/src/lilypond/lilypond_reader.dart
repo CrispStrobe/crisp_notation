@@ -3048,7 +3048,17 @@ class _LilyPondReader {
         final below = _pendingAnnotationBelow;
         _pendingAnnotationBelow = null;
         final id = _lastElementId();
-        if (below != null && id != null && node.value.isNotEmpty) {
+        final last = _currentElements.lastOrNull;
+        // "flz." on a tremolo: flutter-tonguing, not a text.
+        if (below != null &&
+            last is NoteElement &&
+            last.id == id &&
+            last.tremolo != null &&
+            RegExp(r'^\s*(flz|flatt|flutt)', caseSensitive: false)
+                .hasMatch(node.value)) {
+          _currentElements[_currentElements.length - 1] =
+              last.copyWith(flutterTongue: true);
+        } else if (below != null && id != null && node.value.isNotEmpty) {
           _annotations.add(Annotation(
             id,
             node.value,

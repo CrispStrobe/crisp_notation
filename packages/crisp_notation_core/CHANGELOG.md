@@ -41,6 +41,11 @@
 
 ### Changes
 
+- Flutter-tonguing: `NoteElement.flutterTongue`, drawn as the tremolo's
+  strokes (three by default) with "flz." above; MusicXML `<tremolo>` with
+  `<other-technical>flz.</other-technical>`, MEI `@stem.mod="z"`,
+  MuseScore's `buzzroll` tremolo and LilyPond `:32^"flz."` (MEI and
+  MuseScore carry no stroke count).
 - LilyPond: a top-level `\markup` between two pieces reads as a text frame
   above the later piece's first bar (`multiPartFromLilyPond`).
 - MuseScore vertical frames (`<VBox>`) between bars read as

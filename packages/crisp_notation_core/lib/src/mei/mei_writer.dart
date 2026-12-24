@@ -1289,9 +1289,13 @@ void _writeLayer(StringBuffer out, int n, List<Measure> measures, String prefix,
           : '';
       final tiesOnNotes = commonTie.isEmpty;
       final artic = _articAttrs(element.articulations);
-      // A single-note tremolo is N slashes through the stem (MEI @stem.mod).
-      final trem =
-          element.tremolo == null ? '' : ' stem.mod="${element.tremolo}slash"';
+      // A single-note tremolo is N slashes through the stem (MEI @stem.mod);
+      // flutter-tonguing the Z stroke, `z`, which carries no count.
+      final trem = element.flutterTongue
+          ? ' stem.mod="z"'
+          : element.tremolo == null
+              ? ''
+              : ' stem.mod="${element.tremolo}slash"';
       final anchorId = _meiIdFor(element, measureIndex, n, i, prefix: idPrefix);
       final xmlId = anchorId == null ? '' : ' xml:id="$anchorId"';
       // Let-ring is an ATTRIBUTE on the note in MEI, not a control event, so

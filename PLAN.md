@@ -76,8 +76,8 @@ maintainer decision · `[blocked]` on something outside this repo.
 
 ### C. Model & theory
 
-- **C3 tail** — flutter-tongue (a MusicXML `<tremolo smufl>`); goldens for
-  the new marks, the harmonic circle among them (on the Mac). `[cheap]`
+- **C3 tail** — goldens for the new marks: the harmonic circle and
+  flutter-tonguing (on the Mac). `[cheap]`
 - **C5 Native square notation** and **C6 Jianpu** — alternative layout
   engines. `[deep]` **Deferred** (owner, 2026-12-22); GABC keeps
   transcribing chant to modern notation.
@@ -88,6 +88,15 @@ maintainer decision · `[blocked]` on something outside this repo.
 - No web/WASM path (`[blocked]` on CrispEmbed exposing OMR in its WASM
   build); no confidence signals, batch mode or PDF input; page segmentation
   is projection-only (no staff-line detection or deskew).
+
+### Decided (2026-12-24)
+
+- An ossia is cue-size by default (`cue: false` for full size).
+- Flutter-tonguing is a flag on the tremolo, not an articulation or text.
+- LilyPond export writes text frames by splitting the score into pieces,
+  only where no tie, slur or span crosses the split.
+- MuseScore per-staff spacers are not read.
+- A braced keyboard part's braille stays section by section by default.
 
 ### Decided against (2026-12-22)
 

@@ -1056,7 +1056,7 @@ class _MscxWriter {
         out.write('          <Chord>${_durationXml(element.duration)}$stem'
             '${_articXml(element.articulations)}'
             '${_ornamentXml(_visibleOrnament(element))}'
-            '${_tremoloXml(element.tremolo)}'
+            '${element.flutterTongue ? _flutterXml : _tremoloXml(element.tremolo)}'
             '${_arpeggioXml(element.arpeggio)}'
             '${_cueIds.contains(element.id) ? '<small>1</small>' : ''}');
         final id = element.id;
@@ -1240,6 +1240,9 @@ class _MscxWriter {
   static String _tremoloXml(int? tremolo) => tremolo == null || tremolo < 1
       ? ''
       : '<Tremolo><subtype>r${8 << (tremolo - 1)}</subtype></Tremolo>';
+
+  /// Flutter-tonguing: MuseScore's buzz-roll tremolo, the Z stroke.
+  static const _flutterXml = '<Tremolo><subtype>buzzroll</subtype></Tremolo>';
 
   static String _durationXml(NoteDuration duration) {
     // Never `!` on this lookup: an unmapped value must not take the whole

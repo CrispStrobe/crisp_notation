@@ -1746,9 +1746,10 @@ class _PartWriter {
       Ornament.verticalTurn => '<vertical-turn/>',
       null => '',
     };
-    final tremoloTag = element.tremolo == null
-        ? ''
-        : '<tremolo type="single">${element.tremolo}</tremolo>';
+    // Flutter-tonguing is its strokes, named by `<other-technical>`.
+    final strokes = element.tremolo ?? (element.flutterTongue ? 3 : null);
+    final tremoloTag =
+        strokes == null ? '' : '<tremolo type="single">$strokes</tremolo>';
     // Extended-trill wavy lines (a trill-mark + wavy-line start on the first
     // note, a wavy-line stop on the last).
     final wavyTag = StringBuffer();
@@ -1804,6 +1805,7 @@ class _PartWriter {
         '<double-tongue/>',
       if (element.articulations.contains(Articulation.tripleTongue))
         '<triple-tongue/>',
+      if (element.flutterTongue) '<other-technical>flz.</other-technical>',
       ...technicalMarks,
     ];
     if (technical.isNotEmpty) parts.add(_technicalXml(technical));

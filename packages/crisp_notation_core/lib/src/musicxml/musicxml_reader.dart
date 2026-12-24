@@ -2315,6 +2315,7 @@ class _PartReader {
                 fingerings: _fingeringsOf(node),
                 arpeggio: _arpeggioOf(node),
                 tremolo: _tremoloOf(node),
+                flutterTongue: _flutterOf(node),
                 notehead: _noteheadOf(node),
                 stemsDown: switch (node.childText('stem')) {
                   'down' => true,
@@ -3324,6 +3325,22 @@ class _PartReader {
         'circle-x' => NoteheadShape.circleX,
         _ => NoteheadShape.normal,
       };
+
+  /// Flutter-tonguing: `<other-technical>` naming it (`flz.`, `flatt.`,
+  /// `flutter`, `Flatterzunge`).
+  bool _flutterOf(XmlNode note) {
+    for (final notations in _notations(note)) {
+      for (final t in notations.childrenNamed('technical')) {
+        for (final other in t.childrenNamed('other-technical')) {
+          if (RegExp(r'^\s*(flz|flatt|flutter)', caseSensitive: false)
+              .hasMatch(other.text)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
 
   int? _tremoloOf(XmlNode note) {
     for (final notations in _notations(note)) {

@@ -323,6 +323,12 @@ class NoteElement extends MusicElement {
   /// only. Requires a stemmed note (ignored on whole notes and breves).
   final int? tremolo;
 
+  /// Flutter-tonguing: the tremolo strokes ([tremolo], three when it is
+  /// null) marked "flz." above the note — MusicXML `<tremolo>` with
+  /// `<other-technical>flz.</other-technical>`, MEI `@stem.mod="z"`,
+  /// MuseScore's `buzzroll` tremolo, LilyPond `:32` with `^"flz."`.
+  final bool flutterTongue;
+
   /// The default head shape for the pitches in this element.
   final NoteheadShape notehead;
 
@@ -364,6 +370,7 @@ class NoteElement extends MusicElement {
     this.fingeringPitchIndices = const [],
     this.arpeggio,
     this.tremolo,
+    this.flutterTongue = false,
     this.notehead = NoteheadShape.normal,
     this.noteheadsByPitch = const {},
     this.velocity,
@@ -386,6 +393,7 @@ class NoteElement extends MusicElement {
     List<int> fingerings = const [],
     Arpeggio? arpeggio,
     int? tremolo,
+    bool flutterTongue = false,
     NoteheadShape notehead = NoteheadShape.normal,
     int? velocity,
     bool? stemsDown,
@@ -404,6 +412,7 @@ class NoteElement extends MusicElement {
           fingerings: fingerings,
           arpeggio: arpeggio,
           tremolo: tremolo,
+          flutterTongue: flutterTongue,
           notehead: notehead,
           velocity: velocity,
           stemsDown: stemsDown,
@@ -431,6 +440,7 @@ class NoteElement extends MusicElement {
     List<int>? fingeringPitchIndices,
     Arpeggio? arpeggio,
     int? tremolo,
+    bool? flutterTongue,
     NoteheadShape? notehead,
     Map<int, NoteheadShape>? noteheadsByPitch,
     int? velocity,
@@ -453,6 +463,7 @@ class NoteElement extends MusicElement {
             (fingerings == null ? this.fingeringPitchIndices : const []),
         arpeggio: arpeggio ?? this.arpeggio,
         tremolo: tremolo ?? this.tremolo,
+        flutterTongue: flutterTongue ?? this.flutterTongue,
         notehead: notehead ?? this.notehead,
         noteheadsByPitch: noteheadsByPitch ?? this.noteheadsByPitch,
         velocity: velocity ?? this.velocity,
@@ -471,6 +482,7 @@ class NoteElement extends MusicElement {
       other.id == id &&
       other.arpeggio == arpeggio &&
       other.tremolo == tremolo &&
+      other.flutterTongue == flutterTongue &&
       other.notehead == notehead &&
       other.noteheadsByPitch.length == noteheadsByPitch.length &&
       noteheadsByPitch.entries
@@ -494,6 +506,7 @@ class NoteElement extends MusicElement {
         ornament,
         arpeggio,
         tremolo,
+        flutterTongue,
         notehead,
         Object.hashAllUnordered(noteheadsByPitch.entries
             .map((entry) => Object.hash(entry.key, entry.value))),
@@ -519,6 +532,7 @@ class NoteElement extends MusicElement {
       '${fingerings.isEmpty ? '' : ', fingers: ${fingerings.join(',')}'}'
       '${arpeggio == null ? '' : ', ${arpeggio!.name} arpeggio'}'
       '${tremolo == null ? '' : ', tremolo $tremolo'}'
+      '${flutterTongue ? ', flz.' : ''}'
       '${notehead == NoteheadShape.normal ? '' : ', ${notehead.name} head'}'
       '${id == null ? '' : ', id: $id'})';
 }
