@@ -470,13 +470,14 @@ extension _Annotations on _LayoutBuilder {
         }
 
         if (lyric.extender) {
-          // Extender runs along the baseline under the following voice-1
+          // Extender runs along the baseline under the following same-voice
           // notes that carry no syllable of their own in this verse.
           final startIndex = infoIndexOf[lyric.elementId]!;
           double? endX;
           for (var j = startIndex + 1; j < _tieInfos.length; j++) {
             final info = _tieInfos[j];
-            if (info.voice != 0 || info.note == null) continue;
+            if (info.voice != _tieInfos[startIndex].voice) continue;
+            if (info.note == null) break;
             if (info.id != null && lyricIds.contains(info.id)) break;
             endX = info.right;
           }

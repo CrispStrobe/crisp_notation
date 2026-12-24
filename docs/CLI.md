@@ -336,3 +336,46 @@ in staff spaces. The parser reports unknown keys.
 It requires a native CrispEmbed library and a recognition model.
 See the [recognition guide](OMR.md) for model selection, full-page scans,
 and the reusable Dart API.
+
+## Prepare a bowed-string teaching edition
+
+Start with a single melody. The following commands create editable MusicXML,
+then print it and export the paper pages in one SVG.
+
+```sh
+crisp_notation teach melody.musicxml lesson.musicxml --instrument cello --auto-key --roman-strings
+crisp_notation render lesson.musicxml lesson.pdf --teaching --text-font auto
+crisp_notation render lesson.musicxml lesson.svg --teaching --pages --text-font auto
+```
+
+Choose violin, viola, cello or bass. The default keeps the written pitches.
+With `--auto-key`, dynamic programming compares playable semitone shifts
+across the instrument's register. It charges for stopped notes, crossings,
+skipped strings and shifts. Equal scores favor the smallest transposition.
+Bass pitches use the written octave. The command replaces existing fingering
+and string assignments. Add `--replace-string-labels` for an already annotated
+part. This removes above-staff words A, B, C, D, E, G and I through IV, so
+check for unrelated text with those labels. Structured rehearsal marks remain.
+
+First position uses a closed hand on cello and a 1–2–4 bass pattern.
+`--max-position 2` also tries a whole-tone shift and prints position changes.
+`--neutral-open` removes the open-string preference. `--note-names` adds written
+pitch labels. `--bowings` suggests alternating strokes per attack, retaining
+existing bow marks. These are practice suggestions and ignore slur phrasing.
+The solver handles one voice without chords, microtones or grace notes.
+It can decline a melody when the hand patterns cannot cover it.
+
+`--teaching` sets 7 pt print spacing, 14 px SVG spacing, a three-space system
+gap, strict source breaks and final-line justification. Explicit sizes override
+the preset. Use `--respect-breaks` alone to force imported line breaks in the
+document renderer. Page breaks always start a system. With `--pages`, single-staff
+SVG uses the paper geometry and gives each stacked page its own group. For
+continuous single-staff SVG, `--width` wraps in staff spaces. A single oversized
+measure can exceed that target.
+
+`--text-font auto` looks for NotoSans-Regular.ttf beside the executable and
+then for common local fonts. For reproducible output pass a specific font
+with the needed glyphs. Check its embedding permissions before distributing
+the file. The default PDF faces support WinAnsi punctuation, including en
+and em dashes. Other scripts require a suitable text font. Supply Bravura
+with `--font` when it is absent from the installation.

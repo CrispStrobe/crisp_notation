@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the teach command, teaching layout preset, strict breaks, adjustable
+  system gaps, local text font discovery and wrapped or paged single-staff SVG.
+
 - Convert to GABC chant (`.gabc`, `--to gabc`).
 - Set a PDF on the paper, staff size and margins a MusicXML file states
   when `--paper` and `--staff-pt` are not given.

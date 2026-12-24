@@ -336,8 +336,33 @@ class _LayoutBuilder {
   // the note spacing (lyric-driven spacing) rather than only nudging text.
   late final Map<String, double> _lyricHalfWidths = () {
     final map = <String, double>{};
+    final multiple = score.lyrics.map((l) => l.verse).toSet().length > 1;
+    final voices = <String, int>{
+      if (multiple)
+        for (final m in score.measures)
+          for (final (v, voice) in m.voices.indexed)
+            for (final e in voice)
+              if (e.id != null) e.id!: v,
+    };
+    final previous = <(int, int?), Lyric>{};
     for (final lyric in score.lyrics) {
-      final w = _textHalf(lyric.text, s.lyricSize);
+      final half = _textHalf(lyric.text, s.lyricSize);
+      // Leave space for an extender even when the longest verse ends
+      // on a short note. On dense multi-verse lines reserve both halves
+      // of adjacent syllables before the line breaker measures the bar.
+      final w = half + (lyric.extender ? 0.8 : 0.0);
+      final row = (lyric.verse, voices[lyric.elementId]);
+      final prev = previous[row];
+      if (prev != null &&
+          !prev.extender &&
+          !prev.elidesToNext &&
+          prev.elementId != lyric.elementId &&
+          multiple) {
+        final reserve =
+            _textHalf(prev.text, s.lyricSize) + half + 0.4 * s.lyricSize - 0.9;
+        if (reserve > (map[prev.elementId] ?? 0)) map[prev.elementId] = reserve;
+      }
+      previous[row] = lyric;
       if (w > (map[lyric.elementId] ?? 0)) map[lyric.elementId] = w;
     }
     return map;

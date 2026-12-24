@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add bowed-string teaching editions, paged SVG and strict source line breaks.
+  Reserve space for verse text and extenders and encode WinAnsi punctuation.
+
 ### Behaviour changes
 
 - LilyPond: several top-level pieces with the same number of staves read as

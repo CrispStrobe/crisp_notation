@@ -360,12 +360,21 @@ class _Page {
 /// A placeholder resolved to the glyph id once the font's cmap is read.
 String _gidPlaceholder(int code) => '@${code.toRadixString(16)}@';
 
-/// Text for a WinAnsi-encoded standard font: Latin-1 as is, anything else
+// Unicode characters in the non-Latin-1 slots of PDF WinAnsiEncoding.
+const _winAnsi = '€�‚ƒ„…†‡ˆ‰Š‹Œ�Ž��‘’“”•–—˜™š›œ�žŸ';
+
+/// Text for a WinAnsi-encoded standard font: encode supported punctuation, anything else
 /// as `?`, with the string delimiters escaped.
 String _pdfText(String text) {
   final b = StringBuffer();
   for (final r in text.runes) {
-    final c = r < 256 ? String.fromCharCode(r) : '?';
+    final slot =
+        r > 255 && r != 0xfffd ? _winAnsi.indexOf(String.fromCharCode(r)) : -1;
+    final c = r < 256
+        ? String.fromCharCode(r)
+        : slot < 0
+            ? '?'
+            : String.fromCharCode(128 + slot);
     if (c == '(' || c == ')' || c == r'\') b.write(r'\');
     b.write(c);
   }
@@ -385,7 +394,14 @@ double timesTextWidth(String text, double size) => _timesWidth(text) * size;
 double _timesWidth(String text) {
   var w = 0;
   for (final r in text.runes) {
-    w += (r >= 32 && r < 127) ? _times[r - 32] : 500;
+    w += (r >= 32 && r < 127)
+        ? _times[r - 32]
+        : switch (r) {
+            0x2014 || 0x2026 => 1000,
+            0x2018 || 0x2019 => 333,
+            0x201c || 0x201d => 444,
+            _ => 500
+          };
   }
   return w / 1000;
 }

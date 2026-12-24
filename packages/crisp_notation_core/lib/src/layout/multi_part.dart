@@ -275,12 +275,14 @@ MultiPartPagedLayout layoutMultiPartPages(
   NoteNameStyle noteNameStyle = NoteNameStyle.letter,
   double firstPageTop = 0,
   double firstSystemIndent = 0,
+  bool respectSystemBreaks = false,
 }) {
   final wrapped = layoutStaffSystemSystems(
     document.toStaffSystem(),
     settings,
     maxWidth: metrics.contentWidth,
     systemBreaks: {
+      if (respectSystemBreaks) ...document.systemBreaks,
       ...document.pageBreaks,
       ...document.spacers.keys,
       ...document.textFrames.keys,

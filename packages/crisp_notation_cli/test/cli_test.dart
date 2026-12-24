@@ -71,6 +71,62 @@ void main() {
 
   tearDownAll(() => tmp.deleteSync(recursive: true));
 
+  test('teach can choose register and writes technical string numbers',
+      () async {
+    final path = '${tmp.path}/lesson.musicxml';
+    final r = await run([
+      'teach',
+      samplePath,
+      path,
+      '--instrument',
+      'cello',
+      '--auto-key',
+      '--roman-strings',
+      '--note-names',
+      '--bowings'
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final xml = File(path).readAsStringSync();
+    expect(xml, contains('<string>'));
+    expect(xml, contains('<fingering>'));
+    expect(xml, contains('<down-bow'));
+    expect(scoreFromMusicXml(xml).clef, Clef.bass);
+  });
+
+  test('one staff wraps to width and paged SVG embeds the explicit music font',
+      () async {
+    final input = '${tmp.path}/lines.musicxml';
+    final song = Score.simple(
+        timeSignature: TimeSignature.fourFour,
+        notes: List.filled(6, 'd3:q e3 f3 g3').join(' | '));
+    File(input).writeAsStringSync(scoreToMusicXml(song));
+    final path = '${tmp.path}/wrapped.svg';
+    final font =
+        File('../crisp_notation/assets/fonts/Bravura.otf').absolute.path;
+    final r =
+        await run(['render', input, path, '--width', '28', '--font', font]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    final wrapped = File(path).readAsStringSync();
+    expect(wrapped, contains('data:font/otf;base64,'));
+    expect('<g transform='.allMatches(wrapped).length, greaterThan(1));
+    File(input).writeAsStringSync(multiPartToMusicXml(
+        MultiPartScore([song], systemBreaks: {2}, pageBreaks: {4})));
+    final paged = await run([
+      'render',
+      input,
+      path,
+      '--pages',
+      '--font',
+      font,
+      '--system-gap',
+      '3'
+    ]);
+    expect(paged.exitCode, 0, reason: '${paged.stderr}');
+    final svg = File(path).readAsStringSync();
+    expect(svg, contains('id="page-2"'));
+    expect(svg, contains('data:font/otf;base64,'));
+    expect('scale(12.0)'.allMatches(svg).length, 3);
+  });
   test('info summarizes the score', () async {
     final r = await run(['info', samplePath]);
     expect(r.exitCode, 0);

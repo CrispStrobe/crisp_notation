@@ -79,6 +79,7 @@ export 'src/svg/svg_font_subset.dart';
 export 'src/tablature/ascii_tab_reader.dart';
 export 'src/tablature/chord_diagram.dart';
 export 'src/tablature/chord_presets.dart';
+export 'src/teaching.dart';
 export 'src/theory/analysis.dart';
 export 'src/theory/chord_analysis.dart';
 export 'src/theory/chord_name.dart';
