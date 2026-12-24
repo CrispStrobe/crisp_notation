@@ -351,7 +351,13 @@ crisp_notation render lesson.musicxml lesson.svg --teaching --pages --text-font 
 For a melody inside a larger score use one-based staff and voice numbers.
 For example, `--part 1 --voice 1 --shift -12` extracts the top voice of
 the first staff and moves it down an octave. A missing voice in a populated
-bar produces an error. Extraction retains lyrics, tuplets, slurs, dynamics,
+bar produces an error by default. With `--fill-rests`, a missing or short
+voice receives trailing rests up to the longest voice on that staff in the
+same bar. This preserves pickups and tuplet timing. It cannot infer an
+unmarked entrance inside a bar. A voice absent from the entire staff still
+produces an error.
+
+Extraction retains lyrics, tuplets, slurs, dynamics,
 hairpins, chord symbols and text tied to the selected elements. It drops
 other score-level spans. Use either a fixed semitone shift or automatic search.
 
@@ -360,7 +366,11 @@ With `--auto-key`, dynamic programming compares playable semitone shifts
 across the instrument's register. It charges for stopped notes, crossings,
 skipped strings and shifts. Equal scores favor the smallest transposition.
 Bass pitches use the written octave. The command replaces existing fingering
-and string assignments. Add `--replace-string-labels` for an already annotated
+and string assignments by default. Use `--keep-fingering` to constrain the
+solver to existing single finger digits and technical string numbers while
+filling the unmarked notes. If those choices conflict, the command fails
+before writing its output. Tied continuations share the initial finger.
+String cues appear again after rests. Add `--replace-string-labels` for an already annotated
 part. This removes above-staff words A, B, C, D, E, G and I through IV, so
 check for unrelated text with those labels. Structured rehearsal marks remain.
 

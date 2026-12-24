@@ -32,7 +32,8 @@ Usage: crisp_notation <command> [arguments]
 
 Commands:
   teach     <in> <out.musicxml> --instrument cello|violin|viola|bass
-            [--part N] [--voice N] [--auto-key | --shift N]
+            [--part N] [--voice N] [--fill-rests] [--keep-fingering]
+            [--auto-key | --shift N]
             [--max-position 1|2] [--neutral-open]
             [--note-names] [--bowings] [--roman-strings] [--replace-string-labels]
   info      <in>                       Summarize a score (clef, meter, sizes)
@@ -169,6 +170,8 @@ Future<int> _run(List<String> argv) async {
 const _booleanFlags = {
   'auto-key',
   'neutral-open',
+  'fill-rests',
+  'keep-fingering',
   'note-names',
   'bowings',
   'roman-strings',
@@ -229,12 +232,19 @@ int _teach(List<String> args) {
   }
   final staff =
       doc?.parts[(part ?? 1) - 1] ?? loadScoreFile(files.first, options);
-  final input = voice == null ? staff : teachingVoice(staff, voice);
+  if (voice == null && options.containsKey('fill-rests')) {
+    throw _CliError('--fill-rests requires --voice');
+  }
+  final input = voice == null
+      ? staff
+      : teachingVoice(staff, voice,
+          fillRests: options.containsKey('fill-rests'));
   final result = teachingEdition(input, instruments.single,
       transpose: options.containsKey('auto-key'),
       semitones: number('shift'),
       maxPosition: pos,
       preferOpen: !options.containsKey('neutral-open'),
+      keepFingering: options.containsKey('keep-fingering'),
       noteNames: options.containsKey('note-names'),
       bowings: options.containsKey('bowings'),
       replaceStringLabels: options.containsKey('replace-string-labels'),

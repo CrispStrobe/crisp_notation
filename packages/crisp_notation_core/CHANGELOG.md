@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fill gaps in extracted voices on request, honor supplied string and finger
+  constraints, and restate string labels after rests.
+
 - Extract a melody voice, follow slurs in bowing suggestions and retain word
   boundaries across bars in MusicXML lyrics.
 

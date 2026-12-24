@@ -111,4 +111,59 @@ void main() {
             transpose: true, semitones: 1),
         throwsFormatException);
   });
+
+  test('rest filling keeps a pickup and a missing middle bar in time', () {
+    final input = drill('c3:q ; d3:q | c3:w | c3:w ; a3:h');
+    expect(() => teachingVoice(input, 2), throwsFormatException);
+    final solo = teachingVoice(input, 2, fillRests: true);
+    expect(solo.measures.map((m) => m.totalDuration),
+        [Fraction(1, 4), Fraction(1, 1), Fraction(1, 1)]);
+    expect(solo.measures[1].elements.single, isA<RestElement>());
+    expect(solo.measures.last.elements.last.duration, NoteDuration.half);
+    expect(
+        () => teachingVoice(input, 3, fillRests: true), throwsFormatException);
+  });
+  test('nonbinary gaps use exact time modification through MusicXML', () {
+    final song = drill('c3:q ; d3:e').copyWith(measures: [
+      drill('c3:q ; d3:e').measures.first.copyWith(
+          tuplets: const [TupletSpan(0, 0, actual: 3, normal: 2, voice: 1)])
+    ]);
+    final solo = teachingVoice(song, 2, fillRests: true);
+    expect(solo.measures.first.totalDuration, Fraction(1, 4));
+    expect(
+        scoreFromMusicXml(scoreToMusicXml(solo)).measures.first.totalDuration,
+        Fraction(1, 4));
+  });
+  test('a marked violin fourth finger takes priority over an open string', () {
+    final song = drill('a4:w=4');
+    final out =
+        teachingEdition(song, BowedInstrument.violin, keepFingering: true)!;
+    expect(out.stops.single.finger, 4);
+    expect(out.stops.single.string, 3);
+    final impossible = song.copyWith(tabVoicings: const [
+      TabVoicing('e0', [1])
+    ]);
+    expect(
+        teachingEdition(impossible, BowedInstrument.violin,
+            keepFingering: true),
+        isNull);
+    expect(
+        teachingEdition(impossible, BowedInstrument.violin)!
+            .stops
+            .single
+            .finger,
+        0);
+  });
+  test('reapplying lessons keeps one string cue per entrance', () {
+    final song = drill('d3:q d3 r:q d3');
+    final out = teachingEdition(song, BowedInstrument.cello)!;
+    final again =
+        teachingEdition(out.score, BowedInstrument.cello, keepFingering: true)!;
+    expect(again.score.annotations.map((a) => a.elementId), ['e0', 'e3']);
+    expect(
+        again.score.measures.single.elements
+            .whereType<NoteElement>()
+            .map((n) => n.fingerings.single),
+        [0, 0, 0]);
+  });
 }

@@ -158,6 +158,36 @@ void main() {
         57);
     expect(solo.measures.single.voice2, isEmpty);
   });
+  test(
+      'teach enforces finger and string constraints without overwriting on failure',
+      () async {
+    final input = '${tmp.path}/locked.musicxml',
+        out = '${tmp.path}/checked.musicxml';
+    final score =
+        Score.simple(timeSignature: TimeSignature.fourFour, notes: 'a4:w=4');
+    final args = [
+      'teach',
+      input,
+      out,
+      '--instrument',
+      'violin',
+      '--keep-fingering',
+      '--voice',
+      '1',
+      '--fill-rests'
+    ];
+    File(input).writeAsStringSync(scoreToMusicXml(score));
+    final result = await run(args);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final before = File(out).readAsStringSync();
+    expect(before, contains('<string>3</string>'));
+    File(input)
+        .writeAsStringSync(scoreToMusicXml(score.copyWith(tabVoicings: const [
+      TabVoicing('e0', [1])
+    ])));
+    expect((await run(args)).exitCode, 1);
+    expect(File(out).readAsStringSync(), before);
+  });
   test('info summarizes the score', () async {
     final r = await run(['info', samplePath]);
     expect(r.exitCode, 0);

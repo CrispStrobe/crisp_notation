@@ -5,6 +5,8 @@ import 'model/element.dart';
 import 'model/measure.dart';
 import 'model/score.dart';
 import 'theory/clef.dart';
+import 'theory/duration.dart';
+import 'theory/fraction.dart';
 import 'theory/interval.dart';
 import 'theory/transposition.dart';
 
@@ -43,24 +45,70 @@ typedef TeachingEdition = ({
 });
 
 /// Extract a one-based melody voice, retaining its lyrics, tuplets, slurs,
-/// dynamics, hairpins, chord symbols and text. Reject silent missing voices
-/// instead of shifting later bars earlier in time.
-Score teachingVoice(Score source, int voice) {
+/// dynamics, hairpins, chord symbols and text. With [fillRests], match the
+/// longest sounding voice in each bar without expanding pickups to full bars.
+Score teachingVoice(Score source, int voice, {bool fillRests = false}) {
   if (voice < 1 || voice > 4) throw RangeError.range(voice, 1, 4);
+  if (!source.measures.any((m) => m.voiceAt(voice - 1).isNotEmpty)) {
+    throw FormatException('Voice $voice is absent throughout the score');
+  }
   final ids = <String>{};
   final measures = <Measure>[];
   for (final (index, m) in source.measures.indexed) {
-    final elements = m.voiceAt(voice - 1);
-    if (elements.isEmpty && m.voices.any((v) => v.isNotEmpty)) {
+    final elements = [...m.voiceAt(voice - 1)];
+    if (!fillRests && elements.isEmpty && m.voices.any((v) => v.isNotEmpty)) {
       throw FormatException('Voice $voice is absent in bar ${index + 1}');
     }
     ids.addAll(elements.map((e) => e.id).whereType<String>());
+    TupletSpan? pad;
+    if (fillRests) {
+      Fraction length(int v) {
+        var total = Fraction.zero;
+        for (var i = 0; i < m.voiceAt(v).length; i++) {
+          total += m.effectiveDurationAt(i, voice: v);
+        }
+        return total;
+      }
+
+      final selected = length(voice - 1);
+      var longest = selected;
+      for (var v = 0; v < 4; v++) {
+        final duration = length(v);
+        if (duration > longest) longest = duration;
+      }
+      var gap = longest - selected;
+      if ((gap.denominator & (gap.denominator - 1)) != 0) {
+        // Write the gap exactly as a time-modified rest. Pick the nearest
+        // longer base so the ratio shortens the printed duration.
+        final base = _restValues.lastWhere(
+            (d) => d.dots == 0 && d.toFraction() > gap,
+            orElse: () =>
+                throw FormatException('Unsupported rest in bar ${index + 1}'));
+        final duration = base.toFraction();
+        final ratio = gap * Fraction(duration.denominator, duration.numerator);
+        pad = TupletSpan(elements.length, elements.length,
+            actual: ratio.denominator, normal: ratio.numerator, hidden: true);
+        elements.add(RestElement(base));
+      } else if (gap > Fraction.zero) {
+        for (final duration in _restValues) {
+          while (gap >= duration.toFraction()) {
+            elements.add(RestElement(duration));
+            gap -= duration.toFraction();
+          }
+        }
+        if (gap != Fraction.zero) {
+          throw FormatException(
+              'Bar ${index + 1} needs a fractional tuplet rest');
+        }
+      }
+    }
     measures.add(m.copyWith(
         elements: elements,
         voice2: const [],
         voice3: const [],
         voice4: const [],
         tuplets: [
+          if (pad != null) pad,
           for (final t in m.tupletsForVoice(voice - 1))
             TupletSpan(t.startIndex, t.endIndex,
                 actual: t.actual, normal: t.normal, hidden: t.hidden)
@@ -75,6 +123,8 @@ Score teachingVoice(Score source, int voice) {
       tempo: source.tempo,
       transposition: source.transposition,
       measures: measures,
+      tabVoicings:
+          source.tabVoicings.where((v) => ids.contains(v.noteId)).toList(),
       annotations:
           source.annotations.where((a) => ids.contains(a.elementId)).toList(),
       chordSymbols:
@@ -89,6 +139,11 @@ Score teachingVoice(Score source, int voice) {
       beamsExplicit: source.beamsExplicit);
 }
 
+final _restValues = [
+  for (final base in DurationBase.values)
+    for (var dots = 0; dots <= 2; dots++) NoteDuration(base, dots: dots)
+]..sort((a, b) => b.toFraction().compareTo(a.toFraction()));
+
 /// Find a minimum-cost path through a monophonic melody. Position 1 uses
 /// closed cello hand shape, low/high second violin/viola, or Simandl bass.
 /// Position 2 moves this pattern up a whole tone. Open strings can ring
@@ -98,6 +153,7 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
     int? semitones,
     int maxPosition = 1,
     bool preferOpen = true,
+    bool keepFingering = false,
     bool noteNames = false,
     bool bowings = false,
     bool replaceStringLabels = false,
@@ -108,12 +164,38 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
   if (maxPosition < 1 || maxPosition > 2) {
     throw RangeError.range(maxPosition, 1, 2);
   }
+  final lockedStrings = <String, int>{};
+  if (keepFingering) {
+    for (final v in source.tabVoicings) {
+      if (v.strings.length != 1 ||
+          v.strings.single < 0 ||
+          v.strings.single > 3) {
+        throw FormatException('Invalid string assignment on ${v.noteId}');
+      }
+      lockedStrings[v.noteId] = v.strings.single;
+    }
+  }
   final notes = <NoteElement>[];
+  var afterRest = false;
+  final freshStarts = <int>{};
   for (final m in source.measures) {
     if (m.voice2.isNotEmpty || m.voice3.isNotEmpty || m.voice4.isNotEmpty) {
       throw const FormatException('Teaching editions require one voice');
     }
-    for (final n in m.elements.whereType<NoteElement>()) {
+    for (final n in m.elements) {
+      if (n is RestElement) {
+        if (notes.isNotEmpty && notes.last.hasOutgoingTie) {
+          throw const FormatException('A tie cannot continue through a rest');
+        }
+        afterRest = true;
+        continue;
+      }
+      if (n is! NoteElement) continue;
+      if (afterRest) freshStarts.add(notes.length);
+      afterRest = false;
+      if (keepFingering && n.fingerings.length > 1) {
+        throw FormatException('Ambiguous fingering on ${n.id}');
+      }
       if (n.pitches.length != 1 ||
           n.pitches.single.microtone != null ||
           n.pitches.single.cents != 0 ||
@@ -143,11 +225,18 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
     for (final (i, pitch) in pitches.indexed) {
       final layer = <StringStop, (int, StringStop?)>{};
       final tied = i > 0 && notes[i - 1].hasOutgoingTie;
+      final locked = lockedStrings[notes[i].id];
       for (final (s, open) in instrument.open.indexed) {
+        if (locked != null && locked != s) continue;
         for (var pos = 1; pos <= maxPosition; pos++) {
           final delta = pitch + shift - open;
           final finger = delta == 0 ? 0 : pattern[delta - 2 * (pos - 1)];
           if (finger == null) continue;
+          if (keepFingering &&
+              notes[i].fingerings.isNotEmpty &&
+              notes[i].fingerings.single != finger) {
+            continue;
+          }
           final stop = (string: s + 1, finger: finger, position: pos);
           final effort = (preferOpen && finger != 0 ? 1 : 0) + (pos - 1) * 2;
           if (i == 0) {
@@ -225,6 +314,11 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
                 .contains(a.text))
           a
     ];
+    final existing = {
+      for (final a in annotations)
+        if (!a.rehearsal && a.placement == AnnotationPlacement.above)
+          (a.elementId, a.text)
+    };
     final strings = <TabVoicing>[];
     final ids = {
       for (final m in score.measures)
@@ -262,7 +356,9 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
           (index == 0 || stop.position != stops[index - 1].position)) {
         label.add('Pos. ${stop.position}');
       }
-      if (index == 0 || stop.string != stops[index - 1].string) {
+      if (index == 0 ||
+          freshStarts.contains(index) ||
+          stop.string != stops[index - 1].string) {
         label.add(romanStrings
             ? const ['I', 'II', 'III', 'IV'][stop.string - 1]
             : const [
@@ -282,7 +378,10 @@ TeachingEdition? teachingEdition(Score source, BowedInstrument instrument,
       }
       if (noteNames && !tied) label.add(n.pitches.single.toString());
       if (label.isNotEmpty) {
-        annotations.add(Annotation(id, label.join(' '), bold: true));
+        final text = label.join(' ');
+        if (!existing.contains((id, text))) {
+          annotations.add(Annotation(id, text, bold: true));
+        }
       }
       final marks = {...n.articulations};
       if (bowings) {
